@@ -123,35 +123,3 @@ SELECT 'Tập vật lý trị liệu tại nhà (2 giờ)', 'REHABILITATION',
        350000.00, 2, 'Người cao tuổi thoái hóa khớp, sau chấn thương', 20, 1
 WHERE NOT EXISTS (SELECT 1 FROM Services WHERE service_name = 'Tập vật lý trị liệu tại nhà (2 giờ)');
 
--- 8. Bookings mẫu (COMPLETED & CONFIRMED)
-INSERT INTO Bookings (customer_id, recipient_id, service_id, caregiver_id, start_time, end_time, total_amount, status, payment_method, payment_status, notes)
-SELECT u_cust.user_id, cr.recipient_id, s.service_id, u_cg.user_id,
-       DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 3 DAY), INTERVAL 4 HOUR),
-       s.base_price, 'COMPLETED', 'VNPAY', 'PAID', 'Khách hàng yêu cầu điều dưỡng nữ, nhẹ nhàng.'
-FROM Users u_cust
-JOIN CareRecipients cr ON cr.guardian_user_id = u_cust.user_id
-JOIN Services s ON s.service_name = 'Chăm sóc sinh hoạt tại nhà (4 giờ)'
-JOIN Users u_cg ON u_cg.phone = '0901000003'
-WHERE u_cust.phone = '0901000004'
-  AND NOT EXISTS (SELECT 1 FROM Bookings WHERE customer_id = u_cust.user_id AND status = 'COMPLETED')
-LIMIT 1;
-
-INSERT INTO Bookings (customer_id, recipient_id, service_id, caregiver_id, start_time, end_time, total_amount, status, payment_method, payment_status, notes)
-SELECT u_cust.user_id, cr.recipient_id, s.service_id, u_cg.user_id,
-       DATE_ADD(NOW(), INTERVAL 2 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 2 DAY), INTERVAL 4 HOUR),
-       s.base_price, 'CONFIRMED', 'CASH', 'UNPAID', 'Đưa đi tái khám bệnh viện Bạch Mai.'
-FROM Users u_cust
-JOIN CareRecipients cr ON cr.elderly_user_id = u_cust.user_id
-JOIN Services s ON s.service_name = 'Đồng hành đi khám bệnh (4 giờ)'
-JOIN Users u_cg ON u_cg.phone = '0901000007'
-WHERE u_cust.phone = '0901000005'
-  AND NOT EXISTS (SELECT 1 FROM Bookings WHERE customer_id = u_cust.user_id AND status = 'CONFIRMED')
-LIMIT 1;
-
--- 9. Reviews mẫu cho đơn COMPLETED
-INSERT INTO Reviews (booking_id, customer_id, caregiver_id, rating, comment)
-SELECT b.booking_id, b.customer_id, b.caregiver_id, 5, 'Điều dưỡng rất tận tâm, chu đáo và đúng giờ.'
-FROM Bookings b
-WHERE b.status = 'COMPLETED'
-  AND NOT EXISTS (SELECT 1 FROM Reviews r WHERE r.booking_id = b.booking_id)
-LIMIT 1;
