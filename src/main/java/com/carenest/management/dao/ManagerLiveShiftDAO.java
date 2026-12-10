@@ -1,0 +1,196 @@
+package com.carenest.management.dao;
+
+import com.carenest.common.DbContext;
+import java.sql.Connection;
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * DAO for Manager live monitoring of caregivers currently in active shifts (online),
+ * with full search, filtering, and sorting support.
+ */
+public class ManagerLiveShiftDAO {
+
+    public Map<String, Integer> getLiveShiftKpis(LocalDate date) throws SQLException {
+        Map<String, Integer> kpis = new HashMap<>();
+        kpis.put("onlineCount", 0);
+        kpis.put("upcomingCount", 0);
+        kpis.put("waitReportCount", 0);
+        kpis.put("availableCaregivers", 0);
+        kpis.put("totalCaregivers", 0);
+
+        String bookingKpiSql = "SELECT "
+                + "SUM(CASE WHEN booking_status = 'IN_PROGRESS' THEN 1 ELSE 0 END) AS online_cnt, "
+                + "SUM(CASE WHEN booking_status IN ('CONFIRMED', 'CHECKIN_PENDING_OVERRIDE') AND DATE(start_time) = ? THEN 1 ELSE 0 END) AS upcoming_cnt, "
+                + "SUM(CASE WHEN booking_status = 'WAIT_REPORT' THEN 1 ELSE 0 END) AS wait_report_cnt "
+                + "FROM Bookings WHERE caregiver_id IS NOT NULL";
+
+        String caregiverKpiSql = "SELECT "
+                + "COUNT(*) AS total_cg, "
+                + "SUM(CASE WHEN c.is_available = 1 THEN 1 ELSE 0 END) AS avail_cg "
+                + "FROM Caregivers c "
+                + "JOIN Users u ON c.caregiver_id = u.user_id "
+                + "WHERE u.role = 'CAREGIVER' AND u.status = 'ACTIVE'";
+
+        try (Connection conn = DbContext.getConnection()) {
+            try (PreparedStatement ps = conn.prepareStatement(bookingKpiSql)) {
+                ps.setDate(1, Date.valueOf(date));
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        kpis.put("onlineCount", rs.getInt("online_cnt"));
+                        kpis.put("upcomingCount", rs.getInt("upcoming_cnt"));
+                        kpis.put("waitReportCount", rs.getInt("wait_report_cnt"));
+                    }
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement(caregiverKpiSql);
+                 ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    kpis.put("totalCaregivers", rs.getInt("total_cg"));
+                    kpis.put("availableCaregivers", rs.getInt("avail_cg"));
+                }
+            }
+        }
+        return kpis;
+    }
+
+    public List<String> getDistinctServiceTypes() throws SQLException {
+        String sql = "SELECT DISTINCT service_type FROM Services WHERE is_active = 1 ORDER BY service_type";
+        List<String> types = new ArrayList<>();
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                types.add(rs.getString("service_type"));
+            }
+        }
+        return types;
+    }
+
+    public List<Map<String, Object>> searchLiveShifts(
+            String keyword,
+            String statusFilter,
+            String serviceType,
+            String availabilityFilter,
+            LocalDate dateFilter,
+            String sortBy) throws SQLException {
+
+        StringBuilder sql = new StringBuilder(
+                "SELECT b.booking_id, b.booking_code, b.booking_status, b.start_time, b.end_time, "
+                + "b.checkin_time, b.checkin_method, b.checkout_time, b.pickup_address, "
+                + "u.user_id AS caregiver_id, u.full_name AS caregiver_name, u.phone AS caregiver_phone, "
+                + "c.is_available, c.rating_avg, c.experience_years, "
+                + "s.service_name, s.service_type, "
+                + "r.full_name AS recipient_name, r.home_phone AS recipient_phone "
+                + "FROM Bookings b "
+                + "JOIN Users u ON b.caregiver_id = u.user_id "
+                + "JOIN Caregivers c ON u.user_id = c.caregiver_id "
+                + "JOIN Services s ON b.service_id = s.service_id "
+                + "JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
+                + "WHERE b.caregiver_id IS NOT NULL "
+                + "AND u.role = 'CAREGIVER' "
+                + "AND b.booking_status != 'CANCELLED' ");
+
+        List<Object> params = new ArrayList<>();
+
+        if ("IN_PROGRESS".equals(statusFilter)) {
+            sql.append("AND b.booking_status = 'IN_PROGRESS' ");
+        } else if ("UPCOMING".equals(statusFilter)) {
+            sql.append("AND b.booking_status IN ('CONFIRMED', 'CHECKIN_PENDING_OVERRIDE') ");
+        } else if ("WAIT_REPORT".equals(statusFilter)) {
+            sql.append("AND b.booking_status = 'WAIT_REPORT' ");
+        } else if ("COMPLETED".equals(statusFilter)) {
+            sql.append("AND b.booking_status = 'COMPLETED' ");
+        } else {
+            // ALL active/relevant statuses
+            sql.append("AND b.booking_status IN ('IN_PROGRESS', 'CONFIRMED', 'CHECKIN_PENDING_OVERRIDE', 'WAIT_REPORT', 'COMPLETED') ");
+        }
+
+        if (dateFilter != null) {
+            if ("IN_PROGRESS".equals(statusFilter)) {
+                // Keep all live IN_PROGRESS shifts or those starting on dateFilter
+                sql.append("AND (DATE(b.start_time) = ? OR DATE(b.checkin_time) = ?) ");
+                params.add(Date.valueOf(dateFilter));
+                params.add(Date.valueOf(dateFilter));
+            } else {
+                sql.append("AND DATE(b.start_time) = ? ");
+                params.add(Date.valueOf(dateFilter));
+            }
+        }
+
+        if (serviceType != null && !serviceType.isBlank() && !"ALL".equals(serviceType)) {
+            sql.append("AND s.service_type = ? ");
+            params.add(serviceType.trim());
+        }
+
+        if ("AVAILABLE".equals(availabilityFilter)) {
+            sql.append("AND c.is_available = 1 ");
+        } else if ("UNAVAILABLE".equals(availabilityFilter)) {
+            sql.append("AND c.is_available = 0 ");
+        }
+
+        if (keyword != null && !keyword.isBlank()) {
+            String like = "%" + keyword.trim() + "%";
+            sql.append("AND (u.full_name LIKE ? OR u.phone LIKE ? OR b.booking_code LIKE ? "
+                    + "OR r.full_name LIKE ? OR b.pickup_address LIKE ? OR s.service_name LIKE ?) ");
+            for (int i = 0; i < 6; i++) {
+                params.add(like);
+            }
+        }
+
+        String orderClause = switch (sortBy != null ? sortBy : "") {
+            case "name_asc" -> "ORDER BY u.full_name ASC, b.start_time DESC";
+            case "rating_desc" -> "ORDER BY c.rating_avg DESC, b.start_time DESC";
+            case "start_asc" -> "ORDER BY b.start_time ASC";
+            default -> "ORDER BY CASE WHEN b.booking_status = 'IN_PROGRESS' THEN 0 ELSE 1 END, "
+                    + "COALESCE(b.checkin_time, b.start_time) DESC";
+        };
+        sql.append(orderClause);
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                Object val = params.get(i);
+                if (val instanceof Date d) {
+                    ps.setDate(i + 1, d);
+                } else {
+                    ps.setString(i + 1, String.valueOf(val));
+                }
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new HashMap<>();
+                    row.put("bookingId", rs.getInt("booking_id"));
+                    row.put("bookingCode", rs.getString("booking_code"));
+                    row.put("bookingStatus", rs.getString("booking_status"));
+                    row.put("startTime", rs.getTimestamp("start_time"));
+                    row.put("endTime", rs.getTimestamp("end_time"));
+                    row.put("checkinTime", rs.getTimestamp("checkin_time"));
+                    row.put("checkinMethod", rs.getString("checkin_method"));
+                    row.put("checkoutTime", rs.getTimestamp("checkout_time"));
+                    row.put("pickupAddress", rs.getString("pickup_address"));
+                    row.put("caregiverId", rs.getInt("caregiver_id"));
+                    row.put("caregiverName", rs.getString("caregiver_name"));
+                    row.put("caregiverPhone", rs.getString("caregiver_phone"));
+                    row.put("available", rs.getBoolean("is_available"));
+                    row.put("ratingAvg", rs.getBigDecimal("rating_avg"));
+                    row.put("experienceYears", rs.getInt("experience_years"));
+                    row.put("serviceName", rs.getString("service_name"));
+                    row.put("serviceType", rs.getString("service_type"));
+                    row.put("recipientName", rs.getString("recipient_name"));
+                    row.put("recipientPhone", rs.getString("recipient_phone"));
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+}

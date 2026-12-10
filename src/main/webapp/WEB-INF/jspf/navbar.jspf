@@ -97,7 +97,7 @@
             </a>
             <a href="${pageContext.request.contextPath}/manager/shifts"
                class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
-              <i class="fa-solid fa-calendar-days mr-1"></i> Ca làm việc
+              <i class="fa-solid fa-signal mr-1"></i> Nhân viên trong ca
             </a>
           </c:if>
           <a href="${pageContext.request.contextPath}/profile"

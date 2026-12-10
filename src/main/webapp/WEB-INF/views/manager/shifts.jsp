@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -12,34 +13,29 @@
     <!-- Header -->
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-extrabold text-slate-900">Quản lý Số ca làm việc trong ngày</h1>
+        <h1 class="text-2xl font-extrabold text-slate-900">Quản lý Nhân viên đang trong ca làm việc (Online)</h1>
         <p class="text-sm text-slate-500">
-          Thiết lập giới hạn số ca tối đa mỗi ngày và theo dõi phân bổ ca làm việc của Caregiver theo từng ngày.
+          Theo dõi trực tiếp các điều dưỡng đang thực hiện ca chăm sóc, thời gian Check-in, khách hàng và trạng thái hoạt động.
         </p>
       </div>
-      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 shadow-sm">
-        <i class="fa-regular fa-calendar text-brand-600"></i>
-        <span>Đang xem: <strong class="text-slate-900">${selectedDayLabel}, ${selectedDateDisplay}</strong></span>
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-sm font-bold text-emerald-800 shadow-sm">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>Đang trong ca: <strong>${kpis.onlineCount}</strong> nhân viên</span>
+        </span>
+        <a href="${pageContext.request.contextPath}/manager/shifts?status=${status}"
+           class="px-3.5 py-2 rounded-2xl bg-white hover:bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700 shadow-sm transition inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-rotate-right text-brand-600"></i>
+          <span>Làm mới</span>
+        </a>
       </div>
     </div>
 
     <!-- Thông báo -->
-    <c:if test="${param.saved == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium flex items-center gap-2">
-        <i class="fa-solid fa-circle-check"></i>
-        <span>Đã lưu cấu hình giới hạn số ca làm việc trong ngày!</span>
-      </div>
-    </c:if>
     <c:if test="${param.toggled == '1'}">
       <div class="rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3 text-sm text-brand-800 font-medium flex items-center gap-2">
         <i class="fa-solid fa-sliders"></i>
-        <span>Đã cập nhật trạng thái sẵn sàng nhận ca của Caregiver.</span>
-      </div>
-    </c:if>
-    <c:if test="${param.cancelled == '1'}">
-      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium flex items-center gap-2">
-        <i class="fa-solid fa-ban"></i>
-        <span>Đã hủy ca đăng ký của Caregiver trong ngày.</span>
+        <span>Đã cập nhật trạng thái sẵn sàng nhận ca của nhân viên.</span>
       </div>
     </c:if>
 
@@ -47,165 +43,162 @@
     <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         <div class="flex items-center justify-between">
-          <div class="text-xs font-semibold text-slate-500">Tổng ca đã đăng ký (${selectedDateDisplay})</div>
-          <span class="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-sm">
-            <i class="fa-solid fa-calendar-check"></i>
+          <div class="text-xs font-semibold text-slate-500">Đang trong ca (Online)</div>
+          <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
+            <i class="fa-solid fa-signal"></i>
           </span>
         </div>
-        <div class="text-2xl font-extrabold text-slate-900 mt-2">
-          ${summary.totalRegistered} <span class="text-sm font-semibold text-slate-400">/ ${rules.maxTotalPerDay} ca</span>
-        </div>
+        <div class="text-2xl font-extrabold text-emerald-600 mt-2">${kpis.onlineCount} ca</div>
       </div>
 
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         <div class="flex items-center justify-between">
-          <div class="text-xs font-semibold text-slate-500">Caregiver có ca đăng ký</div>
-          <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
+          <div class="text-xs font-semibold text-slate-500">Chờ Check-in hôm nay</div>
+          <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">
+            <i class="fa-regular fa-clock"></i>
+          </span>
+        </div>
+        <div class="text-2xl font-extrabold text-amber-600 mt-2">${kpis.upcomingCount} ca</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-semibold text-slate-500">Chờ báo cáo sau ca</div>
+          <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm">
+            <i class="fa-solid fa-file-medical"></i>
+          </span>
+        </div>
+        <div class="text-2xl font-extrabold text-indigo-600 mt-2">${kpis.waitReportCount} ca</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-semibold text-slate-500">Điều dưỡng sẵn sàng</div>
+          <span class="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-sm">
             <i class="fa-solid fa-user-nurse"></i>
           </span>
         </div>
-        <div class="text-2xl font-extrabold text-emerald-600 mt-2">
-          ${summary.registeredCaregivers} <span class="text-sm font-semibold text-slate-400">/ ${caregiverStatuses.size()} người</span>
+        <div class="text-2xl font-extrabold text-slate-900 mt-2">
+          ${kpis.availableCaregivers} <span class="text-sm font-semibold text-slate-400">/ ${kpis.totalCaregivers} người</span>
         </div>
-      </div>
-
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <div class="flex items-center justify-between">
-          <div class="text-xs font-semibold text-slate-500">Booking thực tế trong ngày</div>
-          <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm">
-            <i class="fa-solid fa-briefcase-medical"></i>
-          </span>
-        </div>
-        <div class="text-2xl font-extrabold text-indigo-600 mt-2">${summary.totalBookings} ca</div>
-      </div>
-
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <div class="flex items-center justify-between">
-          <div class="text-xs font-semibold text-slate-500">Giới hạn mỗi Caregiver/ngày</div>
-          <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">
-            <i class="fa-solid fa-gauge-high"></i>
-          </span>
-        </div>
-        <div class="text-2xl font-extrabold text-amber-600 mt-2">${rules.maxPerCaregiver} ca/ngày</div>
       </div>
     </div>
 
-    <!-- Cấu hình giới hạn ca làm việc -->
-    <form action="${pageContext.request.contextPath}/manager/shifts" method="POST"
-          class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
-      <input type="hidden" name="action" value="save_rules" />
-      <input type="hidden" name="date" value="${selectedDate}" />
+    <!-- Thanh tìm kiếm & Bộ lọc -->
+    <form action="${pageContext.request.contextPath}/manager/shifts" method="GET"
+          class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <!-- Quick Status Tabs -->
+      <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">Trạng thái nhanh:</span>
+        <a href="${pageContext.request.contextPath}/manager/shifts?status=IN_PROGRESS&q=${q}&serviceType=${serviceType}&availability=${availability}&date=${date}&sort=${sort}"
+           class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${status == 'IN_PROGRESS' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700'}">
+          <i class="fa-solid fa-circle-dot mr-1"></i> Đang trong ca (Online)
+        </a>
+        <a href="${pageContext.request.contextPath}/manager/shifts?status=UPCOMING&q=${q}&serviceType=${serviceType}&availability=${availability}&date=${date}&sort=${sort}"
+           class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${status == 'UPCOMING' ? 'bg-amber-500 text-white border-amber-500 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-amber-50 hover:text-amber-700'}">
+          Chờ Check-in
+        </a>
+        <a href="${pageContext.request.contextPath}/manager/shifts?status=WAIT_REPORT&q=${q}&serviceType=${serviceType}&availability=${availability}&date=${date}&sort=${sort}"
+           class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${status == 'WAIT_REPORT' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50 hover:text-indigo-700'}">
+          Chờ báo cáo
+        </a>
+        <a href="${pageContext.request.contextPath}/manager/shifts?status=COMPLETED&q=${q}&serviceType=${serviceType}&availability=${availability}&date=${date}&sort=${sort}"
+           class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${status == 'COMPLETED' ? 'bg-teal-600 text-white border-teal-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-teal-50 hover:text-teal-700'}">
+          Đã hoàn thành
+        </a>
+        <a href="${pageContext.request.contextPath}/manager/shifts?status=ALL&q=${q}&serviceType=${serviceType}&availability=${availability}&date=${date}&sort=${sort}"
+           class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${status == 'ALL' ? 'bg-slate-800 text-white border-slate-800 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+          Tất cả
+        </a>
+      </div>
 
-      <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-        <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
-          <i class="fa-solid fa-sliders"></i>
+      <!-- Detailed Search & Filters -->
+      <div class="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+        <div class="lg:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tìm kiếm</label>
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-xs"></i>
+            <input type="text" name="q" value="${q}"
+                   placeholder="Tên nhân viên, SĐT, mã ca, khách hàng, địa chỉ..."
+                   class="w-full rounded-xl border border-slate-300 pl-9 pr-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+          </div>
         </div>
+
         <div>
-          <h2 class="text-base font-bold text-slate-900">Cấu hình Hạn mức &amp; Quy tắc đăng ký ca</h2>
-          <p class="text-xs text-slate-500">Áp dụng cho toàn bộ Caregiver khi đăng ký ca làm việc theo ngày hoặc trước 1 tuần</p>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Trạng thái ca</label>
+          <select name="status" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+            <option value="IN_PROGRESS" ${status == 'IN_PROGRESS' ? 'selected' : ''}>Đang trong ca (Online)</option>
+            <option value="UPCOMING" ${status == 'UPCOMING' ? 'selected' : ''}>Chờ Check-in</option>
+            <option value="WAIT_REPORT" ${status == 'WAIT_REPORT' ? 'selected' : ''}>Chờ báo cáo sau ca</option>
+            <option value="COMPLETED" ${status == 'COMPLETED' ? 'selected' : ''}>Đã hoàn thành</option>
+            <option value="ALL" ${status == 'ALL' ? 'selected' : ''}>Tất cả trạng thái</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Loại dịch vụ</label>
+          <select name="serviceType" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+            <option value="ALL" ${serviceType == 'ALL' ? 'selected' : ''}>Tất cả dịch vụ</option>
+            <c:forEach var="st" items="${serviceTypes}">
+              <option value="${st}" ${serviceType == st ? 'selected' : ''}>${st}</option>
+            </c:forEach>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Trạng thái nhận ca</label>
+          <select name="availability" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+            <option value="ALL" ${availability == 'ALL' ? 'selected' : ''}>Tất cả</option>
+            <option value="AVAILABLE" ${availability == 'AVAILABLE' ? 'selected' : ''}>Đang sẵn sàng</option>
+            <option value="UNAVAILABLE" ${availability == 'UNAVAILABLE' ? 'selected' : ''}>Tạm nghỉ</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày làm việc</label>
+          <input type="date" name="date" value="${date}"
+                 class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
         </div>
       </div>
 
-      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Số ca tối đa / Caregiver / ngày</label>
-          <input type="number" name="maxPerCaregiver" min="1" max="10" value="${rules.maxPerCaregiver}" required
-                 class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div class="flex items-center gap-2">
+          <label class="text-xs font-semibold text-slate-600">Sắp xếp:</label>
+          <select name="sort" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700">
+            <option value="checkin_desc" ${sort == 'checkin_desc' ? 'selected' : ''}>Check-in / Mới nhất</option>
+            <option value="start_asc" ${sort == 'start_asc' ? 'selected' : ''}>Giờ bắt đầu (Sớm nhất)</option>
+            <option value="name_asc" ${sort == 'name_asc' ? 'selected' : ''}>Tên nhân viên (A–Z)</option>
+            <option value="rating_desc" ${sort == 'rating_desc' ? 'selected' : ''}>Đánh giá cao nhất</option>
+          </select>
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Tổng số ca tối đa toàn hệ thống / ngày</label>
-          <input type="number" name="maxTotalPerDay" min="1" max="500" value="${rules.maxTotalPerDay}" required
-                 class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Số ngày đăng ký trước tối đa (7 = 1 tuần)</label>
-          <input type="number" name="maxAdvanceDays" min="0" max="14" value="${rules.maxAdvanceDays}" required
-                 class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
-        </div>
-
-        <div class="flex items-center justify-between gap-3">
-          <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
-            <input type="checkbox" name="allowAdvance" value="1" ${rules.allowAdvance ? 'checked' : ''}
-                   class="rounded border-slate-300 text-brand-600 focus:ring-brand-500 w-4 h-4" />
-            <span>Cho phép đăng ký trước</span>
-          </label>
+        <div class="flex items-center gap-2">
+          <a href="${pageContext.request.contextPath}/manager/shifts"
+             class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+            Đặt lại
+          </a>
           <button type="submit"
-                  class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition inline-flex items-center gap-2 shrink-0">
-            <i class="fa-solid fa-floppy-disk"></i>
-            <span>Lưu cấu hình</span>
+                  class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-filter"></i>
+            <span>Tìm kiếm &amp; Lọc</span>
           </button>
         </div>
       </div>
     </form>
 
-    <!-- Bộ chọn ngày + Phân bổ theo khung ca -->
-    <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-2">
-          <c:forEach var="qd" items="${quickDates}">
-            <a href="${pageContext.request.contextPath}/manager/shifts?date=${qd.dateStr}"
-               class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${qd.selected ? 'bg-brand-600 text-white border-brand-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-brand-50 hover:text-brand-700'}">
-              ${qd.dayLabel} (${qd.displayDate})
-            </a>
-          </c:forEach>
-        </div>
-
-        <form action="${pageContext.request.contextPath}/manager/shifts" method="GET" class="flex items-center gap-2">
-          <input type="date" name="date" value="${selectedDate}"
-                 class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm" />
-          <button type="submit"
-                  class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition">
-            Xem ngày
-          </button>
-        </form>
-      </div>
-
-      <!-- Thống kê theo khung ca -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="rounded-2xl bg-amber-50/70 border border-amber-200 px-4 py-3 flex items-center justify-between">
-          <div>
-            <div class="text-xs font-bold text-amber-800">Ca Sáng (07:00–11:30)</div>
-            <div class="text-lg font-extrabold text-amber-900 mt-0.5">${summary.slotCounts['MORNING']} ca</div>
-          </div>
-          <i class="fa-solid fa-sun text-amber-500 text-xl"></i>
-        </div>
-        <div class="rounded-2xl bg-sky-50/70 border border-sky-200 px-4 py-3 flex items-center justify-between">
-          <div>
-            <div class="text-xs font-bold text-sky-800">Ca Chiều (13:00–17:30)</div>
-            <div class="text-lg font-extrabold text-sky-900 mt-0.5">${summary.slotCounts['AFTERNOON']} ca</div>
-          </div>
-          <i class="fa-solid fa-cloud-sun text-sky-500 text-xl"></i>
-        </div>
-        <div class="rounded-2xl bg-indigo-50/70 border border-indigo-200 px-4 py-3 flex items-center justify-between">
-          <div>
-            <div class="text-xs font-bold text-indigo-800">Ca Tối (18:00–22:00)</div>
-            <div class="text-lg font-extrabold text-indigo-900 mt-0.5">${summary.slotCounts['EVENING']} ca</div>
-          </div>
-          <i class="fa-solid fa-moon text-indigo-500 text-xl"></i>
-        </div>
-        <div class="rounded-2xl bg-slate-100 border border-slate-300 px-4 py-3 flex items-center justify-between">
-          <div>
-            <div class="text-xs font-bold text-slate-700">Ca Đêm (22:00–06:00)</div>
-            <div class="text-lg font-extrabold text-slate-900 mt-0.5">${summary.slotCounts['NIGHT']} ca</div>
-          </div>
-          <i class="fa-solid fa-star-and-crescent text-slate-600 text-xl"></i>
-        </div>
-      </div>
-    </div>
-
-    <!-- Bảng chi tiết từng Caregiver trong ngày -->
+    <!-- Danh sách nhân viên đang trong ca / kết quả lọc -->
     <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-        <h2 class="text-base font-bold text-slate-900">Chi tiết số ca của Caregiver ngày ${selectedDateDisplay}</h2>
-        <span class="text-xs text-slate-500">Giới hạn: tối đa ${rules.maxPerCaregiver} ca/người</span>
+        <h2 class="text-base font-bold text-slate-900">Danh sách nhân viên theo ca làm việc</h2>
+        <span class="text-xs font-semibold text-slate-500">Tìm thấy <strong class="text-slate-800">${shifts.size()}</strong> kết quả</span>
       </div>
 
       <c:choose>
-        <c:when test="${empty caregiverStatuses}">
-          <div class="p-10 text-center text-slate-500 text-sm">
-            Chưa có tài khoản Caregiver nào đang hoạt động.
+        <c:when test="${empty shifts}">
+          <div class="p-12 text-center text-slate-500">
+            <i class="fa-solid fa-user-clock text-4xl text-slate-300 mb-3"></i>
+            <p class="text-sm font-bold text-slate-700">Không có nhân viên nào phù hợp với bộ lọc hiện tại</p>
+            <p class="text-xs text-slate-500 mt-1">Thử chuyển sang tab "Tất cả" hoặc xóa bộ lọc ngày/từ khóa để xem thêm.</p>
           </div>
         </c:when>
         <c:otherwise>
@@ -213,83 +206,93 @@
             <table class="w-full text-sm text-left">
               <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500 border-b border-slate-200">
                 <tr>
-                  <th class="px-6 py-3.5">Caregiver</th>
-                  <th class="px-6 py-3.5">Số ca đăng ký</th>
-                  <th class="px-6 py-3.5">Khung ca đã đăng ký</th>
-                  <th class="px-6 py-3.5">Booking được giao</th>
-                  <th class="px-6 py-3.5">Trạng thái nhận ca</th>
-                  <th class="px-6 py-3.5 text-right">Thao tác</th>
+                  <th class="px-6 py-3.5">Nhân viên (Caregiver)</th>
+                  <th class="px-6 py-3.5">Mã ca &amp; Dịch vụ</th>
+                  <th class="px-6 py-3.5">Người cao tuổi &amp; Địa điểm</th>
+                  <th class="px-6 py-3.5">Thời gian &amp; Check-in</th>
+                  <th class="px-6 py-3.5">Trạng thái ca</th>
+                  <th class="px-6 py-3.5 text-right">Trạng thái nhận ca</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                <c:forEach var="cg" items="${caregiverStatuses}">
+                <c:forEach var="s" items="${shifts}">
                   <tr class="hover:bg-slate-50/70 transition">
                     <td class="px-6 py-4">
-                      <div class="font-bold text-slate-900"><c:out value="${cg.fullName}" /></div>
-                      <div class="text-xs text-slate-500"><c:out value="${cg.phone}" /> &bull; <i class="fa-solid fa-star text-amber-400"></i> ${cg.ratingAvg}</div>
-                    </td>
-
-                    <td class="px-6 py-4">
-                      <div class="flex items-center gap-2">
-                        <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${cg.registeredCount >= rules.maxPerCaregiver ? 'bg-amber-100 text-amber-800' : (cg.registeredCount > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}">
-                          ${cg.registeredCount} / ${rules.maxPerCaregiver} ca
-                        </span>
+                      <div class="font-bold text-slate-900"><c:out value="${s.caregiverName}" /></div>
+                      <div class="text-xs text-slate-500 mt-0.5">
+                        <c:out value="${s.caregiverPhone}" /> &bull;
+                        <i class="fa-solid fa-star text-amber-400"></i> ${s.ratingAvg} &bull;
+                        ${s.experienceYears} năm KN
                       </div>
                     </td>
 
                     <td class="px-6 py-4">
+                      <div class="inline-flex items-center gap-1.5">
+                        <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800 text-xs font-extrabold">#${s.bookingCode}</span>
+                        <span class="px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 text-[11px] font-bold">${s.serviceType}</span>
+                      </div>
+                      <div class="text-xs font-semibold text-slate-700 mt-1"><c:out value="${s.serviceName}" /></div>
+                    </td>
+
+                    <td class="px-6 py-4">
+                      <div class="font-semibold text-slate-900"><c:out value="${s.recipientName}" /></div>
+                      <div class="text-xs text-slate-500 mt-0.5 max-w-xs truncate" title="${s.pickupAddress}">
+                        <i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>
+                        <c:out value="${s.pickupAddress}" />
+                      </div>
+                    </td>
+
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="text-xs font-semibold text-slate-800">
+                        <fmt:formatDate value="${s.startTime}" pattern="HH:mm dd/MM/yyyy" />
+                        &ndash;
+                        <fmt:formatDate value="${s.endTime}" pattern="HH:mm" />
+                      </div>
+                      <c:if test="${not empty s.checkinTime}">
+                        <div class="text-[11px] text-emerald-700 font-semibold mt-1">
+                          <i class="fa-solid fa-right-to-bracket mr-1"></i>
+                          Check-in: <fmt:formatDate value="${s.checkinTime}" pattern="HH:mm dd/MM" />
+                          <c:if test="${not empty s.checkinMethod}">(${s.checkinMethod})</c:if>
+                        </div>
+                      </c:if>
+                    </td>
+
+                    <td class="px-6 py-4 whitespace-nowrap">
                       <c:choose>
-                        <c:when test="${empty cg.registrations}">
-                          <span class="text-xs text-slate-400 italic">Chưa đăng ký ca nào</span>
+                        <c:when test="${s.bookingStatus == 'IN_PROGRESS'}">
+                          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            Đang trong ca (Online)
+                          </span>
+                        </c:when>
+                        <c:when test="${s.bookingStatus == 'CONFIRMED' || s.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
+                          <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">Chờ Check-in</span>
+                        </c:when>
+                        <c:when test="${s.bookingStatus == 'WAIT_REPORT'}">
+                          <span class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">Chờ báo cáo</span>
+                        </c:when>
+                        <c:when test="${s.bookingStatus == 'COMPLETED'}">
+                          <span class="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold">Hoàn thành</span>
                         </c:when>
                         <c:otherwise>
-                          <div class="flex flex-wrap gap-1.5">
-                            <c:forEach var="reg" items="${cg.registrations}">
-                              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-50 text-brand-800 border border-brand-200 text-xs font-semibold">
-                                ${reg.shiftSlotLabel} (${reg.startTime}–${reg.endTime})
-                                <form action="${pageContext.request.contextPath}/manager/shifts" method="POST" class="inline"
-                                      onsubmit="return confirm('Hủy ca đăng ký này của Caregiver?');">
-                                  <input type="hidden" name="action" value="cancel_registration" />
-                                  <input type="hidden" name="date" value="${selectedDate}" />
-                                  <input type="hidden" name="registrationId" value="${reg.registrationId}" />
-                                  <button type="submit" class="text-rose-500 hover:text-rose-700 font-bold" title="Hủy ca này">&times;</button>
-                                </form>
-                              </span>
-                            </c:forEach>
-                          </div>
+                          <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">${s.bookingStatus}</span>
                         </c:otherwise>
                       </c:choose>
                     </td>
 
-                    <td class="px-6 py-4">
-                      <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">
-                        ${cg.bookingCount} booking
-                      </span>
-                    </td>
-
-                    <td class="px-6 py-4">
-                      <c:choose>
-                        <c:when test="${cg.available}">
-                          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Sẵn sàng
-                          </span>
-                        </c:when>
-                        <c:otherwise>
-                          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">
-                            <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Tạm nghỉ
-                          </span>
-                        </c:otherwise>
-                      </c:choose>
-                    </td>
-
-                    <td class="px-6 py-4 text-right">
+                    <td class="px-6 py-4 text-right whitespace-nowrap">
                       <form action="${pageContext.request.contextPath}/manager/shifts" method="POST" class="inline">
                         <input type="hidden" name="action" value="toggle_available" />
-                        <input type="hidden" name="date" value="${selectedDate}" />
-                        <input type="hidden" name="caregiverId" value="${cg.caregiverId}" />
+                        <input type="hidden" name="caregiverId" value="${s.caregiverId}" />
+                        <input type="hidden" name="q" value="${q}" />
+                        <input type="hidden" name="status" value="${status}" />
+                        <input type="hidden" name="serviceType" value="${serviceType}" />
+                        <input type="hidden" name="availability" value="${availability}" />
+                        <input type="hidden" name="date" value="${date}" />
+                        <input type="hidden" name="sort" value="${sort}" />
                         <button type="submit"
-                                class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
-                          ${cg.available ? 'Tạm ngưng' : 'Mở nhận ca'}
+                                class="px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${s.available ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'}">
+                          ${s.available ? 'Sẵn sàng' : 'Tạm nghỉ'}
                         </button>
                       </form>
                     </td>

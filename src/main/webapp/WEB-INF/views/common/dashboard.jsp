@@ -119,11 +119,11 @@
       <c:if test="${sessionScope.currentUser.role == 'MANAGER'}">
         <a href="${pageContext.request.contextPath}/manager/shifts"
            class="bg-white rounded-2xl p-5 border border-slate-200 hover:border-brand-500 hover:shadow-md transition block">
-          <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-lg mb-3">
-            <i class="fa-solid fa-calendar-days"></i>
+          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg mb-3">
+            <i class="fa-solid fa-signal"></i>
           </div>
-          <h3 class="font-bold text-slate-900">Quản lý số ca làm việc trong ngày</h3>
-          <p class="text-xs text-slate-600 mt-1">Cấu hình giới hạn ca/ngày, quyền đăng ký trước 1 tuần và theo dõi phân bổ ca.</p>
+          <h3 class="font-bold text-slate-900">Nhân viên đang trong ca (Online)</h3>
+          <p class="text-xs text-slate-600 mt-1">Theo dõi điều dưỡng đang làm việc, tìm kiếm và lọc theo trạng thái, dịch vụ, ngày.</p>
         </a>
       </c:if>
 
