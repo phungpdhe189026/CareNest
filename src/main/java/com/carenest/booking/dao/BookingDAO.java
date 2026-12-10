@@ -285,6 +285,18 @@ public class BookingDAO {
                 Map<String, Object> replacement = null;
                 if (scanNow) {
                     replacement = tryAssignBestOnlineCaregiver(conn, bookingId);
+                    if (replacement == null) {
+                        String cancelSql = "UPDATE Bookings "
+                                + "SET booking_status = 'CANCELLED', "
+                                + "    payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
+                                + "    cancel_reason = 'NO_CAREGIVER_AVAILABLE', "
+                                + "    cancelled_at = NOW() "
+                                + "WHERE booking_id = ? AND caregiver_id IS NULL";
+                        try (PreparedStatement psCancel = conn.prepareStatement(cancelSql)) {
+                            psCancel.setInt(1, bookingId);
+                            psCancel.executeUpdate();
+                        }
+                    }
                 }
                 conn.commit();
                 return replacement;
