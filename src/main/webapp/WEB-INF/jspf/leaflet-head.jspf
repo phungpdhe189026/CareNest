@@ -1,0 +1,28 @@
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  .carenest-map-frame {
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
+  }
+  .carenest-map-frame .leaflet-pane,
+  .carenest-map-frame .leaflet-top,
+  .carenest-map-frame .leaflet-bottom {
+    z-index: 10 !important;
+  }
+  .carenest-pin-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9999px;
+    color: #fff;
+    border: 2.5px solid #fff;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.35);
+    font-size: 13px;
+  }
+</style>
+<script src="${pageContext.request.contextPath}/assets/js/carenest-map.js"></script>

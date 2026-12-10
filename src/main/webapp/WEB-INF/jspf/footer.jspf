@@ -15,4 +15,4 @@
   <c:remove var="flashSuccess" scope="session" />
 </c:if>
 
-<script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+<script charset="UTF-8" src="${pageContext.request.contextPath}/assets/js/app.js"></script>

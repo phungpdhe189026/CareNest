@@ -1,0 +1,11 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Nút gọi SOS cố định ở góc dưới bên trái. --%>
+<a id="emergency-call" href="tel:0901000001"
+   aria-label="Gọi Trung tâm chăm sóc khẩn cấp"
+   title="Gọi Trung tâm chăm sóc"
+   class="sos-pulse fixed bottom-6 left-6 z-[60] flex h-16 w-16 items-center justify-center rounded-full bg-rose-600 text-white shadow-xl ring-4 ring-rose-100 hover:bg-rose-700 focus:outline-none focus:ring-4 focus:ring-rose-300 sm:bottom-8 sm:left-8">
+  <span class="flex flex-col items-center leading-tight">
+    <i class="fa-solid fa-phone-volume text-xl"></i>
+    <span class="mt-1 text-xs font-extrabold">SOS</span>
+  </span>
+</a>

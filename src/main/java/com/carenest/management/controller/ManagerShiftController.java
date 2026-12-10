@@ -1,0 +1,70 @@
+package com.carenest.management.controller;
+
+import com.carenest.management.service.ManagerLiveShiftService;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.util.Map;
+
+/**
+ * Thin controller for Manager live shift monitoring (online caregivers in active shifts).
+ */
+@WebServlet(name = "ManagerShiftController", urlPatterns = {"/manager/shifts"})
+public class ManagerShiftController extends HttpServlet {
+
+    private final ManagerLiveShiftService liveShiftService = new ManagerLiveShiftService();
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        try {
+            Map<String, Object> model = liveShiftService.loadLiveShiftDashboard(
+                    request.getParameter("q"),
+                    request.getParameter("status"),
+                    request.getParameter("serviceType"),
+                    request.getParameter("availability"),
+                    request.getParameter("date"),
+                    request.getParameter("sort"));
+            model.forEach(request::setAttribute);
+        } catch (SQLException e) {
+            throw new ServletException("Failed to load live shift monitoring data", e);
+        }
+        request.getRequestDispatcher("/WEB-INF/views/manager/shifts.jsp").forward(request, response);
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        String action = request.getParameter("action");
+        try {
+            if ("toggle_available".equals(action)) {
+                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                liveShiftService.toggleCaregiverAvailability(caregiverId);
+            }
+        } catch (SQLException | NumberFormatException e) {
+            throw new ServletException("Failed to process manager live shift action: " + action, e);
+        }
+
+        StringBuilder redirect = new StringBuilder(request.getContextPath()).append("/manager/shifts?toggled=1");
+        appendQueryParam(redirect, "q", request.getParameter("q"));
+        appendQueryParam(redirect, "status", request.getParameter("status"));
+        appendQueryParam(redirect, "serviceType", request.getParameter("serviceType"));
+        appendQueryParam(redirect, "availability", request.getParameter("availability"));
+        appendQueryParam(redirect, "date", request.getParameter("date"));
+        appendQueryParam(redirect, "sort", request.getParameter("sort"));
+        response.sendRedirect(redirect.toString());
+    }
+
+    private void appendQueryParam(StringBuilder sb, String name, String val) {
+        if (val != null && !val.isBlank()) {
+            sb.append('&').append(name).append('=')
+              .append(URLEncoder.encode(val.trim(), StandardCharsets.UTF_8));
+        }
+    }
+}

@@ -51,7 +51,9 @@ public class LoginController extends HttpServlet {
         HttpSession session = request.getSession(true);
         String identifier = request.getParameter("identifier");
         String password = request.getParameter("password");
+        boolean rememberMe = AuthSessionHelper.isRememberRequested(request);
         request.setAttribute("prefillIdentifier", identifier != null ? identifier.trim() : "");
+        request.setAttribute("prefillRememberMe", rememberMe);
 
         if (AuthSessionHelper.isBruteForceLocked(session, LOCK_ATTR)) {
             long mins = AuthSessionHelper.remainingLockMinutes(session, LOCK_ATTR);
@@ -90,7 +92,7 @@ public class LoginController extends HttpServlet {
 
             AuthSessionHelper.clearFailures(session, FAIL_ATTR, LOCK_ATTR);
             AuthSessionHelper.completeLogin(request, response, user,
-                    "Chào mừng " + user.getFullName() + " quay trở lại AnTâmCare!");
+                    "Chào mừng " + user.getFullName() + " quay trở lại AnTâmCare!", rememberMe);
         } catch (SQLException e) {
             throw new ServletException("Database error during login", e);
         }

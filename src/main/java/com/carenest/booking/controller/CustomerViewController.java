@@ -2,6 +2,7 @@ package com.carenest.booking.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.booking.dao.BookingDAO;
+import com.carenest.shift.service.CheckinService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -10,12 +11,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.SQLException;
 
+// UC-05 có controller riêng; lớp này chỉ tiếp nhận yêu cầu lịch hẹn.
 @WebServlet(name = "CustomerViewController", urlPatterns = {
-    "/customer/appointments", "/customer/health", "/customer/contacts"
+    "/customer/appointments"
 })
 public class CustomerViewController extends HttpServlet {
 
     private final BookingDAO bookingDAO = new BookingDAO();
+    private final CheckinService checkinService = new CheckinService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -29,6 +32,8 @@ public class CustomerViewController extends HttpServlet {
                 return;
             }
             try {
+                bookingDAO.processPlatformDispatchTick();
+                checkinService.ensureEvvOtpsForCustomer(user.getUserId());
                 request.setAttribute("bookings", bookingDAO.getBookingsByUser(user.getUserId()));
             } catch (SQLException e) {
                 throw new ServletException("Failed to load appointments", e);
@@ -36,8 +41,6 @@ public class CustomerViewController extends HttpServlet {
         }
         String view = switch (path) {
             case "/customer/appointments" -> "/WEB-INF/views/customer/appointments.jsp";
-            case "/customer/health" -> "/WEB-INF/views/customer/health.jsp";
-            case "/customer/contacts" -> "/WEB-INF/views/customer/contacts.jsp";
             default -> "/WEB-INF/views/common/dashboard.jsp";
         };
         request.getRequestDispatcher(view).forward(request, response);

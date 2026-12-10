@@ -35,11 +35,17 @@ final class AuthSessionHelper {
         req.getRequestDispatcher("/WEB-INF/views/auth/auth.jsp").forward(req, res);
     }
 
+    static boolean isRememberRequested(HttpServletRequest req) {
+        String val = req.getParameter("rememberMe");
+        return "true".equalsIgnoreCase(val) || "on".equalsIgnoreCase(val);
+    }
+
     /**
      * Completes login safely: prevents Session Fixation by invalidating any prior session
      * and preserves only validated internal post-login redirect targets.
      */
-    static void completeLogin(HttpServletRequest req, HttpServletResponse res, User user, String flashSuccess)
+    static void completeLogin(HttpServletRequest req, HttpServletResponse res, User user,
+                              String flashSuccess, boolean rememberMe)
             throws IOException {
         String redirectTarget = null;
         HttpSession oldSession = req.getSession(false);
@@ -58,7 +64,11 @@ final class AuthSessionHelper {
         if (flashSuccess != null && !flashSuccess.isBlank()) {
             newSession.setAttribute("flashSuccess", flashSuccess);
         }
-        RememberMeUtil.setCookie(req, res, user.getUserId());
+        if (rememberMe) {
+            RememberMeUtil.setCookie(req, res, user.getUserId(), user.getPasswordHash());
+        } else {
+            RememberMeUtil.clearCookie(req, res);
+        }
 
         String destination = (redirectTarget != null) ? redirectTarget : dto.getDashboardPath();
         res.sendRedirect(req.getContextPath() + destination);

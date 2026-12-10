@@ -13,9 +13,7 @@ public class Booking implements Serializable {
 
     private int bookingId;
     private String bookingCode;
-    /** Maps to column {@code is_package}. */
-    private boolean packageBooking;
-    private String packageCode;
+    private String bookingMode;
     private int creatorUserId;
     private int payerUserId;
     private int recipientId;
@@ -23,6 +21,8 @@ public class Booking implements Serializable {
     private Integer caregiverId;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
+    private LocalDateTime searchExpiresAt;
+    private LocalDateTime acceptedAt;
     private String pickupAddress;
     private double pickupLat;
     private double pickupLng;
@@ -30,9 +30,7 @@ public class Booking implements Serializable {
     private Double dropoffLat;
     private Double dropoffLng;
     private BigDecimal totalAmount;
-    private BigDecimal creditUsed;
     private BigDecimal gatewayPaid;
-    private BigDecimal refundAmount;
     private BigDecimal caregiverPayout;
     private String paymentMethod;
     private String paymentStatus;
@@ -43,7 +41,6 @@ public class Booking implements Serializable {
     private LocalDateTime checkinTime;
     private Double checkinLat;
     private Double checkinLng;
-    private LocalDateTime overrideDeadlineAt;
     private LocalDateTime checkoutTime;
     private Double checkoutLat;
     private Double checkoutLng;
@@ -72,20 +69,12 @@ public class Booking implements Serializable {
         this.bookingCode = bookingCode;
     }
 
-    public boolean isPackageBooking() {
-        return packageBooking;
+    public String getBookingMode() {
+        return bookingMode;
     }
 
-    public void setPackageBooking(boolean packageBooking) {
-        this.packageBooking = packageBooking;
-    }
-
-    public String getPackageCode() {
-        return packageCode;
-    }
-
-    public void setPackageCode(String packageCode) {
-        this.packageCode = packageCode;
+    public void setBookingMode(String bookingMode) {
+        this.bookingMode = bookingMode;
     }
 
     public int getCreatorUserId() {
@@ -144,6 +133,22 @@ public class Booking implements Serializable {
         this.endTime = endTime;
     }
 
+    public LocalDateTime getSearchExpiresAt() {
+        return searchExpiresAt;
+    }
+
+    public void setSearchExpiresAt(LocalDateTime searchExpiresAt) {
+        this.searchExpiresAt = searchExpiresAt;
+    }
+
+    public LocalDateTime getAcceptedAt() {
+        return acceptedAt;
+    }
+
+    public void setAcceptedAt(LocalDateTime acceptedAt) {
+        this.acceptedAt = acceptedAt;
+    }
+
     public String getPickupAddress() {
         return pickupAddress;
     }
@@ -200,28 +205,12 @@ public class Booking implements Serializable {
         this.totalAmount = totalAmount;
     }
 
-    public BigDecimal getCreditUsed() {
-        return creditUsed;
-    }
-
-    public void setCreditUsed(BigDecimal creditUsed) {
-        this.creditUsed = creditUsed;
-    }
-
     public BigDecimal getGatewayPaid() {
         return gatewayPaid;
     }
 
     public void setGatewayPaid(BigDecimal gatewayPaid) {
         this.gatewayPaid = gatewayPaid;
-    }
-
-    public BigDecimal getRefundAmount() {
-        return refundAmount;
-    }
-
-    public void setRefundAmount(BigDecimal refundAmount) {
-        this.refundAmount = refundAmount;
     }
 
     public BigDecimal getCaregiverPayout() {
@@ -302,14 +291,6 @@ public class Booking implements Serializable {
 
     public void setCheckinLng(Double checkinLng) {
         this.checkinLng = checkinLng;
-    }
-
-    public LocalDateTime getOverrideDeadlineAt() {
-        return overrideDeadlineAt;
-    }
-
-    public void setOverrideDeadlineAt(LocalDateTime overrideDeadlineAt) {
-        this.overrideDeadlineAt = overrideDeadlineAt;
     }
 
     public LocalDateTime getCheckoutTime() {

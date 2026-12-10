@@ -2,6 +2,7 @@ package com.carenest.auth.controller;
 
 import com.carenest.auth.dao.AuthDAO;
 import com.carenest.auth.dto.UserSessionDTO;
+import com.carenest.auth.service.OtpDeliveryService;
 import com.carenest.common.entity.User;
 import com.carenest.common.util.PasswordUtil;
 import jakarta.servlet.ServletException;
@@ -11,16 +12,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.SQLException;
-import java.util.regex.Pattern;
 
 /**
  * Handles customer self-registration (UC-01: ELDERLY or FAMILY only).
  */
 @WebServlet(name = "RegisterController", urlPatterns = {"/register"})
 public class RegisterController extends HttpServlet {
-
-    private static final Pattern VN_PHONE_PATTERN = Pattern.compile("^0[0-9]{9,10}$");
-    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
     private final AuthDAO authDAO = new AuthDAO();
 
@@ -42,7 +39,7 @@ public class RegisterController extends HttpServlet {
         String fullName = request.getParameter("fullName");
         String rawPhone = request.getParameter("phone");
         String rawEmail = request.getParameter("email");
-        String password = request.getParameter("password");
+        String password = request.getParameter("password"); 
         String confirmPassword = request.getParameter("confirmPassword");
 
         String phone = AuthDAO.normalizePhone(rawPhone);
@@ -64,13 +61,18 @@ public class RegisterController extends HttpServlet {
             AuthSessionHelper.forwardAuth(request, response, "register");
             return;
         }
-        if (!VN_PHONE_PATTERN.matcher(phone).matches()) {
+        if (!OtpDeliveryService.isValidVnPhone(phone)) {
             request.setAttribute("errorMessage", "Số điện thoại phải bắt đầu bằng số 0 và gồm 10–11 chữ số.");
             AuthSessionHelper.forwardAuth(request, response, "register");
             return;
         }
-        if (!email.isEmpty() && !EMAIL_PATTERN.matcher(email).matches()) {
-            request.setAttribute("errorMessage", "Định dạng email không hợp lệ.");
+        if (email.isEmpty()) {
+            request.setAttribute("errorMessage", "Vui lòng nhập địa chỉ Email (bắt buộc để nhận mã OTP và khôi phục mật khẩu).");
+            AuthSessionHelper.forwardAuth(request, response, "register");
+            return;
+        }
+        if (!OtpDeliveryService.isValidEmail(email)) {
+            request.setAttribute("errorMessage", "Định dạng email không hợp lệ (ví dụ: ten@gmail.com).");
             AuthSessionHelper.forwardAuth(request, response, "register");
             return;
         }
@@ -98,7 +100,7 @@ public class RegisterController extends HttpServlet {
                 AuthSessionHelper.forwardAuth(request, response, "register");
                 return;
             }
-            if (!email.isEmpty() && authDAO.existsByEmail(email)) {
+            if (authDAO.existsByEmail(email)) {
                 request.setAttribute("errorMessage", "Email này đã được sử dụng cho tài khoản khác.");
                 AuthSessionHelper.forwardAuth(request, response, "register");
                 return;
@@ -107,7 +109,7 @@ public class RegisterController extends HttpServlet {
             User newUser = new User();
             newUser.setFullName(fullName.trim());
             newUser.setPhone(phone);
-            newUser.setEmail(email.isEmpty() ? null : email);
+            newUser.setEmail(email);
             newUser.setPasswordHash(PasswordUtil.hashPassword(password));
             newUser.setRole(role);
             newUser.setStatus("ACTIVE");
@@ -116,7 +118,7 @@ public class RegisterController extends HttpServlet {
             authDAO.registerCustomer(newUser);
             User createdUser = authDAO.findById(newUser.getUserId());
             AuthSessionHelper.completeLogin(request, response, createdUser,
-                    "Đăng ký tài khoản thành công! Chào mừng " + createdUser.getFullName() + " đến với AnTâmCare.");
+                    "Đăng ký tài khoản thành công! Chào mừng " + createdUser.getFullName() + " đến với AnTâmCare.", false);
         } catch (SQLException e) {
             throw new ServletException("Database error during registration", e);
         }

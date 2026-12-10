@@ -22,7 +22,7 @@ public class DbContext {
         try (InputStream is = DbContext.class.getClassLoader().getResourceAsStream(PROPERTIES_FILE)) {
             if (is == null) {
                 throw new IllegalStateException(
-                        "Cannot find " + PROPERTIES_FILE + " on classpath. Copy db.properties.example to db.properties.");
+                        "Cannot find " + PROPERTIES_FILE + " on classpath. Copy db.properties to db.properties.");
             }
             props.load(is);
 

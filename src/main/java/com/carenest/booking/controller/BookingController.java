@@ -5,6 +5,7 @@ import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.entity.Booking;
 import com.carenest.common.entity.CareRecipient;
 import com.carenest.common.entity.Service;
+import com.carenest.common.util.GeoUtil;
 import com.carenest.management.dao.ServiceDAO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -13,15 +14,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Handles Booking creation (Elderly & Family), random Caregiver assignment,
- * Change Caregiver, Cancel, Confirm, and Payment Method selection (Pay Now / Pay Later).
+ * Handles Be-style Booking creation ({@code INSTANT} immediate scan vs {@code SCHEDULED} open marketplace),
+ * caregiver replacement, rescanning, cancellation (external refund), and payment method choice.
  */
 @WebServlet(name = "BookingController", urlPatterns = {"/customer/booking"})
 public class BookingController extends HttpServlet {
@@ -32,8 +33,7 @@ public class BookingController extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        UserSessionDTO user = request.getSession(false) != null
-                ? (UserSessionDTO) request.getSession(false).getAttribute("currentUser") : null;
+        UserSessionDTO user = getSessionUser(request);
         if (user == null) {
             response.sendRedirect(request.getContextPath() + "/login");
             return;
@@ -58,8 +58,7 @@ public class BookingController extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        UserSessionDTO user = request.getSession(false) != null
-                ? (UserSessionDTO) request.getSession(false).getAttribute("currentUser") : null;
+        UserSessionDTO user = getSessionUser(request);
         if (user == null) {
             response.sendRedirect(request.getContextPath() + "/login");
             return;
@@ -68,12 +67,16 @@ public class BookingController extends HttpServlet {
         try {
             if ("create".equals(action)) {
                 handleCreateBooking(request, response, user);
+            } else if ("change_caregiver".equals(action)) {
+                handleChangeCaregiver(request, response, user);
+            } else if ("rescan".equals(action)) {
+                handleRescan(request, response, user);
             } else if ("cancel".equals(action)) {
-                handleCancelBooking(request, response);
+                handleCancelBooking(request, response, user);
             } else if ("confirm_caregiver".equals(action)) {
-                handleConfirmCaregiver(request, response);
+                handleConfirmCaregiver(request, response, user);
             } else if ("choose_payment".equals(action)) {
-                handleChoosePayment(request, response);
+                handleChoosePayment(request, response, user);
             } else {
                 response.sendRedirect(request.getContextPath() + "/customer/booking");
             }
@@ -85,25 +88,39 @@ public class BookingController extends HttpServlet {
     private void handleCreateBooking(HttpServletRequest request, HttpServletResponse response, UserSessionDTO user)
             throws SQLException, ServletException, IOException {
         int serviceId = Integer.parseInt(request.getParameter("serviceId"));
-        String bookingMode = request.getParameter("bookingMode");
-        boolean isFutureBooking = "FUTURE".equalsIgnoreCase(bookingMode);
-        LocalDateTime startTime;
-        if (isFutureBooking) {
-            startTime = LocalDateTime.parse(request.getParameter("startTime"));
-            if (startTime.isBefore(LocalDateTime.now())) {
-                request.setAttribute("error", "Thời gian bắt đầu không thể ở trong quá khứ.");
-                doGet(request, response);
-                return;
-            }
-        } else {
-            startTime = LocalDateTime.now();
-        }
-
         Service service = serviceDAO.getServiceById(serviceId);
         if (service == null) {
             request.setAttribute("error", "Dịch vụ không tồn tại.");
             doGet(request, response);
             return;
+        }
+
+        String rawMode = request.getParameter("bookingMode");
+        boolean isInstant = BookingDAO.MODE_INSTANT.equalsIgnoreCase(rawMode) || "NOW".equalsIgnoreCase(rawMode);
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime startTime;
+
+        if (isInstant) {
+            startTime = now;
+        } else {
+            String rawStart = request.getParameter("startTime");
+            if (rawStart == null || rawStart.isBlank()) {
+                request.setAttribute("error", "Vui lòng chọn thời gian bắt đầu cho lịch đặt trước.");
+                doGet(request, response);
+                return;
+            }
+            try {
+                startTime = LocalDateTime.parse(rawStart.trim());
+            } catch (DateTimeParseException ex) {
+                request.setAttribute("error", "Định dạng thời gian bắt đầu không hợp lệ.");
+                doGet(request, response);
+                return;
+            }
+            if (startTime.isBefore(now.plusMinutes(5))) {
+                request.setAttribute("error", "Lịch đặt trước cần cách hiện tại ít nhất 5 phút. Vui lòng chọn Đặt ngay nếu cần chăm sóc tức thì.");
+                doGet(request, response);
+                return;
+            }
         }
         LocalDateTime endTime = startTime.plusHours(service.getDurationHours());
 
@@ -125,30 +142,25 @@ public class BookingController extends HttpServlet {
             return;
         }
 
-        Map<String, Object> assignedCg = null;
-        if (!isFutureBooking) {
-            assignedCg = bookingDAO.findRandomAvailableCaregiver(
-                    serviceId, Timestamp.valueOf(startTime), Timestamp.valueOf(endTime), null);
-            if (assignedCg == null) {
-                request.setAttribute("error", "Hiện không có Caregiver phù hợp rảnh trong khung giờ này.");
-                doGet(request, response);
-                return;
-            }
-        }
-
         Booking b = new Booking();
         b.setBookingCode("BK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        b.setBookingMode(isInstant ? BookingDAO.MODE_INSTANT : BookingDAO.MODE_SCHEDULED);
         b.setCreatorUserId(user.getUserId());
         b.setPayerUserId(user.getUserId());
         b.setRecipientId(recipient.getRecipientId());
         b.setServiceId(serviceId);
-        b.setCaregiverId(assignedCg != null ? (Integer) assignedCg.get("caregiverId") : null);
         b.setStartTime(startTime);
         b.setEndTime(endTime);
+        if (isInstant) {
+            b.setSearchExpiresAt(now.plusMinutes(bookingDAO.getInstantSearchTimeoutMinutes()));
+        }
         String pickupAddress = request.getParameter("pickupAddress");
         b.setPickupAddress(pickupAddress != null && !pickupAddress.isBlank() ? pickupAddress.trim() : recipient.getAddress());
-        b.setPickupLat(recipient.getLat());
-        b.setPickupLng(recipient.getLng());
+        Double reqLat = GeoUtil.parseCoordinate(request.getParameter("pickupLat"));
+        Double reqLng = GeoUtil.parseCoordinate(request.getParameter("pickupLng"));
+        boolean hasBrowserGps = GeoUtil.isValidCoordinates(reqLat, reqLng);
+        b.setPickupLat(hasBrowserGps ? reqLat : recipient.getLat());
+        b.setPickupLng(hasBrowserGps ? reqLng : recipient.getLng());
         b.setTotalAmount(service.getBasePrice());
         String paymentMethod = request.getParameter("paymentMethod");
         if (!"PAY_NOW".equals(paymentMethod) && !"PAY_LATER".equals(paymentMethod)) {
@@ -157,92 +169,109 @@ public class BookingController extends HttpServlet {
         b.setPaymentMethod(paymentMethod);
 
         int bookingId = bookingDAO.createBooking(b);
-        b.setBookingId(bookingId);
 
         if ("PAY_LATER".equals(paymentMethod)) {
-            bookingDAO.confirmPayLater(bookingId);
-            Booking confirmedBooking = bookingDAO.getBookingById(bookingId);
-            request.setAttribute("booking", confirmedBooking);
-            request.setAttribute("service", service);
-            request.setAttribute("assignedCaregiver", assignedCg);
-            request.getRequestDispatcher("/WEB-INF/views/customer/booking-confirm.jsp").forward(request, response);
+            Booking activated = bookingDAO.activateBookingAfterPaymentChoice(bookingId, false);
+            forwardConfirmView(request, response, activated, service);
         } else {
             response.sendRedirect(request.getContextPath() + "/payment/vnpay/create?bookingId=" + bookingId);
         }
     }
 
-    private void handleChangeCaregiver(HttpServletRequest request, HttpServletResponse response)
+    private void handleChangeCaregiver(HttpServletRequest request, HttpServletResponse response, UserSessionDTO user)
             throws SQLException, ServletException, IOException {
         int bookingId = Integer.parseInt(request.getParameter("bookingId"));
         String from = request.getParameter("from");
         Booking b = bookingDAO.getBookingById(bookingId);
-        if (b == null || (!"PENDING_PAYMENT".equals(b.getBookingStatus()) && !"CONFIRMED".equals(b.getBookingStatus()))) {
+        if (!isOwner(b, user) || (!"CONFIRMED".equals(b.getBookingStatus()) && !"WAIT_REPLACEMENT_CONFIRM".equals(b.getBookingStatus()))) {
             response.sendRedirect(request.getContextPath() + ("appointments".equals(from) ? "/customer/appointments" : "/customer/booking"));
             return;
         }
-
-        Map<String, Object> newCg = bookingDAO.findRandomAvailableCaregiver(
-                b.getServiceId(),
-                Timestamp.valueOf(b.getStartTime()),
-                Timestamp.valueOf(b.getEndTime()),
-                bookingId);
-
-        if (newCg == null) {
-            if ("appointments".equals(from)) {
-                response.sendRedirect(request.getContextPath() + "/customer/appointments?noOtherCaregiver=1");
-                return;
-            }
-            request.setAttribute("error", "Không còn Caregiver phù hợp khác trong khung giờ này.");
-        } else {
-            int newCgId = (Integer) newCg.get("caregiverId");
-            if (b.getCaregiverId() != null) {
-                bookingDAO.excludeAndAssignNewCaregiver(bookingId, b.getCaregiverId(), newCgId);
-            }
-            b.setCaregiverId(newCgId);
-            if ("appointments".equals(from)) {
-                response.sendRedirect(request.getContextPath() + "/customer/appointments?caregiverChanged=1");
-                return;
-            }
-            request.setAttribute("assignedCaregiver", newCg);
+        if (b.getCaregiverId() != null) {
+            bookingDAO.releaseCaregiverAndReopen(bookingId, b.getCaregiverId(), "CUSTOMER_CHANGED");
         }
-
-        request.setAttribute("booking", b);
-        request.setAttribute("service", serviceDAO.getServiceById(b.getServiceId()));
-        request.getRequestDispatcher("/WEB-INF/views/customer/booking-confirm.jsp").forward(request, response);
+        if ("appointments".equals(from)) {
+            response.sendRedirect(request.getContextPath() + "/customer/appointments?caregiverChanged=1");
+            return;
+        }
+        Booking updated = bookingDAO.getBookingById(bookingId);
+        forwardConfirmView(request, response, updated, serviceDAO.getServiceById(updated.getServiceId()));
     }
 
-    private void handleCancelBooking(HttpServletRequest request, HttpServletResponse response)
+    private void handleRescan(HttpServletRequest request, HttpServletResponse response, UserSessionDTO user)
+            throws SQLException, IOException {
+        int bookingId = Integer.parseInt(request.getParameter("bookingId"));
+        Booking b = bookingDAO.getBookingById(bookingId);
+        if (!isOwner(b, user)) {
+            response.sendRedirect(request.getContextPath() + "/customer/appointments");
+            return;
+        }
+        Map<String, Object> matched = bookingDAO.scanAndAssignInstantBooking(bookingId);
+        response.sendRedirect(request.getContextPath() + "/customer/appointments?rescanned="
+                + (matched != null ? "matched" : "searching"));
+    }
+
+    private void handleCancelBooking(HttpServletRequest request, HttpServletResponse response, UserSessionDTO user)
             throws SQLException, IOException {
         int bookingId = Integer.parseInt(request.getParameter("bookingId"));
         String from = request.getParameter("from");
         String reason = request.getParameter("reason");
-        boolean cancelled = bookingDAO.cancelBooking(bookingId, reason != null ? reason : "Customer cancelled");
+        boolean cancelled = bookingDAO.cancelBooking(bookingId, user.getUserId(),
+                (reason != null && !reason.isBlank()) ? reason.trim() : "Customer cancelled");
+        Booking after = bookingDAO.getBookingById(bookingId);
+        boolean refundRequired = cancelled && after != null && "REFUND_REQUIRED".equals(after.getPaymentStatus());
         String target = "appointments".equals(from) ? "/customer/appointments" : "/customer/booking";
-        response.sendRedirect(request.getContextPath() + target + "?cancelled=" + (cancelled ? "1" : "0"));
+        response.sendRedirect(request.getContextPath() + target + "?cancelled=" + (cancelled ? "1" : "0")
+                + (refundRequired ? "&refundRequired=1" : ""));
     }
 
-    private void handleConfirmCaregiver(HttpServletRequest request, HttpServletResponse response)
+    private void handleConfirmCaregiver(HttpServletRequest request, HttpServletResponse response, UserSessionDTO user)
             throws SQLException, ServletException, IOException {
         int bookingId = Integer.parseInt(request.getParameter("bookingId"));
         Booking b = bookingDAO.getBookingById(bookingId);
+        if (!isOwner(b, user)) {
+            response.sendRedirect(request.getContextPath() + "/customer/appointments");
+            return;
+        }
         request.setAttribute("booking", b);
         request.setAttribute("service", serviceDAO.getServiceById(b.getServiceId()));
         request.getRequestDispatcher("/WEB-INF/views/customer/booking-payment.jsp").forward(request, response);
     }
 
-    private void handleChoosePayment(HttpServletRequest request, HttpServletResponse response)
+    private void handleChoosePayment(HttpServletRequest request, HttpServletResponse response, UserSessionDTO user)
             throws SQLException, ServletException, IOException {
         int bookingId = Integer.parseInt(request.getParameter("bookingId"));
+        Booking existing = bookingDAO.getBookingById(bookingId);
+        if (!isOwner(existing, user)) {
+            response.sendRedirect(request.getContextPath() + "/customer/appointments");
+            return;
+        }
         String method = request.getParameter("paymentMethod");
 
         if ("PAY_LATER".equals(method)) {
-            bookingDAO.confirmPayLater(bookingId);
-            Booking b = bookingDAO.getBookingById(bookingId);
-            request.setAttribute("booking", b);
-            request.setAttribute("service", serviceDAO.getServiceById(b.getServiceId()));
-            request.getRequestDispatcher("/WEB-INF/views/customer/booking-detail.jsp").forward(request, response);
+            Booking b = bookingDAO.activateBookingAfterPaymentChoice(bookingId, false);
+            forwardConfirmView(request, response, b, serviceDAO.getServiceById(b.getServiceId()));
         } else {
             response.sendRedirect(request.getContextPath() + "/payment/vnpay/create?bookingId=" + bookingId);
         }
+    }
+
+    private void forwardConfirmView(HttpServletRequest request, HttpServletResponse response,
+                                    Booking booking, Service service) throws SQLException, ServletException, IOException {
+        request.setAttribute("booking", booking);
+        request.setAttribute("service", service);
+        if (booking != null && booking.getCaregiverId() != null) {
+            request.setAttribute("assignedCaregiver", bookingDAO.getCaregiverInfoById(booking.getCaregiverId()));
+        }
+        request.getRequestDispatcher("/WEB-INF/views/customer/booking-confirm.jsp").forward(request, response);
+    }
+
+    private boolean isOwner(Booking b, UserSessionDTO user) {
+        return b != null && (b.getCreatorUserId() == user.getUserId() || b.getPayerUserId() == user.getUserId());
+    }
+
+    private UserSessionDTO getSessionUser(HttpServletRequest request) {
+        return request.getSession(false) != null
+                ? (UserSessionDTO) request.getSession(false).getAttribute("currentUser") : null;
     }
 }

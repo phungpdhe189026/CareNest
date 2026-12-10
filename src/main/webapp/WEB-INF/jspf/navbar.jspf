@@ -33,9 +33,9 @@
                class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
               <i class="fa-solid fa-notes-medical mr-1"></i> Hồ sơ SK
             </a>
-            <a href="${pageContext.request.contextPath}/customer/contacts"
+            <a href="${pageContext.request.contextPath}/customer/health-diary"
                class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
-              <i class="fa-solid fa-address-book mr-1"></i> Danh bạ SOS
+              <i class="fa-solid fa-book-medical mr-1"></i> Nhật ký sinh hoạt
             </a>
           </c:if>
           <c:if test="${sessionScope.currentUser.role == 'ELDERLY'}">
@@ -48,10 +48,16 @@
               <i class="fa-solid fa-user-group mr-1"></i> Lời mời
             </a>
           </c:if>
+          <c:if test="${sessionScope.currentUser.role == 'FAMILY'}">
+            <a href="${pageContext.request.contextPath}/family/links"
+               class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
+              <i class="fa-solid fa-user-group mr-1"></i> Kết nối người thân
+            </a>
+          </c:if>
           <c:if test="${sessionScope.currentUser.role == 'CAREGIVER'}">
             <a href="${pageContext.request.contextPath}/caregiver/shifts"
                class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
-              <i class="fa-solid fa-clipboard-list mr-1"></i> Lịch trực &amp; Ca làm
+              <i class="fa-solid fa-clipboard-list mr-1"></i> Chợ đơn &amp; Ca làm
             </a>
           </c:if>
           <c:if test="${sessionScope.currentUser.role == 'STAFF'}">
@@ -84,6 +90,10 @@
             <a href="${pageContext.request.contextPath}/manager/accounts"
                class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
               <i class="fa-solid fa-users-gear mr-1"></i> Nhân sự
+            </a>
+            <a href="${pageContext.request.contextPath}/manager/shifts"
+               class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
+              <i class="fa-solid fa-signal mr-1"></i> Nhân viên trong ca
             </a>
           </c:if>
           <a href="${pageContext.request.contextPath}/profile"

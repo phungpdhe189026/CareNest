@@ -22,6 +22,12 @@
           <i class="fa-solid fa-id-card text-brand-600"></i> Thông tin cá nhân
         </h2>
 
+        <c:if test="${empty sessionScope.currentUser.email and empty requestScope.profileError}">
+          <div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+            Tài khoản của bạn chưa có Email. Vui lòng cập nhật Email để dùng tính năng Đăng nhập OTP và Quên mật khẩu.
+          </div>
+        </c:if>
+
         <c:if test="${not empty requestScope.profileError}">
           <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
             <c:out value="${requestScope.profileError}" />
@@ -33,23 +39,24 @@
           <div>
             <label for="profName" class="block text-sm font-semibold text-slate-700 mb-1">Họ và tên</label>
             <input id="profName" name="fullName" type="text" required
-                   value="<c:out value='${sessionScope.currentUser.fullName}' />"
+                   value="<c:out value='${requestScope.prefillFullName != null ? requestScope.prefillFullName : sessionScope.currentUser.fullName}' />"
                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />
           </div>
           <div>
             <label for="profPhone" class="block text-sm font-semibold text-slate-700 mb-1">Số điện thoại</label>
             <input id="profPhone" name="phone" type="tel" required
-                   value="<c:out value='${sessionScope.currentUser.phone}' />"
+                   value="<c:out value='${requestScope.prefillPhone != null ? requestScope.prefillPhone : sessionScope.currentUser.phone}' />"
                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />
           </div>
           <div>
-            <label class="block text-sm font-semibold text-slate-700 mb-1">Email</label>
-            <input type="text" disabled
-                   value="<c:out value='${not empty sessionScope.currentUser.email ? sessionScope.currentUser.email : "Chưa cập nhật"}' />"
-                   class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-sm text-slate-500" />
+            <label for="profEmail" class="block text-sm font-semibold text-slate-700 mb-1">Email (Bắt buộc - nhận mã OTP)</label>
+            <input id="profEmail" name="email" type="email" required
+                   value="<c:out value='${requestScope.prefillEmail != null ? requestScope.prefillEmail : sessionScope.currentUser.email}' />"
+                   placeholder="email@gmail.com"
+                   class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />
           </div>
           <label class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
-            <input type="checkbox" name="easyMode" ${sessionScope.currentUser.easyMode ? 'checked' : ''}
+            <input type="checkbox" name="easyMode" ${(requestScope.prefillEasyMode != null ? requestScope.prefillEasyMode : sessionScope.currentUser.easyMode) ? 'checked' : ''}
                    class="w-5 h-5 accent-brand-600 rounded" />
             <span class="text-sm font-medium text-slate-700">Bật giao diện chữ lớn (Easy Mode)</span>
           </label>

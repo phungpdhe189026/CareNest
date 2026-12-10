@@ -2,6 +2,6 @@
 # Tao App Password 16 ky tu tai: Google Account -> Security -> 2-Step Verification -> App passwords
 mail.smtp.host=smtp.gmail.com
 mail.smtp.port=587
-mail.smtp.username=nhap_gmail_cua_ban@gmail.com
-mail.smtp.appPassword=nhap_app_password_16_ky_tu
-mail.from.name=AnTamCare Support
+mail.smtp.username=pdphung27@gmail.com
+mail.smtp.appPassword=pska jrac gskh afnt
+mail.from.name=AnTamCare

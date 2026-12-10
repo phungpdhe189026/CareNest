@@ -154,6 +154,8 @@ public class LoginOtpController extends HttpServlet {
         }
 
         String inputOtp = request.getParameter("otpCode");
+        boolean rememberMe = AuthSessionHelper.isRememberRequested(request);
+        request.setAttribute("prefillRememberMe", rememberMe);
         Integer targetUserId = (Integer) session.getAttribute(OTP_USER_ID_ATTR);
         if (inputOtp == null || inputOtp.isBlank() || targetUserId == null) {
             int fails = AuthSessionHelper.recordFailure(session, OTP_FAIL_ATTR, null);
@@ -196,7 +198,7 @@ public class LoginOtpController extends HttpServlet {
             clearSessionState(session);
             session.removeAttribute(OTP_LAST_SENT_ATTR);
             AuthSessionHelper.completeLogin(request, response, user,
-                    "Đăng nhập nhanh thành công! Chào mừng " + user.getFullName() + ".");
+                    "Đăng nhập nhanh thành công! Chào mừng " + user.getFullName() + ".", rememberMe);
         } catch (SQLException e) {
             throw new ServletException("Database error verifying login OTP", e);
         }

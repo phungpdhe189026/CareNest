@@ -1,7 +1,7 @@
 -- ============================================================================
--- CareNest - Smart Elderly Home Care Center
+-- CareNest - Smart Elderly Home Care Platform (Be-style On-Demand & Scheduled)
 -- MySQL 8.0 / 8.4 LTS Schema (UTF-8 / InnoDB)
--- Total Tables: 22
+-- Total Tables: 20
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS carenest
@@ -21,16 +21,14 @@ DROP TABLE IF EXISTS PostShiftReports;
 DROP TABLE IF EXISTS BookingChecklistResults;
 DROP TABLE IF EXISTS Payments;
 DROP TABLE IF EXISTS BookingExcludedCaregivers;
-DROP TABLE IF EXISTS BookingCriteria;
 DROP TABLE IF EXISTS Bookings;
-DROP TABLE IF EXISTS CaregiverAvailabilities;
-DROP TABLE IF EXISTS CaregiverCriteria;
 DROP TABLE IF EXISTS CaregiverServices;
-DROP TABLE IF EXISTS Criteria;
 DROP TABLE IF EXISTS ServiceSOPSteps;
 DROP TABLE IF EXISTS Services;
 DROP TABLE IF EXISTS Caregivers;
-DROP TABLE IF EXISTS EmergencyContacts;
+DROP TABLE IF EXISTS FamilyLinkInvitations;
+DROP TABLE IF EXISTS HealthDailyNotes;
+DROP TABLE IF EXISTS HealthDailyLogs;
 DROP TABLE IF EXISTS CareRecipients;
 DROP TABLE IF EXISTS SystemRules;
 DROP TABLE IF EXISTS Users;
@@ -44,13 +42,12 @@ SET FOREIGN_KEY_CHECKS = 1;
 CREATE TABLE Users (
     user_id            INT            AUTO_INCREMENT PRIMARY KEY,
     phone              VARCHAR(20)    NOT NULL UNIQUE,
-    email              VARCHAR(100)   NULL UNIQUE,
+    email              VARCHAR(100)   NOT NULL UNIQUE,
     password_hash      VARCHAR(255)   NOT NULL,
     full_name          VARCHAR(100)   NOT NULL,
     role               VARCHAR(20)    NOT NULL,
     status             VARCHAR(20)    NOT NULL DEFAULT 'ACTIVE',
     easy_mode          TINYINT(1)     NOT NULL DEFAULT 0,
-    credit_balance     DECIMAL(12,2)  NOT NULL DEFAULT 0.00,
     late_cancel_count  INT            NOT NULL DEFAULT 0,
     pay_later_locked   TINYINT(1)     NOT NULL DEFAULT 0,
     is_blocked         TINYINT(1)     NOT NULL DEFAULT 0,
@@ -62,8 +59,6 @@ CREATE TABLE Users (
         CHECK (role IN ('ELDERLY', 'FAMILY', 'CAREGIVER', 'STAFF', 'MANAGER')),
     CONSTRAINT chk_users_status
         CHECK (status IN ('ACTIVE', 'INACTIVE', 'BLOCKED')),
-    CONSTRAINT chk_users_credit_nonneg
-        CHECK (credit_balance >= 0),
     CONSTRAINT chk_users_late_cancel_nonneg
         CHECK (late_cancel_count >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -87,6 +82,7 @@ CREATE TABLE CareRecipients (
     chronic_conditions         VARCHAR(255)   NULL,
     allergies                  VARCHAR(255)   NULL,
     health_notes               TEXT           NULL,
+    medical_examination_json   LONGTEXT       NULL,
     address                    VARCHAR(255)   NOT NULL,
     lat                        DECIMAL(10,7)  NOT NULL,
     lng                        DECIMAL(10,7)  NOT NULL,
@@ -113,20 +109,64 @@ CREATE TABLE CareRecipients (
         CHECK (gender IN ('MALE', 'FEMALE', 'OTHER') OR gender IS NULL)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE EmergencyContacts (
-    contact_id      INT           AUTO_INCREMENT PRIMARY KEY,
-    recipient_id    INT           NOT NULL,
-    contact_name    VARCHAR(100)  NOT NULL,
-    relationship    VARCHAR(50)   NULL,
-    phone           VARCHAR(20)   NOT NULL,
-    email           VARCHAR(100)  NULL,
-    priority_order  INT           NOT NULL DEFAULT 1,
+CREATE TABLE FamilyLinkInvitations (
+    invitation_id  INT          AUTO_INCREMENT PRIMARY KEY,
+    family_user_id INT          NOT NULL,
+    elderly_user_id INT         NOT NULL,
+    status         VARCHAR(20)  NOT NULL DEFAULT 'PENDING',
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    responded_at   DATETIME     NULL,
 
-    CONSTRAINT fk_emergency_recipient
+    CONSTRAINT fk_family_invitation_family
+        FOREIGN KEY (family_user_id) REFERENCES Users(user_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_family_invitation_elderly
+        FOREIGN KEY (elderly_user_id) REFERENCES Users(user_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT chk_family_invitation_status
+        CHECK (status IN ('PENDING', 'ACCEPTED', 'DECLINED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE HealthDailyLogs (
+    log_id            INT          AUTO_INCREMENT PRIMARY KEY,
+    recipient_id      INT          NOT NULL,
+    logged_by_user_id INT          NOT NULL,
+    log_date          DATE         NOT NULL,
+    sleep_quality     VARCHAR(10)  NOT NULL,
+    appetite          VARCHAR(10)  NOT NULL,
+    activity_level    VARCHAR(10)  NOT NULL,
+    mood              VARCHAR(10)  NOT NULL,
+    symptoms          TEXT         NULL,
+    note              TEXT         NULL,
+    created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_health_daily_log_recipient
         FOREIGN KEY (recipient_id) REFERENCES CareRecipients(recipient_id)
         ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT chk_emergency_priority
-        CHECK (priority_order >= 1)
+    CONSTRAINT fk_health_daily_log_user
+        FOREIGN KEY (logged_by_user_id) REFERENCES Users(user_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT uq_health_daily_log_recipient_date UNIQUE (recipient_id, log_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE HealthDailyNotes (
+    note_id             INT          AUTO_INCREMENT PRIMARY KEY,
+    recipient_id        INT          NOT NULL,
+    family_user_id      INT          NOT NULL,
+    note_date           DATE         NOT NULL,
+    note_text           VARCHAR(2000) NOT NULL,
+    visible_to_elderly  TINYINT(1)   NOT NULL DEFAULT 0,
+    created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_health_daily_note_recipient
+        FOREIGN KEY (recipient_id) REFERENCES CareRecipients(recipient_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_health_daily_note_family
+        FOREIGN KEY (family_user_id) REFERENCES Users(user_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT uq_health_daily_note_recipient_family_date UNIQUE (recipient_id, family_user_id, note_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
@@ -146,6 +186,10 @@ CREATE TABLE Caregivers (
     base_lat             DECIMAL(10,7)  NOT NULL,
     base_lng             DECIMAL(10,7)  NOT NULL,
     is_available         TINYINT(1)     NOT NULL DEFAULT 1,
+    is_online            TINYINT(1)     NOT NULL DEFAULT 0,
+    current_lat          DECIMAL(10,7)  NULL,
+    current_lng          DECIMAL(10,7)  NULL,
+    location_updated_at  DATETIME       NULL,
     rating_avg           DECIMAL(3,2)   NOT NULL DEFAULT 5.00,
     total_reviews        INT            NOT NULL DEFAULT 0,
 
@@ -200,12 +244,6 @@ CREATE TABLE ServiceSOPSteps (
         CHECK (step_order >= 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE Criteria (
-    criteria_id    INT           AUTO_INCREMENT PRIMARY KEY,
-    criteria_name  VARCHAR(100)  NOT NULL UNIQUE,
-    description    VARCHAR(255)  NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE CaregiverServices (
     caregiver_id  INT  NOT NULL,
     service_id    INT  NOT NULL,
@@ -219,44 +257,14 @@ CREATE TABLE CaregiverServices (
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE CaregiverCriteria (
-    caregiver_id  INT  NOT NULL,
-    criteria_id   INT  NOT NULL,
-
-    PRIMARY KEY (caregiver_id, criteria_id),
-    CONSTRAINT fk_cc_caregiver
-        FOREIGN KEY (caregiver_id) REFERENCES Caregivers(caregiver_id)
-        ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_cc_criteria
-        FOREIGN KEY (criteria_id) REFERENCES Criteria(criteria_id)
-        ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE CaregiverAvailabilities (
-    availability_id  INT   AUTO_INCREMENT PRIMARY KEY,
-    caregiver_id     INT   NOT NULL,
-    day_of_week      INT   NOT NULL,
-    start_time       TIME  NOT NULL,
-    end_time         TIME  NOT NULL,
-
-    CONSTRAINT fk_avail_caregiver
-        FOREIGN KEY (caregiver_id) REFERENCES Caregivers(caregiver_id)
-        ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT chk_avail_dow
-        CHECK (day_of_week BETWEEN 1 AND 7),
-    CONSTRAINT chk_avail_time
-        CHECK (end_time > start_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 -- ============================================================================
--- CLUSTER 3: BOOKINGS, MATCHING EXCLUSIONS & PAYMENTS (4 tables)
+-- CLUSTER 3: BOOKINGS, MATCHING EXCLUSIONS & PAYMENTS (3 tables)
 -- ============================================================================
 
 CREATE TABLE Bookings (
     booking_id            INT            AUTO_INCREMENT PRIMARY KEY,
     booking_code          VARCHAR(30)    NOT NULL UNIQUE,
-    is_package            TINYINT(1)     NOT NULL DEFAULT 0,
-    package_code          VARCHAR(36)    NULL,
+    booking_mode          VARCHAR(20)    NOT NULL DEFAULT 'SCHEDULED',
     creator_user_id       INT            NOT NULL,
     payer_user_id         INT            NOT NULL,
     recipient_id          INT            NOT NULL,
@@ -264,6 +272,8 @@ CREATE TABLE Bookings (
     caregiver_id          INT            NULL,
     start_time            DATETIME       NOT NULL,
     end_time              DATETIME       NOT NULL,
+    search_expires_at     DATETIME       NULL,
+    accepted_at           DATETIME       NULL,
     pickup_address        VARCHAR(255)   NOT NULL,
     pickup_lat            DECIMAL(10,7)  NOT NULL,
     pickup_lng            DECIMAL(10,7)  NOT NULL,
@@ -271,9 +281,7 @@ CREATE TABLE Bookings (
     dropoff_lat           DECIMAL(10,7)  NULL,
     dropoff_lng           DECIMAL(10,7)  NULL,
     total_amount          DECIMAL(12,2)  NOT NULL,
-    credit_used           DECIMAL(12,2)  NOT NULL DEFAULT 0.00,
     gateway_paid          DECIMAL(12,2)  NOT NULL DEFAULT 0.00,
-    refund_amount         DECIMAL(12,2)  NOT NULL DEFAULT 0.00,
     caregiver_payout      DECIMAL(12,2)  NOT NULL DEFAULT 0.00,
     payment_method        VARCHAR(20)    NOT NULL,
     payment_status        VARCHAR(25)    NOT NULL DEFAULT 'UNPAID',
@@ -284,7 +292,6 @@ CREATE TABLE Bookings (
     checkin_time          DATETIME       NULL,
     checkin_lat           DECIMAL(10,7)  NULL,
     checkin_lng           DECIMAL(10,7)  NULL,
-    override_deadline_at  DATETIME       NULL,
     checkout_time         DATETIME       NULL,
     checkout_lat          DECIMAL(10,7)  NULL,
     checkout_lng          DECIMAL(10,7)  NULL,
@@ -308,37 +315,26 @@ CREATE TABLE Bookings (
     CONSTRAINT fk_booking_caregiver
         FOREIGN KEY (caregiver_id) REFERENCES Caregivers(caregiver_id)
         ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT chk_booking_mode
+        CHECK (booking_mode IN ('INSTANT', 'SCHEDULED')),
     CONSTRAINT chk_booking_time
         CHECK (end_time > start_time),
     CONSTRAINT chk_booking_amounts
-        CHECK (total_amount >= 0 AND credit_used >= 0 AND gateway_paid >= 0
-               AND refund_amount >= 0 AND caregiver_payout >= 0),
+        CHECK (total_amount >= 0 AND gateway_paid >= 0 AND caregiver_payout >= 0),
     CONSTRAINT chk_booking_payment_method
         CHECK (payment_method IN ('PAY_NOW', 'FAMILY_PAY', 'PAY_LATER')),
     CONSTRAINT chk_booking_payment_status
-        CHECK (payment_status IN ('UNPAID', 'PAID', 'CREDITED_REFUND')),
+        CHECK (payment_status IN ('UNPAID', 'PAID', 'REFUND_REQUIRED', 'REFUNDED_EXTERNAL')),
     CONSTRAINT chk_booking_status
         CHECK (booking_status IN (
-            'PENDING_PAYMENT', 'CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM',
-            'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS', 'WAIT_REPORT',
-            'PENDING_FINAL_PAYMENT', 'COMPLETED', 'CANCELLED'
+            'PENDING_PAYMENT', 'SEARCHING_CAREGIVER', 'WAIT_CAREGIVER_ACCEPT',
+            'CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM', 'CHECKIN_PENDING_OVERRIDE',
+            'IN_PROGRESS', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT',
+            'READY_TO_CHECKOUT', 'COMPLETED', 'CANCELLED'
         )),
     CONSTRAINT chk_booking_checkin_method
         CHECK (checkin_method IN ('OTP_GPS', 'REMOTE_APPROVE', 'GPS_AUTO_OVERRIDE')
                OR checkin_method IS NULL)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE BookingCriteria (
-    booking_id   INT  NOT NULL,
-    criteria_id  INT  NOT NULL,
-
-    PRIMARY KEY (booking_id, criteria_id),
-    CONSTRAINT fk_bc_booking
-        FOREIGN KEY (booking_id) REFERENCES Bookings(booking_id)
-        ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_bc_criteria
-        FOREIGN KEY (criteria_id) REFERENCES Criteria(criteria_id)
-        ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE BookingExcludedCaregivers (
@@ -551,18 +547,22 @@ CREATE INDEX idx_bookings_creator ON Bookings(creator_user_id, booking_status);
 CREATE INDEX idx_sos_escalation ON SOSAlerts(status, next_escalate_at);
 CREATE INDEX idx_noti_user_unread ON Notifications(user_id, is_read, created_at);
 CREATE INDEX idx_telemetry_recipient ON DeviceTelemetry(recipient_id, recorded_at);
+CREATE INDEX idx_bookings_market ON Bookings(booking_mode, booking_status, start_time);
+CREATE INDEX idx_caregivers_online ON Caregivers(is_online, is_available);
+CREATE INDEX idx_family_invitation_elderly_status ON FamilyLinkInvitations(elderly_user_id, status, created_at);
+CREATE INDEX idx_family_invitation_family ON FamilyLinkInvitations(family_user_id, created_at);
 
 -- ============================================================================
--- DEFAULT SYSTEM RULES (UC-24 & UC-25)
+-- DEFAULT SYSTEM RULES
 -- ============================================================================
 INSERT INTO SystemRules (rule_key, rule_value, description) VALUES
 ('MIN_BOOKING_LEAD_MIN',      '60',   'Thoi gian dat lich truoc toi thieu (phut)'),
 ('BUFFER_BETWEEN_SHIFTS_MIN', '30',   'Thoi gian dem di chuyen toi thieu giua 2 ca (phut)'),
 ('EVV_RADIUS_METERS',         '200',  'Ban kinh GPS hop le khi Check-in/Check-out (met)'),
-('CHECKIN_OVERRIDE_MIN',      '5',    'Thoi gian cho truoc khi tu dong mo khoa Check-in GPS cho ca dat ho (phut)'),
+('INSTANT_SEARCH_TIMEOUT_MIN','10',   'Thoi gian quet tim Caregiver cho don Dat ngay (phut)'),
+('CAREGIVER_SEARCH_RADIUS_KM','15',   'Ban kinh tim kiem Caregiver phu hop (km)'),
 ('CAREGIVER_COMMISSION_PCT',  '20',   'Ty le chiet khau nen tang tren moi ca hoan thanh (%)'),
-('COMBO_DISCOUNT_PCT',        '10',   'Ty le giam gia cho goi Combo nhieu buoi (%)'),
-('FREE_CANCEL_BEFORE_HOURS',  '12',   'Huy truoc so gio nay duoc hoan 100% vao credit_balance'),
+('FREE_CANCEL_BEFORE_HOURS',  '12',   'Huy truoc so gio nay duoc danh dau hoan tien ngoai he thong (neu da thanh toan)'),
 ('LATE_CANCEL_BEFORE_HOURS',  '2',    'Huy trong khoang nho hon so gio nay tinh phi huy muon'),
 ('MAX_PAY_LATER_LATE_CANCEL', '2',    'So lan huy muon Pay Later toi da truoc khi khoa tinh nang'),
 ('PAY_LATER_OVERDUE_HOURS',   '24',   'Thoi gian toi da de thanh toan sau Check-out truoc khi khoa vi pham'),

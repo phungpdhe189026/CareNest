@@ -18,7 +18,7 @@ public class AuthDAO {
 
     private static final String BASE_SELECT =
             "SELECT user_id, phone, email, password_hash, full_name, role, status, easy_mode, "
-            + "credit_balance, late_cancel_count, pay_later_locked, is_blocked, "
+            + "late_cancel_count, pay_later_locked, is_blocked, "
             + "otp_code, otp_expires_at, created_at FROM Users ";
 
     public User findByPhoneOrEmail(String identifier) throws SQLException {
@@ -80,6 +80,21 @@ public class AuthDAO {
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, email.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    public boolean existsByEmailExcludingUser(String email, int excludeUserId) throws SQLException {
+        if (email == null || email.isBlank()) {
+            return false;
+        }
+        String sql = "SELECT 1 FROM Users WHERE LOWER(email) = LOWER(?) AND user_id <> ? LIMIT 1";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, email.trim());
+            ps.setInt(2, excludeUserId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
             }
@@ -169,14 +184,15 @@ public class AuthDAO {
         }
     }
 
-    public void updateProfile(int userId, String fullName, String phone, boolean easyMode) throws SQLException {
-        String sql = "UPDATE Users SET full_name = ?, phone = ?, easy_mode = ? WHERE user_id = ?";
+    public void updateProfile(int userId, String fullName, String phone, String email, boolean easyMode) throws SQLException {
+        String sql = "UPDATE Users SET full_name = ?, phone = ?, email = ?, easy_mode = ? WHERE user_id = ?";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, fullName.trim());
             ps.setString(2, normalizePhone(phone));
-            ps.setBoolean(3, easyMode);
-            ps.setInt(4, userId);
+            ps.setString(3, email.trim());
+            ps.setBoolean(4, easyMode);
+            ps.setInt(5, userId);
             ps.executeUpdate();
         }
     }
@@ -221,7 +237,6 @@ public class AuthDAO {
         u.setRole(rs.getString("role"));
         u.setStatus(rs.getString("status"));
         u.setEasyMode(rs.getBoolean("easy_mode"));
-        u.setCreditBalance(rs.getBigDecimal("credit_balance"));
         u.setLateCancelCount(rs.getInt("late_cancel_count"));
         u.setPayLaterLocked(rs.getBoolean("pay_later_locked"));
         u.setBlocked(rs.getBoolean("is_blocked"));

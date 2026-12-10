@@ -2,8 +2,10 @@ package com.carenest.auth.controller;
 
 import com.carenest.auth.dao.AuthDAO;
 import com.carenest.auth.dto.UserSessionDTO;
+import com.carenest.auth.service.OtpDeliveryService;
 import com.carenest.common.entity.User;
 import com.carenest.common.util.PasswordUtil;
+import com.carenest.common.util.RememberMeUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -12,7 +14,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.sql.SQLException;
-import java.util.regex.Pattern;
 
 /**
  * Manages authenticated user personal profile &amp; password changes (UC-03).
@@ -20,7 +21,6 @@ import java.util.regex.Pattern;
 @WebServlet(name = "ProfileController", urlPatterns = {"/profile"})
 public class ProfileController extends HttpServlet {
 
-    private static final Pattern VN_PHONE_PATTERN = Pattern.compile("^0[0-9]{9,10}$");
     private final AuthDAO authDAO = new AuthDAO();
 
     @Override
@@ -52,27 +52,43 @@ public class ProfileController extends HttpServlet {
             throws ServletException, IOException {
         String fullName = request.getParameter("fullName");
         String phone = AuthDAO.normalizePhone(request.getParameter("phone"));
+        String rawEmail = request.getParameter("email");
+        String email = rawEmail != null ? rawEmail.trim() : "";
         boolean easyMode = "on".equals(request.getParameter("easyMode")) || "true".equals(request.getParameter("easyMode"));
 
+        request.setAttribute("prefillFullName", fullName != null ? fullName.trim() : "");
+        request.setAttribute("prefillPhone", phone);
+        request.setAttribute("prefillEmail", email);
+        request.setAttribute("prefillEasyMode", easyMode);
+
         if (fullName == null || fullName.trim().length() < 2) {
-            request.setAttribute("profileError", "Vui lòng nhập họ và tên hợp lệ.");
-            request.getRequestDispatcher("/WEB-INF/views/common/profile.jsp").forward(request, response);
+            forwardProfileError(request, response, "Vui lòng nhập họ và tên hợp lệ.");
             return;
         }
-        if (!VN_PHONE_PATTERN.matcher(phone).matches()) {
-            request.setAttribute("profileError", "Số điện thoại phải bắt đầu bằng số 0 và gồm 10–11 chữ số.");
-            request.getRequestDispatcher("/WEB-INF/views/common/profile.jsp").forward(request, response);
+        if (!OtpDeliveryService.isValidVnPhone(phone)) {
+            forwardProfileError(request, response, "Số điện thoại phải bắt đầu bằng số 0 và gồm 10–11 chữ số.");
+            return;
+        }
+        if (email.isEmpty()) {
+            forwardProfileError(request, response, "Vui lòng nhập địa chỉ Email (bắt buộc để nhận mã OTP và khôi phục mật khẩu).");
+            return;
+        }
+        if (!OtpDeliveryService.isValidEmail(email)) {
+            forwardProfileError(request, response, "Định dạng email không hợp lệ (ví dụ: ten@gmail.com).");
             return;
         }
 
         try {
             if (authDAO.existsByPhoneExcludingUser(phone, sessionUser.getUserId())) {
-                request.setAttribute("profileError", "Số điện thoại này đã được tài khoản khác sử dụng.");
-                request.getRequestDispatcher("/WEB-INF/views/common/profile.jsp").forward(request, response);
+                forwardProfileError(request, response, "Số điện thoại này đã được tài khoản khác sử dụng.");
+                return;
+            }
+            if (authDAO.existsByEmailExcludingUser(email, sessionUser.getUserId())) {
+                forwardProfileError(request, response, "Email này đã được tài khoản khác sử dụng.");
                 return;
             }
 
-            authDAO.updateProfile(sessionUser.getUserId(), fullName, phone, easyMode);
+            authDAO.updateProfile(sessionUser.getUserId(), fullName, phone, email, easyMode);
             User refreshed = authDAO.findById(sessionUser.getUserId());
             session.setAttribute("currentUser", UserSessionDTO.fromEntity(refreshed));
             session.setAttribute("easyMode", easyMode);
@@ -81,6 +97,12 @@ public class ProfileController extends HttpServlet {
         } catch (SQLException e) {
             throw new ServletException("Database error updating profile", e);
         }
+    }
+
+    private void forwardProfileError(HttpServletRequest request, HttpServletResponse response, String message)
+            throws ServletException, IOException {
+        request.setAttribute("profileError", message);
+        request.getRequestDispatcher("/WEB-INF/views/common/profile.jsp").forward(request, response);
     }
 
     private void handleChangePassword(HttpServletRequest request, HttpServletResponse response,
@@ -116,6 +138,7 @@ public class ProfileController extends HttpServlet {
             }
 
             authDAO.updatePassword(user.getUserId(), PasswordUtil.hashPassword(newPassword));
+            RememberMeUtil.clearCookie(request, response);
             session.setAttribute("flashSuccess", "Đổi mật khẩu thành công.");
             response.sendRedirect(request.getContextPath() + "/profile");
         } catch (SQLException e) {

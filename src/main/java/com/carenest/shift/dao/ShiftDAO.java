@@ -153,8 +153,9 @@ public class ShiftDAO {
                     list.add(dto);
                 }
             }
+            list.sort(Comparator.comparingDouble(CaregiverShiftDTO::getDistanceKm));
+            return list;
         }
-        return list;
     }
 
     /**

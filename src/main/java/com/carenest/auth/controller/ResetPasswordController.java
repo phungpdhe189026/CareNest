@@ -3,6 +3,7 @@ package com.carenest.auth.controller;
 import com.carenest.auth.dao.AuthDAO;
 import com.carenest.common.entity.User;
 import com.carenest.common.util.PasswordUtil;
+import com.carenest.common.util.RememberMeUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -50,6 +51,7 @@ public class ResetPasswordController extends HttpServlet {
             User user = authDAO.findById(verifiedUserId);
             if (user == null || user.isBlocked() || !"ACTIVE".equals(user.getStatus())) {
                 session.invalidate();
+                RememberMeUtil.clearCookie(request, response);
                 response.sendRedirect(request.getContextPath() + "/login?error=blocked");
                 return;
             }
@@ -68,6 +70,7 @@ public class ResetPasswordController extends HttpServlet {
 
             authDAO.updatePasswordAndClearOtp(verifiedUserId, PasswordUtil.hashPassword(newPassword));
             clearResetSession(session);
+            RememberMeUtil.clearCookie(request, response);
             response.sendRedirect(request.getContextPath() + "/login?msg=reset_success");
         } catch (SQLException e) {
             throw new ServletException("Database error resetting password", e);

@@ -122,15 +122,15 @@ WHERE u.phone = '0901000004'
 
 -- 7. Sample Future Unassigned Bookings (Đặt lịch trước chưa có Caregiver nhận)
 INSERT IGNORE INTO Bookings (
-    booking_code, is_package, creator_user_id, payer_user_id, recipient_id, service_id,
+    booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id,
     caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng,
     total_amount, payment_method, payment_status, booking_status
 )
 SELECT
-    'CN-FUT-001', 0, u.user_id, u.user_id, cr.recipient_id, s.service_id,
+    'CN-FUT-001', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id,
     NULL, DATE_ADD(NOW(), INTERVAL 2 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 2 DAY), INTERVAL s.duration_hours HOUR),
     cr.address, cr.lat, cr.lng,
-    s.base_price, 'PAY_LATER', 'UNPAID', 'CONFIRMED'
+    s.base_price, 'PAY_LATER', 'UNPAID', 'WAIT_CAREGIVER_ACCEPT'
 FROM Users u
 JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id
 JOIN Services s ON s.is_active = 1
@@ -138,15 +138,15 @@ WHERE u.phone = '0901000005'
 LIMIT 1;
 
 INSERT IGNORE INTO Bookings (
-    booking_code, is_package, creator_user_id, payer_user_id, recipient_id, service_id,
+    booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id,
     caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng,
     total_amount, payment_method, payment_status, booking_status
 )
 SELECT
-    'CN-FUT-002', 0, u.user_id, u.user_id, cr.recipient_id, s.service_id,
+    'CN-FUT-002', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id,
     NULL, DATE_ADD(NOW(), INTERVAL 3 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 3 DAY), INTERVAL s.duration_hours HOUR),
     cr.address, cr.lat, cr.lng,
-    s.base_price, 'PAY_NOW', 'PAID', 'CONFIRMED'
+    s.base_price, 'PAY_NOW', 'PAID', 'WAIT_CAREGIVER_ACCEPT'
 FROM Users u
 JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id
 JOIN Services s ON s.is_active = 1

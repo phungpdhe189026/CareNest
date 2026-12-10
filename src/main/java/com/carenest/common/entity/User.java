@@ -1,7 +1,6 @@
 package com.carenest.common.entity;
 
 import java.io.Serializable;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -19,7 +18,6 @@ public class User implements Serializable {
     private String role;
     private String status;
     private boolean easyMode;
-    private BigDecimal creditBalance;
     private int lateCancelCount;
     private boolean payLaterLocked;
     /** Maps to column {@code is_blocked}. */
@@ -93,14 +91,6 @@ public class User implements Serializable {
 
     public void setEasyMode(boolean easyMode) {
         this.easyMode = easyMode;
-    }
-
-    public BigDecimal getCreditBalance() {
-        return creditBalance;
-    }
-
-    public void setCreditBalance(BigDecimal creditBalance) {
-        this.creditBalance = creditBalance;
     }
 
     public int getLateCancelCount() {

@@ -1,8 +1,17 @@
-# Cau hinh TextBee Android SMS Gateway gui OTP qua SIM dien thoai Android cua ban
-# Huong dan: https://textbee.dev -> Dang nhap -> Cai app TextBee tren Android -> Tao API Key
+# Chon nha cung cap SMS: twilio hoac textbee
+sms.provider=twilio
+
+# === 1. CAU HINH TWILIO (Khuyen dung khi khong dung may Android) ===
+# Lay tai: https://console.twilio.com -> muc Account Info
+sms.twilio.accountSid=nhap_twilio_account_sid_ACxxxx
+sms.twilio.authToken=nhap_twilio_auth_token
+# Bam "Get a Twilio phone number" tren Console de lay so gui (vi du +15551234567)
+sms.twilio.fromNumber=nhap_so_twilio_cua_ban
+# Tuy chon: dien Messaging Service SID neu ban dung Messaging Service thay cho fromNumber
+sms.twilio.messagingServiceSid=
+
+# === 2. CAU HINH TEXTBEE (Neu dung SIM dien thoai Android) ===
 sms.textbee.baseUrl=https://api.textbee.dev
 sms.textbee.apiKey=nhap_textbee_api_key_cua_ban
-# Tuy chon: dien deviceId neu ket noi nhieu may Android (bo trong neu dung thiet bi mac dinh)
 sms.textbee.deviceId=
-# Tuy chon: 0 cho SIM 1, 1 cho SIM 2 (bo trong neu dung SIM mac dinh)
 sms.textbee.simSlotIndex=

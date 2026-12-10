@@ -1,25 +1,34 @@
 package com.carenest.shift.dto;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 
 /**
- * Data transfer object representing a shift assigned to a caregiver.
+ * Data transfer object representing a shift assigned to a caregiver or open on the platform marketplace.
  */
 public class CaregiverShiftDTO {
     private int bookingId;
     private String bookingCode;
+    private String bookingMode;
     private String bookingStatus;
     private String paymentMethod;
     private String paymentStatus;
     private String serviceName;
     private Timestamp startTime;
     private Timestamp endTime;
+    private Timestamp searchExpiresAt;
     private String pickupAddress;
+    private Double pickupLat;
+    private Double pickupLng;
     private String recipientName;
     private String recipientGender;
     private Integer recipientAge;
     private String chronicConditions;
     private String healthNotes;
+    private BigDecimal totalAmount;
+    private BigDecimal caregiverPayout;
+    private boolean hasReport;
+    private Double distanceKm;
 
     public int getBookingId() {
         return bookingId;
@@ -35,6 +44,14 @@ public class CaregiverShiftDTO {
 
     public void setBookingCode(String bookingCode) {
         this.bookingCode = bookingCode;
+    }
+
+    public String getBookingMode() {
+        return bookingMode;
+    }
+
+    public void setBookingMode(String bookingMode) {
+        this.bookingMode = bookingMode;
     }
 
     public String getBookingStatus() {
@@ -85,12 +102,36 @@ public class CaregiverShiftDTO {
         this.endTime = endTime;
     }
 
+    public Timestamp getSearchExpiresAt() {
+        return searchExpiresAt;
+    }
+
+    public void setSearchExpiresAt(Timestamp searchExpiresAt) {
+        this.searchExpiresAt = searchExpiresAt;
+    }
+
     public String getPickupAddress() {
         return pickupAddress;
     }
 
     public void setPickupAddress(String pickupAddress) {
         this.pickupAddress = pickupAddress;
+    }
+
+    public Double getPickupLat() {
+        return pickupLat;
+    }
+
+    public void setPickupLat(Double pickupLat) {
+        this.pickupLat = pickupLat;
+    }
+
+    public Double getPickupLng() {
+        return pickupLng;
+    }
+
+    public void setPickupLng(Double pickupLng) {
+        this.pickupLng = pickupLng;
     }
 
     public String getRecipientName() {
@@ -133,6 +174,42 @@ public class CaregiverShiftDTO {
         this.healthNotes = healthNotes;
     }
 
+    public BigDecimal getTotalAmount() {
+        return totalAmount;
+    }
+
+    public void setTotalAmount(BigDecimal totalAmount) {
+        this.totalAmount = totalAmount;
+    }
+
+    public BigDecimal getCaregiverPayout() {
+        return caregiverPayout;
+    }
+
+    public void setCaregiverPayout(BigDecimal caregiverPayout) {
+        this.caregiverPayout = caregiverPayout;
+    }
+
+    public boolean isHasReport() {
+        return hasReport;
+    }
+
+    public void setHasReport(boolean hasReport) {
+        this.hasReport = hasReport;
+    }
+
+    public Double getDistanceKm() {
+        return distanceKm;
+    }
+
+    public void setDistanceKm(Double distanceKm) {
+        this.distanceKm = distanceKm;
+    }
+
+    public String getModeDisplay() {
+        return "INSTANT".equalsIgnoreCase(bookingMode) ? "Đặt ngay (Khẩn cấp)" : "Đặt trước (Theo lịch)";
+    }
+
     /**
      * Returns Vietnamese honorific + name + age, e.g. "Ông Nguyễn Văn Hùng (76t)".
      */
@@ -153,6 +230,12 @@ public class CaregiverShiftDTO {
     public String getPaymentDisplay() {
         if ("PAID".equalsIgnoreCase(paymentStatus)) {
             return "Đã thanh toán";
+        }
+        if ("REFUND_REQUIRED".equalsIgnoreCase(paymentStatus)) {
+            return "Chờ hoàn tiền ngoài hệ thống";
+        }
+        if ("REFUNDED_EXTERNAL".equalsIgnoreCase(paymentStatus)) {
+            return "Đã hoàn tiền ngoài hệ thống";
         }
         if ("PAY_LATER".equalsIgnoreCase(paymentMethod)) {
             return "Chưa thanh toán (Pay Later)";
