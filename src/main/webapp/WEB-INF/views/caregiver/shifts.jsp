@@ -181,6 +181,12 @@
 
               <!-- Cột phải: Nút thao tác -->
               <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 lg:w-52 shrink-0 justify-end">
+                <c:if test="${s.bookingStatus != 'CANCELLED' && s.bookingStatus != 'WAIT_REPORT' && s.bookingStatus != 'COMPLETED'}">
+                  <a href="${pageContext.request.contextPath}/caregiver/health-profile?bookingId=${s.bookingId}"
+                     class="w-full px-4 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-sm font-bold transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-file-medical"></i> Xem hồ sơ bệnh án
+                  </a>
+                </c:if>
                 <c:choose>
                   <c:when test="${s.bookingStatus == 'CONFIRMED' || s.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
                     <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST">

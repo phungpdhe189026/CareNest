@@ -41,6 +41,20 @@ public class HealthProfileDAO {
         }
     }
 
+    // Dieu duong chi doc ho so neu booking do chinh tai khoan do phu trach va chua bi huy.
+    public CareRecipient findForAssignedCaregiver(int bookingId, int caregiverUserId) throws SQLException {
+        String sql = "SELECT r.* FROM Bookings b JOIN CareRecipients r ON r.recipient_id = b.recipient_id "
+                + "WHERE b.booking_id = ? AND b.caregiver_id = ? "
+                + "AND b.booking_status NOT IN ('CANCELLED', 'WAIT_REPORT', 'COMPLETED')";
+        try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            ps.setInt(2, caregiverUserId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        }
+    }
+
     // Tạo hồ sơ mới và gắn trực tiếp với FAMILY hoặc ELDERLY đang đăng nhập.
     public boolean create(CareRecipient r, int userId, String role) throws SQLException {
         String owner = ownerColumn(role);

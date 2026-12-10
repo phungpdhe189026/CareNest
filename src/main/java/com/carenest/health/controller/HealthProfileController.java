@@ -16,7 +16,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /** Nhận request UC-05, chuyển dữ liệu qua DTO và gọi Service xử lý nghiệp vụ. */
-@WebServlet(name = "HealthProfileController", urlPatterns = "/customer/health")
+@WebServlet(name = "HealthProfileController", urlPatterns = {"/customer/health", "/caregiver/health-profile"})
 public class HealthProfileController extends HttpServlet {
 
     // JSP hiển thị danh sách hồ sơ và form thêm/sửa.
@@ -29,6 +29,10 @@ public class HealthProfileController extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        if ("/caregiver/health-profile".equals(request.getServletPath())) {
+            showAssignedCaregiverProfile(request, response);
+            return;
+        }
         UserSessionDTO user = currentUser(request, response);
         if (user == null) return;
 
@@ -70,6 +74,10 @@ public class HealthProfileController extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        if ("/caregiver/health-profile".equals(request.getServletPath())) {
+            response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+            return;
+        }
         UserSessionDTO user = currentUser(request, response);
         if (user == null) return;
         request.setCharacterEncoding("UTF-8");
@@ -96,6 +104,37 @@ public class HealthProfileController extends HttpServlet {
             response.sendRedirect(request.getContextPath() + "/customer/health?error=invalidData");
         } catch (SQLException | IllegalArgumentException e) {
             throw new ServletException("Unable to save health profile", e);
+        }
+    }
+
+    // Luồng xem toàn bộ hồ sơ ở chế độ chỉ đọc cho điều dưỡng được phân công ca.
+    private void showAssignedCaregiverProfile(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        UserSessionDTO user = request.getSession(false) == null ? null
+                : (UserSessionDTO) request.getSession(false).getAttribute("currentUser");
+        if (user == null) {
+            response.sendRedirect(request.getContextPath() + "/login");
+            return;
+        }
+        if (!"CAREGIVER".equalsIgnoreCase(user.getRole())) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        try {
+            int bookingId = parseId(request.getParameter("bookingId"));
+            HealthProfileDTO profile = profileService.findForAssignedCaregiver(
+                    bookingId, user.getUserId(), user.getRole());
+            if (profile == null) {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return;
+            }
+            request.setAttribute("profile", profile);
+            request.setAttribute("bookingId", bookingId);
+            request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forward(request, response);
+        } catch (NumberFormatException e) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+        } catch (SQLException e) {
+            throw new ServletException("Unable to load assigned care health profile", e);
         }
     }
 

@@ -42,6 +42,17 @@ public class HealthProfileService {
         return profile == null ? null : HealthProfileDTO.fromEntity(profile);
     }
 
+    /** Dieu duong chi doc ho so day du cua nguoi duoc cham soc trong booking duoc phan cong. */
+    public HealthProfileDTO findForAssignedCaregiver(int bookingId, int caregiverUserId, String role)
+            throws SQLException {
+        if (!"CAREGIVER".equalsIgnoreCase(role)) {
+            throw new IllegalArgumentException("Only caregivers may use the assigned-care health view.");
+        }
+        if (bookingId < 1 || caregiverUserId < 1) return null;
+        CareRecipient recipient = profileDAO.findForAssignedCaregiver(bookingId, caregiverUserId);
+        return recipient == null ? null : HealthProfileDTO.fromEntity(recipient);
+    }
+
     /** Người cao tuổi chỉ tạo được hồ sơ nếu chưa có hồ sơ cá nhân. */
     public boolean canCreateProfile(int userId, String role) throws SQLException {
         requireCustomerRole(role);
