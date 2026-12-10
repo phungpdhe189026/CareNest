@@ -1,0 +1,126 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:set var="staffCreating" value="${param.mode == 'create' or staffEntered.action == 'create'}" />
+<c:url var="staffListUrl" value="/manager/accounts">
+  <c:param name="tab" value="staff" />
+  <c:param name="q" value="${staffSearch}" />
+  <c:param name="status" value="${staffStatusFilter}" />
+</c:url>
+<c:if test="${not empty staffSuccess}">
+  <div role="status" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium"><c:out value="${staffSuccess}" /></div>
+</c:if>
+<c:if test="${not empty staffError}">
+  <div role="alert" class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium"><c:out value="${staffError}" /></div>
+</c:if>
+
+<employee:employee-list roleLabel="Staff" emptyList="${empty staffMembers}" emptyMessage="Không có tài khoản Staff phù hợp."
+                        filterId="staffFilters" filtersExpanded="${not empty staffSearch or not empty staffStatusFilter}">
+  <jsp:attribute name="filters">
+    <form action="${pageContext.request.contextPath}/manager/accounts" method="get" class="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="tab" value="staff" />
+      <div class="flex-1 min-w-48">
+        <label for="staffSearch" class="block text-xs font-semibold text-slate-600 mb-1">Tìm Staff</label>
+        <input id="staffSearch" name="q" type="search" value="<c:out value='${staffSearch}'/>" placeholder="Mã, họ tên, email, điện thoại"
+               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+      </div>
+      <div>
+        <label for="staffStatusFilter" class="block text-xs font-semibold text-slate-600 mb-1">Trạng thái</label>
+        <select id="staffStatusFilter" name="status" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
+          <option value="">Tất cả</option>
+          <option value="ACTIVE" ${staffStatusFilter == 'ACTIVE' ? 'selected' : ''}>Hoạt động</option>
+          <option value="INACTIVE" ${staffStatusFilter == 'INACTIVE' ? 'selected' : ''}>Vô hiệu hóa</option>
+          <option value="BLOCKED" ${staffStatusFilter == 'BLOCKED' ? 'selected' : ''}>Đã khóa</option>
+        </select>
+      </div>
+      <button class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">Tìm kiếm</button>
+      <a href="${pageContext.request.contextPath}/manager/accounts?tab=staff" class="px-4 py-2 text-sm font-semibold text-slate-600">Xóa bộ lọc</a>
+    </form>
+  </jsp:attribute>
+  <jsp:attribute name="columns">
+    <th class="px-5 py-3.5">Staff</th><th class="px-5 py-3.5">Mã nhân viên</th><th class="px-5 py-3.5">Trạng thái</th><th class="px-5 py-3.5 text-right">Ngày tạo</th><th class="px-5 py-3.5 text-right">Thao tác</th>
+  </jsp:attribute>
+  <jsp:body>
+    <c:forEach var="staff" items="${staffMembers}">
+      <tr class="hover:bg-slate-50/70 transition">
+        <td class="px-5 py-4 align-top">
+          <div class="font-bold text-slate-900"><c:out value="${staff.fullName}" /></div>
+          <div class="text-xs text-slate-500 mt-0.5"><c:out value="${staff.phone}" /></div>
+          <div class="text-xs text-slate-500"><c:out value="${staff.email}" /></div>
+        </td>
+        <td class="px-5 py-4 align-top text-xs text-slate-500">#${staff.userId}</td>
+        <td class="px-5 py-4 align-top">
+          <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${staff.blocked or staff.status == 'BLOCKED' ? 'bg-red-50 text-red-700' : (staff.status == 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600')}">${staff.blocked or staff.status == 'BLOCKED' ? 'Đã khóa' : (staff.status == 'ACTIVE' ? 'Hoạt động' : 'Vô hiệu hóa')}</span>
+        </td>
+        <td class="px-5 py-4 align-top text-right whitespace-nowrap text-xs text-slate-500"><c:out value="${staff.createdAt.toLocalDate()}" /></td>
+        <td class="px-5 py-4 align-top text-right whitespace-nowrap space-x-2">
+          <c:url var="staffViewUrl" value="/manager/accounts"><c:param name="tab" value="staff" /><c:param name="staffId" value="${staff.userId}" /><c:param name="q" value="${staffSearch}" /><c:param name="status" value="${staffStatusFilter}" /></c:url>
+          <c:url var="staffEditUrl" value="/manager/accounts"><c:param name="tab" value="staff" /><c:param name="staffId" value="${staff.userId}" /><c:param name="mode" value="edit" /><c:param name="q" value="${staffSearch}" /><c:param name="status" value="${staffStatusFilter}" /></c:url>
+          <c:url var="staffStatusUrl" value="/manager/accounts"><c:param name="tab" value="staff" /><c:param name="staffId" value="${staff.userId}" /><c:param name="mode" value="status" /><c:param name="q" value="${staffSearch}" /><c:param name="status" value="${staffStatusFilter}" /></c:url>
+          <a href="<c:out value='${staffViewUrl}'/>" class="text-brand-600 hover:text-brand-800 font-semibold text-xs"><i class="fa-solid fa-eye mr-1" aria-hidden="true"></i>Xem</a>
+          <a href="<c:out value='${staffEditUrl}'/>" class="text-brand-600 hover:text-brand-800 font-semibold text-xs"><i class="fa-solid fa-pen-to-square mr-1"></i>Sửa</a>
+          <a href="<c:out value='${staffStatusUrl}'/>" class="text-brand-600 hover:text-brand-800 font-semibold text-xs"><i class="fa-solid fa-user-lock mr-1" aria-hidden="true"></i>Trạng thái</a>
+        </td>
+      </tr>
+    </c:forEach>
+  </jsp:body>
+</employee:employee-list>
+
+<c:if test="${staffCreating or not empty selectedStaff}">
+  <c:set var="staffStatusChanging" value="${not staffCreating and param.mode == 'status'}" />
+  <c:set var="staffModalTitle"><c:choose><c:when test="${staffCreating}">Thêm nhân sự Staff</c:when><c:otherwise>${staffStatusChanging ? 'Trạng thái' : (staffEditing ? 'Cập nhật' : 'Chi tiết')} Staff #${selectedStaff.userId}</c:otherwise></c:choose></c:set>
+  <c:url var="staffPostUrl" value="/manager/staff" />
+  <employee:employee-modal id="staffModal" title="${staffModalTitle}" closeUrl="${staffListUrl}"
+                           formAction="${staffCreating or staffEditing or staffStatusChanging ? staffPostUrl : ''}"
+                           submitLabel="${staffCreating ? 'Thêm nhân sự' : 'Lưu cập nhật'}"
+                           confirmMessage="${staffStatusChanging ? 'Bạn có chắc muốn thay đổi trạng thái tài khoản Staff này?' : ''}">
+    <c:if test="${not empty staffError}"><p role="alert" class="text-sm text-red-700"><c:out value="${staffError}" /></p></c:if>
+    <c:choose>
+      <c:when test="${staffStatusChanging}">
+        <input type="hidden" name="action" value="status" />
+        <input type="hidden" name="staffId" value="${selectedStaff.userId}" />
+        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.staffCsrfToken}'/>" />
+        <input type="hidden" name="q" value="<c:out value='${staffSearch}'/>" />
+        <input type="hidden" name="status" value="<c:out value='${staffStatusFilter}'/>" />
+        <p class="text-sm font-semibold text-slate-900"><c:out value="${selectedStaff.fullName}" /></p>
+        <div>
+          <label for="staffAccountStatus" class="block text-sm font-semibold text-slate-600 mb-1">Trạng thái tài khoản</label>
+          <select id="staffAccountStatus" name="accountStatus" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
+            <option value="ACTIVE" ${not selectedStaff.blocked and selectedStaff.status == 'ACTIVE' ? 'selected' : ''}>Hoạt động / Mở khóa</option>
+            <option value="INACTIVE" ${not selectedStaff.blocked and selectedStaff.status == 'INACTIVE' ? 'selected' : ''}>Vô hiệu hóa</option>
+            <option value="BLOCKED" ${selectedStaff.blocked or selectedStaff.status == 'BLOCKED' ? 'selected' : ''}>Khóa</option>
+          </select>
+        </div>
+      </c:when>
+      <c:when test="${staffCreating or staffEditing}">
+        <input type="hidden" name="action" value="${staffCreating ? 'create' : 'update'}" />
+        <c:if test="${not staffCreating}"><input type="hidden" name="staffId" value="${selectedStaff.userId}" /></c:if>
+        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.staffCsrfToken}'/>" />
+        <input type="hidden" name="q" value="<c:out value='${staffSearch}'/>" />
+        <input type="hidden" name="status" value="<c:out value='${staffStatusFilter}'/>" />
+        <c:set var="staffFormPrefix" value="${staffCreating ? 'staffCreate' : 'staffEdit'}" />
+        <c:set var="staffFormValues" value="${(staffCreating and staffEntered.action == 'create') or (not staffCreating and staffEntered.action == 'update') ? staffEntered : (staffCreating ? null : selectedStaff)}" />
+        <employee:employee-fields prefix="${staffFormPrefix}" creating="${staffCreating}" staffPolicy="true"
+                                  fullName="${staffFormValues.fullName}" phone="${staffFormValues.phone}" email="${staffFormValues.email}" />
+        <c:if test="${staffCreating}">
+          <div class="sm:w-1/2">
+            <label for="staffCreateStatus" class="block text-sm font-semibold text-slate-600 mb-1">Trạng thái tài khoản</label>
+            <select id="staffCreateStatus" name="accountStatus" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
+              <option value="ACTIVE">Hoạt động</option>
+              <option value="INACTIVE" ${staffFormValues.accountStatus == 'INACTIVE' ? 'selected' : ''}>Vô hiệu hóa</option>
+              <option value="BLOCKED" ${staffFormValues.accountStatus == 'BLOCKED' ? 'selected' : ''}>Đã khóa</option>
+            </select>
+          </div>
+        </c:if>
+      </c:when>
+      <c:otherwise>
+        <dl class="grid sm:grid-cols-2 gap-4 text-sm">
+          <div><dt class="text-slate-500">Họ và tên</dt><dd class="font-semibold"><c:out value="${selectedStaff.fullName}" /></dd></div>
+          <div><dt class="text-slate-500">Email</dt><dd><c:out value="${selectedStaff.email}" /></dd></div>
+          <div><dt class="text-slate-500">Số điện thoại</dt><dd><c:out value="${selectedStaff.phone}" /></dd></div>
+          <div><dt class="text-slate-500">Vai trò</dt><dd>STAFF</dd></div>
+          <div><dt class="text-slate-500">Trạng thái</dt><dd>${selectedStaff.blocked or selectedStaff.status == 'BLOCKED' ? 'Đã khóa' : (selectedStaff.status == 'ACTIVE' ? 'Hoạt động' : 'Vô hiệu hóa')}</dd></div>
+          <div><dt class="text-slate-500">Ngày tạo</dt><dd><c:out value="${selectedStaff.createdAt.toLocalDate()}" /></dd></div>
+        </dl>
+      </c:otherwise>
+    </c:choose>
+  </employee:employee-modal>
+</c:if>

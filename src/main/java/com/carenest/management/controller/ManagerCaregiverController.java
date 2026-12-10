@@ -30,6 +30,10 @@ public class ManagerCaregiverController extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        if ("staff".equals(request.getParameter("tab"))) {
+            request.getRequestDispatcher("/manager/staff").forward(request, response);
+            return;
+        }
         try {
             request.setAttribute("caregivers", caregiverDAO.getAllCaregiversSummary());
             request.setAttribute("services", serviceDAO.getAllActiveServices());

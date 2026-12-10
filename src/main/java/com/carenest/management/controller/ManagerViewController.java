@@ -32,6 +32,10 @@ public class ManagerViewController extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         String path = request.getServletPath();
+        if ("/manager/accounts".equals(path) && "staff".equals(request.getParameter("tab"))) {
+            request.getRequestDispatcher("/manager/staff").forward(request, response);
+            return;
+        }
         if ("/manager/rules".equals(path)) {
             if (!authorizeManager(request, response)) return;
             showRules(request, response);

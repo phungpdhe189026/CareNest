@@ -1,0 +1,110 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${param.created == '1'}">
+  <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium flex items-center gap-2">
+    <i class="fa-solid fa-circle-check"></i>
+    <span>Tạo tài khoản Caregiver thành công!</span>
+  </div>
+</c:if>
+<c:if test="${param.updated == '1'}">
+  <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium flex items-center gap-2">
+    <i class="fa-solid fa-circle-check"></i>
+    <span>Cập nhật tài khoản Caregiver thành công!</span>
+  </div>
+</c:if>
+<c:if test="${param.deleted == '1'}">
+  <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium flex items-center gap-2">
+    <i class="fa-solid fa-circle-check"></i>
+    <span>Đã xóa tài khoản Caregiver thành công!</span>
+  </div>
+</c:if>
+<c:if test="${param.deleteError == 'in_use'}">
+  <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium flex items-center gap-2">
+    <i class="fa-solid fa-triangle-exclamation"></i>
+    <span>Không thể xóa tài khoản Caregiver đã có lịch sử đặt lịch hoặc đánh giá.</span>
+  </div>
+</c:if>
+<employee:employee-list roleLabel="Caregiver" emptyList="${empty caregivers}" emptyMessage="Chưa có tài khoản Caregiver nào.">
+  <jsp:attribute name="columns">
+    <th class="px-5 py-3.5">Caregiver</th><th class="px-5 py-3.5">Kinh nghiệm &amp; CCHN</th><th class="px-5 py-3.5">Dịch vụ đảm nhận</th><th class="px-5 py-3.5 text-right">Đánh giá</th><th class="px-5 py-3.5 text-right">Thao tác</th>
+  </jsp:attribute>
+  <jsp:body>
+    <c:forEach var="cg" items="${caregivers}">
+      <tr class="hover:bg-slate-50/70 transition">
+        <td class="px-5 py-4 align-top">
+          <div class="font-bold text-slate-900"><c:out value="${cg.fullName}" /></div>
+          <div class="text-xs text-slate-500 mt-0.5"><c:out value="${cg.phone}" /></div>
+          <div class="text-xs text-slate-500"><c:out value="${cg.email}" /></div>
+        </td>
+        <td class="px-5 py-4 align-top">
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-50 text-brand-700">
+            ${cg.experienceYears} năm KN
+          </span>
+          <div class="text-xs text-slate-500 mt-1 font-mono"><c:out value="${cg.licenseNumber}" /></div>
+        </td>
+        <td class="px-5 py-4 align-top">
+          <c:choose>
+            <c:when test="${not empty cg.services}">
+              <div class="text-xs text-slate-700 leading-relaxed"><c:out value="${cg.services}" /></div>
+            </c:when>
+            <c:otherwise>
+              <span class="text-xs italic text-slate-400">Chưa gán dịch vụ</span>
+            </c:otherwise>
+          </c:choose>
+        </td>
+        <td class="px-5 py-4 align-top text-right whitespace-nowrap">
+          <div class="inline-flex items-center gap-1 font-bold text-amber-600">
+            <i class="fa-solid fa-star text-xs"></i>
+            <span>${cg.ratingAvg}</span>
+          </div>
+          <div class="text-xs text-slate-400">(${cg.totalReviews} lượt)</div>
+        </td>
+        <td class="px-5 py-4 align-top text-right whitespace-nowrap space-x-2">
+          <button type="button"
+                  data-id="${cg.caregiverId}"
+                  data-fullname="<c:out value='${cg.fullName}'/>"
+                  data-gender="<c:out value='${cg.gender}'/>"
+                  data-age="${cg.age}"
+                  data-phone="<c:out value='${cg.phone}'/>"
+                  data-email="<c:out value='${cg.email}'/>"
+                  data-experience="${cg.experienceYears}"
+                  data-license="<c:out value='${cg.licenseNumber}'/>"
+                  data-expiry="${cg.licenseExpiryDate}"
+                  data-address="<c:out value='${cg.baseAddress}'/>"
+                  data-service-ids="${cg.serviceIds}"
+                  data-edit-caregiver
+                  class="text-brand-600 hover:text-brand-800 font-semibold text-xs">
+            <i class="fa-solid fa-pen-to-square mr-1"></i> Sửa
+          </button>
+          <form action="${pageContext.request.contextPath}/manager/caregivers" method="POST" class="inline"
+                onsubmit="return confirm('Bạn có chắc muốn xóa tài khoản Caregiver này?');">
+            <input type="hidden" name="action" value="delete" />
+            <input type="hidden" name="caregiverId" value="${cg.caregiverId}" />
+            <button type="submit" class="text-red-600 hover:text-red-800 font-semibold text-xs">
+              <i class="fa-solid fa-trash mr-1"></i> Xóa
+            </button>
+          </form>
+        </td>
+      </tr>
+    </c:forEach>
+  </jsp:body>
+</employee:employee-list>
+
+<c:url var="caregiverPostUrl" value="/manager/caregivers" />
+<c:url var="caregiverListUrl" value="/manager/accounts"><c:param name="tab" value="caregiver" /></c:url>
+<%-- Both modes use the same form layout; only create is rendered on demand. --%>
+<c:forTokens var="caregiverFormMode" items="create,edit" delims=",">
+  <c:set var="caregiverCreating" value="${caregiverFormMode == 'create'}" />
+  <c:if test="${not caregiverCreating or param.mode == 'create'}">
+    <c:set var="caregiverFormPrefix" value="${caregiverCreating ? 'cg' : 'modalCg'}" />
+    <employee:employee-modal id="${caregiverCreating ? 'createCaregiverModal' : 'editCaregiverModal'}"
+                             title="${caregiverCreating ? 'Thêm nhân sự Caregiver' : 'Chi tiết & Cập nhật Caregiver'}"
+                             initiallyHidden="${not caregiverCreating}" closeUrl="${caregiverCreating ? caregiverListUrl : ''}"
+                             formAction="${caregiverPostUrl}" formId="${caregiverCreating ? 'caregiverForm' : 'editCaregiverModalForm'}"
+                             submitLabel="${caregiverCreating ? 'Thêm nhân sự' : 'Lưu cập nhật'}">
+      <input type="hidden" name="action" value="${caregiverFormMode == 'create' ? 'create' : 'update'}" />
+      <input type="hidden" name="caregiverId" value="" />
+      <employee:employee-fields prefix="${caregiverFormPrefix}" creating="${caregiverCreating}" initialPassword="${caregiverCreating ? 'AnTam2026' : ''}" />
+      <employee:caregiver-fields prefix="${caregiverFormPrefix}" creating="${caregiverCreating}" services="${services}" />
+    </employee:employee-modal>
+  </c:if>
+</c:forTokens>
