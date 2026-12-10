@@ -8,6 +8,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
 
 /**
  * Data access object for {@code Payments} and booking payment state updates.
@@ -51,9 +53,18 @@ public class PaymentDAO {
 
     public void markPaymentSuccess(String txnRef, int bookingId, BigDecimal amount, String newBookingStatus)
             throws SQLException {
+        markPaymentSuccess(txnRef, bookingId, amount, newBookingStatus, null);
+    }
+
+    public void markPaymentSuccess(String txnRef, int bookingId, BigDecimal amount,
+                                   String newBookingStatus, LocalDateTime searchExpiresAt)
+            throws SQLException {
         String updatePayment = "UPDATE Payments SET status = 'SUCCESS', paid_at = NOW() WHERE gateway_txn_ref = ?";
-        String updateBooking = "UPDATE Bookings SET payment_status = 'PAID', gateway_paid = gateway_paid + ?, "
-                + "booking_status = ? WHERE booking_id = ?";
+        String updateBooking = searchExpiresAt != null
+                ? "UPDATE Bookings SET payment_status = 'PAID', gateway_paid = gateway_paid + ?, "
+                    + "booking_status = ?, search_expires_at = ? WHERE booking_id = ?"
+                : "UPDATE Bookings SET payment_status = 'PAID', gateway_paid = gateway_paid + ?, "
+                    + "booking_status = ? WHERE booking_id = ?";
         try (Connection conn = DbContext.getConnection()) {
             conn.setAutoCommit(false);
             try {
@@ -64,7 +75,12 @@ public class PaymentDAO {
                 try (PreparedStatement ps2 = conn.prepareStatement(updateBooking)) {
                     ps2.setBigDecimal(1, amount);
                     ps2.setString(2, newBookingStatus);
-                    ps2.setInt(3, bookingId);
+                    if (searchExpiresAt != null) {
+                        ps2.setTimestamp(3, Timestamp.valueOf(searchExpiresAt));
+                        ps2.setInt(4, bookingId);
+                    } else {
+                        ps2.setInt(3, bookingId);
+                    }
                     ps2.executeUpdate();
                 }
                 conn.commit();

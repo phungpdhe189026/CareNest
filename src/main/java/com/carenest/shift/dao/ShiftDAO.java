@@ -1,55 +1,85 @@
 package com.carenest.shift.dao;
 
+import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.DbContext;
 import com.carenest.common.entity.PostShiftReport;
 import com.carenest.common.entity.Review;
 import com.carenest.shift.dto.CaregiverShiftDTO;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
- * Data access object for Caregiver shift execution, Post-Shift Reports, and Customer Reviews.
+ * Data access object for Caregiver online toggle, platform order marketplace,
+ * Check-in -> Post-Shift Report -> Check-out lifecycle, and Customer Reviews.
  */
 public class ShiftDAO {
 
+    private static final String ONGOING_UNCHECKED_OUT_STATUSES =
+            "'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT'";
+    private static final int DEFAULT_COMMISSION_PCT = 20;
+
+    private final BookingDAO bookingDAO = new BookingDAO();
+
+    public boolean isCaregiverOnline(int caregiverId) throws SQLException {
+        String sql = "SELECT is_online FROM Caregivers WHERE caregiver_id = ?";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getBoolean("is_online");
+            }
+        }
+    }
+
+    public boolean setCaregiverOnline(int caregiverId, boolean online) throws SQLException {
+        String sql = "UPDATE Caregivers SET is_online = ?, location_updated_at = NOW() "
+                + "WHERE caregiver_id = ? AND is_available = 1";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setBoolean(1, online);
+            ps.setInt(2, caregiverId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public boolean isCaregiverBusyWithShift(int caregiverId) throws SQLException {
+        try (Connection conn = DbContext.getConnection()) {
+            return hasOngoingUncheckedOutShift(conn, caregiverId, null);
+        }
+    }
+
     public List<CaregiverShiftDTO> getShiftsByCaregiverId(int caregiverId) throws SQLException {
-        String sql = "SELECT b.booking_id, b.booking_code, b.booking_status, b.payment_method, b.payment_status, "
-                + "b.start_time, b.end_time, b.pickup_address, s.service_name AS service_name, "
-                + "r.full_name AS recipient_name, r.gender AS recipient_gender, "
+        String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, b.payment_method, b.payment_status, "
+                + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.total_amount, b.caregiver_payout, "
+                + "s.service_name, r.full_name AS recipient_name, r.gender AS recipient_gender, "
                 + "TIMESTAMPDIFF(YEAR, r.dob, CURDATE()) AS recipient_age, "
-                + "r.chronic_conditions, r.health_notes "
+                + "r.chronic_conditions, r.health_notes, "
+                + "EXISTS (SELECT 1 FROM PostShiftReports pr WHERE pr.booking_id = b.booking_id) AS has_report "
                 + "FROM Bookings b "
                 + "JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
                 + "JOIN Services s ON b.service_id = s.service_id "
                 + "WHERE b.caregiver_id = ? "
-                + "ORDER BY b.start_time DESC";
+                + "ORDER BY CASE "
+                + "  WHEN b.booking_status IN ('IN_PROGRESS', 'READY_TO_CHECKOUT', 'PENDING_FINAL_PAYMENT') THEN 0 "
+                + "  WHEN b.booking_status = 'CONFIRMED' THEN 1 "
+                + "  ELSE 2 END, b.start_time DESC";
         List<CaregiverShiftDTO> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, caregiverId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    CaregiverShiftDTO dto = new CaregiverShiftDTO();
-                    dto.setBookingId(rs.getInt("booking_id"));
-                    dto.setBookingCode(rs.getString("booking_code"));
-                    dto.setBookingStatus(rs.getString("booking_status"));
-                    dto.setPaymentMethod(rs.getString("payment_method"));
-                    dto.setPaymentStatus(rs.getString("payment_status"));
-                    dto.setServiceName(rs.getString("service_name"));
-                    dto.setStartTime(rs.getTimestamp("start_time"));
-                    dto.setEndTime(rs.getTimestamp("end_time"));
-                    dto.setPickupAddress(rs.getString("pickup_address"));
-                    dto.setRecipientName(rs.getString("recipient_name"));
-                    dto.setRecipientGender(rs.getString("recipient_gender"));
-                    int age = rs.getInt("recipient_age");
-                    dto.setRecipientAge(rs.wasNull() ? null : age);
-                    dto.setChronicConditions(rs.getString("chronic_conditions"));
-                    dto.setHealthNotes(rs.getString("health_notes"));
+                    CaregiverShiftDTO dto = mapShiftDto(rs);
+                    dto.setHasReport(rs.getBoolean("has_report"));
                     list.add(dto);
                 }
             }
@@ -57,157 +87,288 @@ public class ShiftDAO {
         return list;
     }
 
-    public List<CaregiverShiftDTO> getOpenFutureBookings() throws SQLException {
-        String sql = "SELECT b.booking_id, b.booking_code, b.booking_status, b.payment_method, b.payment_status, "
-                + "b.start_time, b.end_time, b.pickup_address, s.service_name AS service_name, "
-                + "r.full_name AS recipient_name, r.gender AS recipient_gender, "
-                + "TIMESTAMPDIFF(YEAR, r.dob, CURDATE()) AS recipient_age, "
-                + "r.chronic_conditions, r.health_notes "
-                + "FROM Bookings b "
-                + "JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
-                + "JOIN Services s ON b.service_id = s.service_id "
-                + "WHERE b.caregiver_id IS NULL "
-                + "AND b.booking_status IN ('CONFIRMED', 'PENDING_PAYMENT') "
-                + "AND b.start_time > NOW() "
-                + "ORDER BY b.start_time ASC";
-        List<CaregiverShiftDTO> list = new ArrayList<>();
-        try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                CaregiverShiftDTO dto = new CaregiverShiftDTO();
-                dto.setBookingId(rs.getInt("booking_id"));
-                dto.setBookingCode(rs.getString("booking_code"));
-                dto.setBookingStatus(rs.getString("booking_status"));
-                dto.setPaymentMethod(rs.getString("payment_method"));
-                dto.setPaymentStatus(rs.getString("payment_status"));
-                dto.setServiceName(rs.getString("service_name"));
-                dto.setStartTime(rs.getTimestamp("start_time"));
-                dto.setEndTime(rs.getTimestamp("end_time"));
-                dto.setPickupAddress(rs.getString("pickup_address"));
-                dto.setRecipientName(rs.getString("recipient_name"));
-                dto.setRecipientGender(rs.getString("recipient_gender"));
-                int age = rs.getInt("recipient_age");
-                dto.setRecipientAge(rs.wasNull() ? null : age);
-                dto.setChronicConditions(rs.getString("chronic_conditions"));
-                dto.setHealthNotes(rs.getString("health_notes"));
-                list.add(dto);
-            }
-        }
-        return list;
-    }
-
-    public boolean claimFutureBooking(int bookingId, int caregiverId) throws SQLException {
-        String timeSql = "SELECT start_time, end_time FROM Bookings WHERE booking_id = ? AND caregiver_id IS NULL AND booking_status IN ('CONFIRMED', 'PENDING_PAYMENT')";
-        String conflictSql = "SELECT 1 FROM Bookings WHERE caregiver_id = ? "
-                + "AND booking_status NOT IN ('CANCELLED', 'COMPLETED') "
-                + "AND start_time < DATE_ADD(?, INTERVAL 60 MINUTE) "
-                + "AND end_time > DATE_SUB(?, INTERVAL 60 MINUTE) LIMIT 1";
-        String claimSql = "UPDATE Bookings SET caregiver_id = ? WHERE booking_id = ? AND caregiver_id IS NULL";
+    /**
+     * Returns open {@code SEARCHING_CAREGIVER} (instant / fallback) orders within search radius
+     * for a caregiver who is currently online, free (no un-checked-out shift), and has no overlap.
+     */
+    public List<CaregiverShiftDTO> getOpenInstantBookingsForCaregiver(int caregiverId) throws SQLException {
         try (Connection conn = DbContext.getConnection()) {
-            Timestamp startTime;
-            Timestamp endTime;
-            try (PreparedStatement ps = conn.prepareStatement(timeSql)) {
-                ps.setInt(1, bookingId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (!rs.next()) return false;
-                    startTime = rs.getTimestamp("start_time");
-                    endTime = rs.getTimestamp("end_time");
-                }
+            CaregiverLocation cgLoc = loadCaregiverLocation(conn, caregiverId);
+            if (cgLoc == null || !cgLoc.online || !cgLoc.available || hasOngoingUncheckedOutShift(conn, caregiverId, null)) {
+                return List.of();
             }
-            try (PreparedStatement ps = conn.prepareStatement(conflictSql)) {
-                ps.setInt(1, caregiverId);
-                ps.setTimestamp(2, endTime);
-                ps.setTimestamp(3, startTime);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) return false;
-                }
-            }
-            try (PreparedStatement ps = conn.prepareStatement(claimSql)) {
-                ps.setInt(1, caregiverId);
-                ps.setInt(2, bookingId);
-                return ps.executeUpdate() > 0;
-            }
-        }
-    }
+            int bufferMin = getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", BookingDAO.DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN);
+            int radiusKm = getRuleInt(conn, "CAREGIVER_SEARCH_RADIUS_KM", BookingDAO.DEFAULT_SEARCH_RADIUS_KM);
 
-    public boolean cancelShiftByCaregiver(int bookingId, int caregiverId, String reason) throws SQLException {
-        String releaseFutureSql = "UPDATE Bookings SET caregiver_id = NULL "
-                + "WHERE booking_id = ? AND caregiver_id = ? AND start_time > NOW() "
-                + "AND booking_status IN ('CONFIRMED', 'PENDING_PAYMENT')";
-        String cancelSql = "UPDATE Bookings SET booking_status = 'CANCELLED', cancel_reason = ?, cancelled_at = NOW() "
-                + "WHERE booking_id = ? AND caregiver_id = ? "
-                + "AND booking_status IN ('CONFIRMED', 'CHECKIN_PENDING_OVERRIDE', 'WAIT_REPLACEMENT_CONFIRM')";
-        try (Connection conn = DbContext.getConnection()) {
-            try (PreparedStatement ps = conn.prepareStatement(releaseFutureSql)) {
-                ps.setInt(1, bookingId);
+            String sql = openMarketBaseSelect()
+                    + "WHERE b.caregiver_id IS NULL "
+                    + "  AND b.booking_status = 'SEARCHING_CAREGIVER' "
+                    + "  AND (b.search_expires_at IS NULL OR b.search_expires_at > NOW()) "
+                    + "  AND NOT EXISTS ( "
+                    + "      SELECT 1 FROM BookingExcludedCaregivers bec "
+                    + "      WHERE bec.booking_id = b.booking_id AND bec.caregiver_id = ? "
+                    + "  ) "
+                    + "  AND NOT EXISTS ( "
+                    + "      SELECT 1 FROM Bookings bConf "
+                    + "      WHERE bConf.caregiver_id = ? "
+                    + "        AND bConf.booking_status IN ('CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM') "
+                    + "        AND bConf.start_time < DATE_ADD(b.end_time, INTERVAL ? MINUTE) "
+                    + "        AND bConf.end_time > DATE_SUB(b.start_time, INTERVAL ? MINUTE) "
+                    + "  ) "
+                    + "ORDER BY b.created_at ASC";
+
+            List<CaregiverShiftDTO> list = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, caregiverId);
                 ps.setInt(2, caregiverId);
-                if (ps.executeUpdate() > 0) {
-                    return true;
+                ps.setInt(3, caregiverId);
+                ps.setInt(4, bufferMin);
+                ps.setInt(5, bufferMin);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        double dist = BookingDAO.computeHaversineKm(
+                                cgLoc.lat, cgLoc.lng, rs.getDouble("pickup_lat"), rs.getDouble("pickup_lng"));
+                        if (dist <= radiusKm) {
+                            CaregiverShiftDTO dto = mapShiftDto(rs);
+                            dto.setDistanceKm(Math.round(dist * 100.0) / 100.0);
+                            list.add(dto);
+                        }
+                    }
                 }
             }
-            try (PreparedStatement ps = conn.prepareStatement(cancelSql)) {
-                ps.setString(1, (reason != null && !reason.isBlank()) ? reason.trim() : "Caregiver yêu cầu hủy ca");
-                ps.setInt(2, bookingId);
-                ps.setInt(3, caregiverId);
-                return ps.executeUpdate() > 0;
-            }
-        }
-    }
-
-    public boolean startService(int bookingId, int caregiverId) throws SQLException {
-        String sql = "UPDATE Bookings SET booking_status = 'IN_PROGRESS', checkin_time = NOW() "
-                + "WHERE booking_id = ? AND caregiver_id = ? "
-                + "AND start_time <= NOW() "
-                + "AND booking_status IN ('CONFIRMED', 'CHECKIN_PENDING_OVERRIDE')";
-        try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, bookingId);
-            ps.setInt(2, caregiverId);
-            return ps.executeUpdate() > 0;
+            list.sort(Comparator.comparingDouble(CaregiverShiftDTO::getDistanceKm));
+            return list;
         }
     }
 
     /**
-     * Completes the care service. Transitions to {@code WAIT_REPORT} if already PAID,
-     * otherwise transitions to {@code PENDING_FINAL_PAYMENT}.
+     * Returns open future {@code SCHEDULED} orders in {@code WAIT_CAREGIVER_ACCEPT} that match
+     * the caregiver's skills, are not excluded, and do not overlap existing confirmed shifts.
      */
-    public String completeService(int bookingId, int caregiverId) throws SQLException {
-        String checkSql = "SELECT payment_status FROM Bookings WHERE booking_id = ? AND caregiver_id = ? AND booking_status = 'IN_PROGRESS'";
+    public List<CaregiverShiftDTO> getOpenScheduledBookingsForCaregiver(int caregiverId) throws SQLException {
         try (Connection conn = DbContext.getConnection()) {
-            String paymentStatus = null;
-            try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
-                ps.setInt(1, bookingId);
+            CaregiverLocation cgLoc = loadCaregiverLocation(conn, caregiverId);
+            if (cgLoc == null || !cgLoc.available) {
+                return List.of();
+            }
+            int bufferMin = getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", BookingDAO.DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN);
+
+            String sql = openMarketBaseSelect()
+                    + "WHERE b.caregiver_id IS NULL "
+                    + "  AND b.booking_status = 'WAIT_CAREGIVER_ACCEPT' "
+                    + "  AND b.start_time > NOW() "
+                    + "  AND NOT EXISTS ( "
+                    + "      SELECT 1 FROM BookingExcludedCaregivers bec "
+                    + "      WHERE bec.booking_id = b.booking_id AND bec.caregiver_id = ? "
+                    + "  ) "
+                    + "  AND NOT EXISTS ( "
+                    + "      SELECT 1 FROM Bookings bConf "
+                    + "      WHERE bConf.caregiver_id = ? "
+                    + "        AND bConf.booking_status IN ('CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM', " + ONGOING_UNCHECKED_OUT_STATUSES + ") "
+                    + "        AND bConf.start_time < DATE_ADD(b.end_time, INTERVAL ? MINUTE) "
+                    + "        AND bConf.end_time > DATE_SUB(b.start_time, INTERVAL ? MINUTE) "
+                    + "  ) "
+                    + "ORDER BY b.start_time ASC";
+
+            List<CaregiverShiftDTO> list = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, caregiverId);
                 ps.setInt(2, caregiverId);
+                ps.setInt(3, caregiverId);
+                ps.setInt(4, bufferMin);
+                ps.setInt(5, bufferMin);
                 try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        paymentStatus = rs.getString("payment_status");
+                    while (rs.next()) {
+                        CaregiverShiftDTO dto = mapShiftDto(rs);
+                        double dist = BookingDAO.computeHaversineKm(
+                                cgLoc.lat, cgLoc.lng, rs.getDouble("pickup_lat"), rs.getDouble("pickup_lng"));
+                        dto.setDistanceKm(Math.round(dist * 100.0) / 100.0);
+                        list.add(dto);
                     }
                 }
             }
-            if (paymentStatus == null) {
-                return null;
-            }
-            String nextStatus = "PAID".equals(paymentStatus) ? "WAIT_REPORT" : "PENDING_FINAL_PAYMENT";
-            String updateSql = "UPDATE Bookings SET booking_status = ?, checkout_time = NOW() WHERE booking_id = ?";
-            try (PreparedStatement psUp = conn.prepareStatement(updateSql)) {
-                psUp.setString(1, nextStatus);
-                psUp.setInt(2, bookingId);
-                psUp.executeUpdate();
-            }
-            return nextStatus;
+            return list;
         }
     }
 
-    public boolean submitPostShiftReport(PostShiftReport r) throws SQLException {
-        String insertSql = "INSERT INTO PostShiftReports (booking_id, caregiver_id, systolic_bp, diastolic_bp, "
-                + "heart_rate, temperature, minor_incidents, health_summary, has_abnormal_trend) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        String updateBookingSql = "UPDATE Bookings SET booking_status = 'COMPLETED' "
-                + "WHERE booking_id = ? AND booking_status = 'WAIT_REPORT'";
+    /**
+     * Atomically lets a caregiver claim an open booking from either the instant scan queue
+     * ({@code SEARCHING_CAREGIVER}) or the future scheduled marketplace ({@code WAIT_CAREGIVER_ACCEPT}).
+     *
+     * @return {@code "OK"} or a concise rejection code
+     */
+    public String acceptMarketBooking(int bookingId, int caregiverId) throws SQLException {
         try (Connection conn = DbContext.getConnection()) {
             conn.setAutoCommit(false);
             try {
+                CaregiverLocation cg = loadCaregiverLocation(conn, caregiverId);
+                if (cg == null || !cg.available || !cg.activeUser) {
+                    conn.rollback();
+                    return "not_eligible";
+                }
+
+                String lockSql = "SELECT booking_id, service_id, caregiver_id, booking_status, start_time, end_time, search_expires_at "
+                        + "FROM Bookings WHERE booking_id = ? FOR UPDATE";
+                int serviceId;
+                Integer currentCg;
+                String status;
+                Timestamp startTs;
+                Timestamp endTs;
+                Timestamp expTs;
+
+                try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
+                    ps.setInt(1, bookingId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            conn.rollback();
+                            return "not_found";
+                        }
+                        serviceId = rs.getInt("service_id");
+                        int cgVal = rs.getInt("caregiver_id");
+                        currentCg = rs.wasNull() ? null : cgVal;
+                        status = rs.getString("booking_status");
+                        startTs = rs.getTimestamp("start_time");
+                        endTs = rs.getTimestamp("end_time");
+                        expTs = rs.getTimestamp("search_expires_at");
+                    }
+                }
+
+                if (currentCg != null || (!"SEARCHING_CAREGIVER".equals(status) && !"WAIT_CAREGIVER_ACCEPT".equals(status))) {
+                    conn.rollback();
+                    return "already_taken";
+                }
+                if ("SEARCHING_CAREGIVER".equals(status)) {
+                    if (expTs != null && expTs.toLocalDateTime().isBefore(LocalDateTime.now())) {
+                        conn.rollback();
+                        return "expired";
+                    }
+                    if (!cg.online) {
+                        conn.rollback();
+                        return "offline";
+                    }
+                    if (hasOngoingUncheckedOutShift(conn, caregiverId, bookingId)) {
+                        conn.rollback();
+                        return "busy_in_shift";
+                    }
+                }
+
+                if (!caregiverSupportsService(conn, caregiverId, serviceId)
+                        || isExcludedCaregiver(conn, bookingId, caregiverId)) {
+                    conn.rollback();
+                    return "not_eligible";
+                }
+
+                int bufferMin = getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", BookingDAO.DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN);
+                if (hasScheduleOverlap(conn, caregiverId, bookingId, startTs, endTs, bufferMin)) {
+                    conn.rollback();
+                    return "schedule_conflict";
+                }
+
+                String claimSql = "UPDATE Bookings SET caregiver_id = ?, booking_status = 'CONFIRMED', accepted_at = NOW() "
+                        + "WHERE booking_id = ? AND caregiver_id IS NULL "
+                        + "  AND booking_status IN ('SEARCHING_CAREGIVER', 'WAIT_CAREGIVER_ACCEPT')";
+                int rows;
+                try (PreparedStatement psClaim = conn.prepareStatement(claimSql)) {
+                    psClaim.setInt(1, caregiverId);
+                    psClaim.setInt(2, bookingId);
+                    rows = psClaim.executeUpdate();
+                }
+                if (rows == 0) {
+                    conn.rollback();
+                    return "already_taken";
+                }
+                conn.commit();
+                return "OK";
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
+     * Releases a confirmed shift cancelled by caregiver: adds caregiver to exclusion table
+     * and either immediately re-scans (instant / due booking) or returns future scheduled job to market.
+     */
+    public boolean cancelShiftByCaregiver(int bookingId, int caregiverId, String reason) throws SQLException {
+        String lockSql = "SELECT booking_id FROM Bookings WHERE booking_id = ? AND caregiver_id = ? "
+                + "AND booking_status IN ('CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM', 'CHECKIN_PENDING_OVERRIDE')";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(lockSql)) {
+            ps.setInt(1, bookingId);
+            ps.setInt(2, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return false;
+                }
+            }
+        }
+        String cleanReason = (reason != null && !reason.isBlank()) ? reason.trim() : "CAREGIVER_CANCELLED";
+        bookingDAO.releaseCaregiverAndReopen(bookingId, caregiverId, cleanReason);
+        return true;
+    }
+
+    /**
+     * Check-in to start a confirmed shift. Blocks check-in if caregiver still has another
+     * ongoing un-checked-out shift.
+     */
+    public boolean startService(int bookingId, int caregiverId) throws SQLException {
+        try (Connection conn = DbContext.getConnection()) {
+            if (hasOngoingUncheckedOutShift(conn, caregiverId, bookingId)) {
+                return false;
+            }
+            String sql = "UPDATE Bookings SET booking_status = 'IN_PROGRESS', checkin_time = NOW() "
+                    + "WHERE booking_id = ? AND caregiver_id = ? "
+                    + "AND booking_status IN ('CONFIRMED', 'CHECKIN_PENDING_OVERRIDE')";
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, bookingId);
+                ps.setInt(2, caregiverId);
+                return ps.executeUpdate() > 0;
+            }
+        }
+    }
+
+    /**
+     * Submits Post-Shift Status Report while shift is {@code IN_PROGRESS}.
+     * Automatically advances booking to {@code READY_TO_CHECKOUT} if {@code PAID},
+     * or {@code PENDING_FINAL_PAYMENT} if {@code UNPAID} ({@code PAY_LATER}).
+     *
+     * @return next booking status or {@code null} if invalid state/ownership
+     */
+    public String submitPostShiftReport(PostShiftReport r) throws SQLException {
+        String checkSql = "SELECT payment_status, booking_status FROM Bookings "
+                + "WHERE booking_id = ? AND caregiver_id = ? FOR UPDATE";
+        String insertSql = "INSERT INTO PostShiftReports (booking_id, caregiver_id, systolic_bp, diastolic_bp, "
+                + "heart_rate, temperature, minor_incidents, health_summary, has_abnormal_trend) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                + "ON DUPLICATE KEY UPDATE systolic_bp = VALUES(systolic_bp), diastolic_bp = VALUES(diastolic_bp), "
+                + "heart_rate = VALUES(heart_rate), temperature = VALUES(temperature), "
+                + "minor_incidents = VALUES(minor_incidents), health_summary = VALUES(health_summary), "
+                + "has_abnormal_trend = VALUES(has_abnormal_trend), submitted_at = NOW()";
+        String updateBookingSql = "UPDATE Bookings SET booking_status = ? WHERE booking_id = ?";
+
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String paymentStatus = null;
+                String currentStatus = null;
+                try (PreparedStatement psCheck = conn.prepareStatement(checkSql)) {
+                    psCheck.setInt(1, r.getBookingId());
+                    psCheck.setInt(2, r.getCaregiverId());
+                    try (ResultSet rs = psCheck.executeQuery()) {
+                        if (rs.next()) {
+                            paymentStatus = rs.getString("payment_status");
+                            currentStatus = rs.getString("booking_status");
+                        }
+                    }
+                }
+                if (paymentStatus == null || (!"IN_PROGRESS".equals(currentStatus) && !"WAIT_REPORT".equals(currentStatus))) {
+                    conn.rollback();
+                    return null;
+                }
+
                 try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
                     ps.setInt(1, r.getBookingId());
                     ps.setInt(2, r.getCaregiverId());
@@ -220,8 +381,70 @@ public class ShiftDAO {
                     ps.setBoolean(9, r.isAbnormalTrend());
                     ps.executeUpdate();
                 }
+
+                String nextStatus = "PAID".equals(paymentStatus) ? "READY_TO_CHECKOUT" : "PENDING_FINAL_PAYMENT";
                 try (PreparedStatement psUp = conn.prepareStatement(updateBookingSql)) {
-                    psUp.setInt(1, r.getBookingId());
+                    psUp.setString(1, nextStatus);
+                    psUp.setInt(2, r.getBookingId());
+                    psUp.executeUpdate();
+                }
+                conn.commit();
+                return nextStatus;
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
+     * Completes final Check-out ONLY after Post-Shift Report is submitted AND payment is {@code PAID}.
+     * Sets {@code checkout_time = NOW()}, computes {@code caregiver_payout}, transitions to {@code COMPLETED},
+     * and releases the caregiver back to the free pool.
+     */
+    public boolean checkoutService(int bookingId, int caregiverId) throws SQLException {
+        String checkSql = "SELECT b.total_amount, b.booking_status, b.payment_status, "
+                + "EXISTS (SELECT 1 FROM PostShiftReports pr WHERE pr.booking_id = b.booking_id) AS has_report "
+                + "FROM Bookings b WHERE b.booking_id = ? AND b.caregiver_id = ? FOR UPDATE";
+        String updateSql = "UPDATE Bookings SET booking_status = 'COMPLETED', checkout_time = NOW(), "
+                + "caregiver_payout = ? WHERE booking_id = ?";
+
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                BigDecimal totalAmount = null;
+                String status = null;
+                String paymentStatus = null;
+                boolean hasReport = false;
+                try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
+                    ps.setInt(1, bookingId);
+                    ps.setInt(2, caregiverId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            totalAmount = rs.getBigDecimal("total_amount");
+                            status = rs.getString("booking_status");
+                            paymentStatus = rs.getString("payment_status");
+                            hasReport = rs.getBoolean("has_report");
+                        }
+                    }
+                }
+
+                boolean validStatus = "READY_TO_CHECKOUT".equals(status) || "WAIT_REPORT".equals(status);
+                if (totalAmount == null || !validStatus || !"PAID".equals(paymentStatus) || !hasReport) {
+                    conn.rollback();
+                    return false;
+                }
+
+                int commissionPct = getRuleInt(conn, "CAREGIVER_COMMISSION_PCT", DEFAULT_COMMISSION_PCT);
+                BigDecimal payout = totalAmount
+                        .multiply(BigDecimal.valueOf(100 - commissionPct))
+                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+                try (PreparedStatement psUp = conn.prepareStatement(updateSql)) {
+                    psUp.setBigDecimal(1, payout);
+                    psUp.setInt(2, bookingId);
                     psUp.executeUpdate();
                 }
                 conn.commit();
@@ -293,5 +516,144 @@ public class ShiftDAO {
                 conn.setAutoCommit(true);
             }
         }
+    }
+
+    private String openMarketBaseSelect() {
+        return "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, b.payment_method, b.payment_status, "
+                + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.pickup_lat, b.pickup_lng, "
+                + "b.total_amount, b.caregiver_payout, s.service_name, r.full_name AS recipient_name, r.gender AS recipient_gender, "
+                + "TIMESTAMPDIFF(YEAR, r.dob, CURDATE()) AS recipient_age, r.chronic_conditions, r.health_notes "
+                + "FROM Bookings b "
+                + "JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
+                + "JOIN Services s ON b.service_id = s.service_id "
+                + "JOIN CaregiverServices cs ON cs.service_id = b.service_id AND cs.caregiver_id = ? ";
+    }
+
+    private CaregiverShiftDTO mapShiftDto(ResultSet rs) throws SQLException {
+        CaregiverShiftDTO dto = new CaregiverShiftDTO();
+        dto.setBookingId(rs.getInt("booking_id"));
+        dto.setBookingCode(rs.getString("booking_code"));
+        dto.setBookingMode(rs.getString("booking_mode"));
+        dto.setBookingStatus(rs.getString("booking_status"));
+        dto.setPaymentMethod(rs.getString("payment_method"));
+        dto.setPaymentStatus(rs.getString("payment_status"));
+        dto.setServiceName(rs.getString("service_name"));
+        dto.setStartTime(rs.getTimestamp("start_time"));
+        dto.setEndTime(rs.getTimestamp("end_time"));
+        dto.setSearchExpiresAt(rs.getTimestamp("search_expires_at"));
+        dto.setPickupAddress(rs.getString("pickup_address"));
+        dto.setTotalAmount(rs.getBigDecimal("total_amount"));
+        dto.setCaregiverPayout(rs.getBigDecimal("caregiver_payout"));
+        dto.setRecipientName(rs.getString("recipient_name"));
+        dto.setRecipientGender(rs.getString("recipient_gender"));
+        int age = rs.getInt("recipient_age");
+        dto.setRecipientAge(rs.wasNull() ? null : age);
+        dto.setChronicConditions(rs.getString("chronic_conditions"));
+        dto.setHealthNotes(rs.getString("health_notes"));
+        return dto;
+    }
+
+    private CaregiverLocation loadCaregiverLocation(Connection conn, int caregiverId) throws SQLException {
+        String sql = "SELECT c.is_available, c.is_online, COALESCE(c.current_lat, c.base_lat) AS eff_lat, "
+                + "COALESCE(c.current_lng, c.base_lng) AS eff_lng, u.status, u.is_blocked "
+                + "FROM Caregivers c JOIN Users u ON c.caregiver_id = u.user_id WHERE c.caregiver_id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    CaregiverLocation loc = new CaregiverLocation();
+                    loc.available = rs.getBoolean("is_available");
+                    loc.online = rs.getBoolean("is_online");
+                    loc.lat = rs.getDouble("eff_lat");
+                    loc.lng = rs.getDouble("eff_lng");
+                    loc.activeUser = "ACTIVE".equals(rs.getString("status")) && !rs.getBoolean("is_blocked");
+                    return loc;
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean hasOngoingUncheckedOutShift(Connection conn, int caregiverId, Integer excludeBookingId)
+            throws SQLException {
+        String sql = "SELECT 1 FROM Bookings WHERE caregiver_id = ? "
+                + "AND booking_status IN (" + ONGOING_UNCHECKED_OUT_STATUSES + ") "
+                + (excludeBookingId != null ? "AND booking_id <> ? " : "")
+                + "LIMIT 1";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            if (excludeBookingId != null) {
+                ps.setInt(2, excludeBookingId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    private boolean caregiverSupportsService(Connection conn, int caregiverId, int serviceId) throws SQLException {
+        String sql = "SELECT 1 FROM CaregiverServices WHERE caregiver_id = ? AND service_id = ? LIMIT 1";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            ps.setInt(2, serviceId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    private boolean isExcludedCaregiver(Connection conn, int bookingId, int caregiverId) throws SQLException {
+        String sql = "SELECT 1 FROM BookingExcludedCaregivers WHERE booking_id = ? AND caregiver_id = ? LIMIT 1";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            ps.setInt(2, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    private boolean hasScheduleOverlap(Connection conn, int caregiverId, int bookingId,
+                                       Timestamp startTs, Timestamp endTs, int bufferMin) throws SQLException {
+        String sql = "SELECT 1 FROM Bookings "
+                + "WHERE caregiver_id = ? AND booking_id <> ? "
+                + "  AND booking_status IN ('CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM', " + ONGOING_UNCHECKED_OUT_STATUSES + ") "
+                + "  AND start_time < DATE_ADD(?, INTERVAL ? MINUTE) "
+                + "  AND end_time > DATE_SUB(?, INTERVAL ? MINUTE) "
+                + "LIMIT 1";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            ps.setInt(2, bookingId);
+            ps.setTimestamp(3, endTs);
+            ps.setInt(4, bufferMin);
+            ps.setTimestamp(5, startTs);
+            ps.setInt(6, bufferMin);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    private int getRuleInt(Connection conn, String key, int defaultValue) {
+        String sql = "SELECT rule_value FROM SystemRules WHERE rule_key = ? LIMIT 1";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, key);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return Integer.parseInt(rs.getString("rule_value").trim());
+                }
+            }
+        } catch (SQLException | NumberFormatException ignored) {
+            // Fall back to default operational rule.
+        }
+        return defaultValue;
+    }
+
+    private static final class CaregiverLocation {
+        boolean available;
+        boolean online;
+        boolean activeUser;
+        double lat;
+        double lng;
     }
 }

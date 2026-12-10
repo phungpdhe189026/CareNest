@@ -57,11 +57,7 @@
           <c:if test="${sessionScope.currentUser.role == 'CAREGIVER'}">
             <a href="${pageContext.request.contextPath}/caregiver/shifts"
                class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
-              <i class="fa-solid fa-clipboard-list mr-1"></i> Lịch trực &amp; Ca làm
-            </a>
-            <a href="${pageContext.request.contextPath}/caregiver/register-shifts"
-               class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
-              <i class="fa-solid fa-calendar-plus mr-1"></i> Đăng ký ca làm
+              <i class="fa-solid fa-clipboard-list mr-1"></i> Chợ đơn &amp; Ca làm
             </a>
           </c:if>
           <c:if test="${sessionScope.currentUser.role == 'STAFF'}">

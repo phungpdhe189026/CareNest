@@ -30,6 +30,7 @@ public class CustomerViewController extends HttpServlet {
                 return;
             }
             try {
+                bookingDAO.processPlatformDispatchTick();
                 request.setAttribute("bookings", bookingDAO.getBookingsByUser(user.getUserId()));
             } catch (SQLException e) {
                 throw new ServletException("Failed to load appointments", e);

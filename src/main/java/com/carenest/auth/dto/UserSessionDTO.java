@@ -2,7 +2,6 @@ package com.carenest.auth.dto;
 
 import com.carenest.common.entity.User;
 import java.io.Serializable;
-import java.math.BigDecimal;
 
 /**
  * Safe session representation of an authenticated user (excludes passwordHash and otpCode).
@@ -17,7 +16,6 @@ public class UserSessionDTO implements Serializable {
     private String fullName;
     private String role;
     private boolean easyMode;
-    private BigDecimal creditBalance;
     private boolean payLaterLocked;
 
     public UserSessionDTO() {
@@ -31,7 +29,6 @@ public class UserSessionDTO implements Serializable {
         dto.setFullName(user.getFullName());
         dto.setRole(user.getRole());
         dto.setEasyMode(user.isEasyMode());
-        dto.setCreditBalance(user.getCreditBalance());
         dto.setPayLaterLocked(user.isPayLaterLocked());
         return dto;
     }
@@ -113,14 +110,6 @@ public class UserSessionDTO implements Serializable {
 
     public void setEasyMode(boolean easyMode) {
         this.easyMode = easyMode;
-    }
-
-    public BigDecimal getCreditBalance() {
-        return creditBalance;
-    }
-
-    public void setCreditBalance(BigDecimal creditBalance) {
-        this.creditBalance = creditBalance;
     }
 
     public boolean isPayLaterLocked() {

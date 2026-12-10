@@ -47,11 +47,11 @@
                     <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">#${inc.bookingCode}</span>
                     <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">CANCELLED</span>
                     <c:choose>
-                      <c:when test="${inc.paymentStatus == 'PAID'}">
-                        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Đã thanh toán - Chờ xử lý</span>
+                      <c:when test="${inc.paymentStatus == 'REFUND_REQUIRED' || inc.paymentStatus == 'PAID'}">
+                        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Đã thanh toán - Chờ hoàn tiền ngoài</span>
                       </c:when>
                       <c:otherwise>
-                        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">Đã hoàn / Đã xử lý</span>
+                        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">Đã hoàn tiền ngoài hệ thống</span>
                       </c:otherwise>
                     </c:choose>
                   </div>
@@ -59,7 +59,7 @@
                   <div class="text-sm text-slate-600 flex flex-wrap gap-x-5 gap-y-1">
                     <span><i class="fa-solid fa-user mr-1 text-slate-400"></i> ${inc.customerName} (${inc.customerPhone})</span>
                     <span><i class="fa-solid fa-money-bill-wave mr-1 text-slate-400"></i> Tổng tiền: <strong>${inc.totalAmount} VNĐ</strong></span>
-                    <span><i class="fa-solid fa-rotate-left mr-1 text-slate-400"></i> Hoàn lại: <strong>${inc.refundAmount} VNĐ</strong></span>
+                    <span><i class="fa-solid fa-rotate-left mr-1 text-slate-400"></i> Đã thu cổng TT: <strong>${inc.gatewayPaid} VNĐ</strong></span>
                   </div>
                   <div class="text-xs text-slate-500">
                     <span><strong>Lý do hủy:</strong> ${not empty inc.cancelReason ? inc.cancelReason : 'Không có'}</span>
@@ -67,12 +67,12 @@
                   </div>
                 </div>
 
-                <c:if test="${inc.paymentStatus == 'PAID'}">
+                <c:if test="${inc.paymentStatus == 'REFUND_REQUIRED' || inc.paymentStatus == 'PAID'}">
                   <form action="${pageContext.request.contextPath}/staff/incidents" method="POST" class="shrink-0">
                     <input type="hidden" name="action" value="resolve" />
                     <input type="hidden" name="bookingId" value="${inc.bookingId}" />
                     <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
-                      <i class="fa-solid fa-check mr-1.5"></i> Đánh dấu đã xử lý
+                      <i class="fa-solid fa-check mr-1.5"></i> Đánh dấu đã hoàn tiền ngoài
                     </button>
                   </form>
                 </c:if>
@@ -93,7 +93,7 @@
 
       document.querySelectorAll('.inc-card').forEach(card => {
         const ps = card.dataset.paymentStatus;
-        const show = (tab === 'pending') ? (ps === 'PAID') : (ps === 'CREDITED_REFUND');
+        const show = (tab === 'pending') ? (ps === 'REFUND_REQUIRED' || ps === 'PAID') : (ps === 'REFUNDED_EXTERNAL');
         card.style.display = show ? '' : 'none';
       });
     }

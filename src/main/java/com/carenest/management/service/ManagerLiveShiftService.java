@@ -1,7 +1,6 @@
 package com.carenest.management.service;
 
 import com.carenest.management.dao.ManagerLiveShiftDAO;
-import com.carenest.shift.dao.ShiftRegistrationDAO;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -16,7 +15,6 @@ import java.util.Map;
 public class ManagerLiveShiftService {
 
     private final ManagerLiveShiftDAO liveShiftDAO = new ManagerLiveShiftDAO();
-    private final ShiftRegistrationDAO shiftRegDAO = new ShiftRegistrationDAO();
 
     public Map<String, Object> loadLiveShiftDashboard(
             String rawKeyword,
@@ -52,7 +50,7 @@ public class ManagerLiveShiftService {
     }
 
     public boolean toggleCaregiverAvailability(int caregiverId) throws SQLException {
-        return shiftRegDAO.toggleCaregiverAvailability(caregiverId);
+        return liveShiftDAO.toggleCaregiverAvailability(caregiverId);
     }
 
     private String normalizeStatus(String raw) {

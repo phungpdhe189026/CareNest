@@ -29,7 +29,7 @@ public class ManagerLiveShiftDAO {
         String bookingKpiSql = "SELECT "
                 + "SUM(CASE WHEN booking_status = 'IN_PROGRESS' THEN 1 ELSE 0 END) AS online_cnt, "
                 + "SUM(CASE WHEN booking_status IN ('CONFIRMED', 'CHECKIN_PENDING_OVERRIDE') AND DATE(start_time) = ? THEN 1 ELSE 0 END) AS upcoming_cnt, "
-                + "SUM(CASE WHEN booking_status = 'WAIT_REPORT' THEN 1 ELSE 0 END) AS wait_report_cnt "
+                + "SUM(CASE WHEN booking_status IN ('WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT') THEN 1 ELSE 0 END) AS wait_report_cnt "
                 + "FROM Bookings WHERE caregiver_id IS NOT NULL";
 
         String caregiverKpiSql = "SELECT "
@@ -105,12 +105,12 @@ public class ManagerLiveShiftDAO {
         } else if ("UPCOMING".equals(statusFilter)) {
             sql.append("AND b.booking_status IN ('CONFIRMED', 'CHECKIN_PENDING_OVERRIDE') ");
         } else if ("WAIT_REPORT".equals(statusFilter)) {
-            sql.append("AND b.booking_status = 'WAIT_REPORT' ");
+            sql.append("AND b.booking_status IN ('WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT') ");
         } else if ("COMPLETED".equals(statusFilter)) {
             sql.append("AND b.booking_status = 'COMPLETED' ");
         } else {
             // ALL active/relevant statuses
-            sql.append("AND b.booking_status IN ('IN_PROGRESS', 'CONFIRMED', 'CHECKIN_PENDING_OVERRIDE', 'WAIT_REPORT', 'COMPLETED') ");
+            sql.append("AND b.booking_status IN ('IN_PROGRESS', 'CONFIRMED', 'CHECKIN_PENDING_OVERRIDE', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT', 'COMPLETED') ");
         }
 
         if (dateFilter != null) {
@@ -192,5 +192,14 @@ public class ManagerLiveShiftDAO {
             }
         }
         return list;
+    }
+
+    public boolean toggleCaregiverAvailability(int caregiverId) throws SQLException {
+        String sql = "UPDATE Caregivers SET is_available = NOT is_available WHERE caregiver_id = ?";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            return ps.executeUpdate() > 0;
+        }
     }
 }
