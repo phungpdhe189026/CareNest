@@ -33,9 +33,9 @@
                class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
               <i class="fa-solid fa-notes-medical mr-1"></i> Hồ sơ SK
             </a>
-            <a href="${pageContext.request.contextPath}/customer/contacts"
+            <a href="${pageContext.request.contextPath}/customer/health-diary"
                class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
-              <i class="fa-solid fa-address-book mr-1"></i> Danh bạ SOS
+              <i class="fa-solid fa-book-medical mr-1"></i> Nhật ký sinh hoạt
             </a>
           </c:if>
           <c:if test="${sessionScope.currentUser.role == 'ELDERLY'}">
@@ -46,6 +46,12 @@
             <a href="${pageContext.request.contextPath}/elderly/links"
                class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
               <i class="fa-solid fa-user-group mr-1"></i> Lời mời
+            </a>
+          </c:if>
+          <c:if test="${sessionScope.currentUser.role == 'FAMILY'}">
+            <a href="${pageContext.request.contextPath}/family/links"
+               class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
+              <i class="fa-solid fa-user-group mr-1"></i> Kết nối người thân
             </a>
           </c:if>
           <c:if test="${sessionScope.currentUser.role == 'CAREGIVER'}">
@@ -66,6 +72,10 @@
             <a href="${pageContext.request.contextPath}/staff/reviews"
                class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
               <i class="fa-solid fa-star-half-stroke mr-1"></i> Khiếu nại &amp; Đánh giá
+            </a>
+            <a href="${pageContext.request.contextPath}/staff/incidents"
+               class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
+              <i class="fa-solid fa-circle-exclamation mr-1"></i> Xử lý sự cố
             </a>
           </c:if>
           <c:if test="${sessionScope.currentUser.role == 'MANAGER'}">

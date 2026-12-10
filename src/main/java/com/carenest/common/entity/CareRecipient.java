@@ -24,6 +24,8 @@ public class CareRecipient implements Serializable {
     private String chronicConditions;
     private String allergies;
     private String healthNotes;
+    /** JSON-serialized detailed health-examination form stored in CareRecipients. */
+    private String medicalExaminationJson;
     private String address;
     private double lat;
     private double lng;
@@ -128,6 +130,14 @@ public class CareRecipient implements Serializable {
 
     public void setHealthNotes(String healthNotes) {
         this.healthNotes = healthNotes;
+    }
+
+    public String getMedicalExaminationJson() {
+        return medicalExaminationJson;
+    }
+
+    public void setMedicalExaminationJson(String medicalExaminationJson) {
+        this.medicalExaminationJson = medicalExaminationJson;
     }
 
     public String getAddress() {

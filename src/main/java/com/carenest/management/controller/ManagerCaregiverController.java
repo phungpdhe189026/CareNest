@@ -6,11 +6,15 @@ import com.carenest.common.util.PasswordUtil;
 import com.carenest.management.dao.CaregiverManagementDAO;
 import com.carenest.management.dao.ServiceDAO;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.Part;
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Paths;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
@@ -22,6 +26,7 @@ import java.util.List;
  * Manager controller for creating Caregiver accounts and assigning supported services.
  */
 @WebServlet(name = "ManagerCaregiverController", urlPatterns = {"/manager/caregivers"})
+@MultipartConfig(maxFileSize = 10 * 1024 * 1024)
 public class ManagerCaregiverController extends HttpServlet {
 
     private final CaregiverManagementDAO caregiverDAO = new CaregiverManagementDAO();
@@ -87,6 +92,10 @@ public class ManagerCaregiverController extends HttpServlet {
             cg.setBio(request.getParameter("bio"));
             cg.setExperienceYears(Integer.parseInt(request.getParameter("experienceYears")));
             cg.setLicenseNumber(request.getParameter("licenseNumber"));
+            String uploadedUrl = saveCertificateFile(request);
+            if (uploadedUrl != null) {
+                cg.setLicenseFileUrl(uploadedUrl);
+            }
             cg.setLicenseExpiryDate(LocalDate.parse(request.getParameter("licenseExpiryDate")));
             cg.setBaseAddress(request.getParameter("baseAddress"));
             String latStr = request.getParameter("baseLat");
@@ -118,5 +127,24 @@ public class ManagerCaregiverController extends HttpServlet {
             }
         }
         return ids;
+    }
+
+    private String saveCertificateFile(HttpServletRequest request) throws IOException, ServletException {
+        Part filePart = request.getPart("licenseFile");
+        if (filePart == null || filePart.getSize() <= 0) {
+            return null;
+        }
+        String submitted = Paths.get(filePart.getSubmittedFileName()).getFileName().toString();
+        String safeName = System.currentTimeMillis() + "_" + submitted.replaceAll("[^a-zA-Z0-9._-]", "_");
+        String uploadDir = request.getServletContext().getRealPath("/uploads/certificates");
+        if (uploadDir == null) {
+            return null;
+        }
+        File dir = new File(uploadDir);
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        filePart.write(uploadDir + File.separator + safeName);
+        return "/uploads/certificates/" + safeName;
     }
 }

@@ -1,0 +1,122 @@
+package com.carenest.health.dao;
+
+import com.carenest.common.DbContext;
+import com.carenest.common.entity.CareRecipient;
+import java.sql.Connection;
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Tầng truy cập database của UC-05; các phương thức bên dưới làm việc với entity. */
+public class HealthProfileDAO {
+
+    // Lấy mọi hồ sơ của chủ tài khoản; cột sở hữu được chọn theo vai trò.
+    public List<CareRecipient> findAllForOwner(int userId, String role) throws SQLException {
+        String owner = ownerColumn(role);
+        String sql = "SELECT * FROM CareRecipients WHERE " + owner + " = ? ORDER BY full_name";
+        List<CareRecipient> recipients = new ArrayList<>();
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) recipients.add(mapRow(rs));
+            }
+        }
+        return recipients;
+    }
+
+    // Tìm hồ sơ theo ID và chủ sở hữu để ngăn sửa hồ sơ của tài khoản khác.
+    public CareRecipient findByIdForOwner(int recipientId, int userId, String role) throws SQLException {
+        String sql = "SELECT * FROM CareRecipients WHERE recipient_id = ? AND " + ownerColumn(role) + " = ?";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, recipientId);
+            ps.setInt(2, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        }
+    }
+
+    // Tạo hồ sơ mới và gắn trực tiếp với FAMILY hoặc ELDERLY đang đăng nhập.
+    public boolean create(CareRecipient r, int userId, String role) throws SQLException {
+        String owner = ownerColumn(role);
+        String sql = "INSERT INTO CareRecipients (" + owner + ", is_dependent, link_status, full_name, dob, gender, "
+                + "chronic_conditions, allergies, health_notes, medical_examination_json, address, lat, lng, home_phone, "
+                + "nearest_hospital_name, nearest_hospital_phone) VALUES (?, ?, 'NONE', ?, ?, ?, ?, ?, ?, ?, ?, "
+                + "10.7626220, 106.6601720, ?, ?, ?)";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setBoolean(2, "FAMILY".equalsIgnoreCase(role));
+            setProfileFields(ps, r, 3);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    // Cập nhật hồ sơ chỉ khi recipient_id và cột chủ sở hữu cùng khớp.
+    public boolean update(CareRecipient r, int userId, String role) throws SQLException {
+        String sql = "UPDATE CareRecipients SET full_name = ?, dob = ?, gender = ?, chronic_conditions = ?, "
+                + "allergies = ?, health_notes = ?, medical_examination_json = ?, address = ?, home_phone = ?, "
+                + "nearest_hospital_name = ?, nearest_hospital_phone = ? WHERE recipient_id = ? AND "
+                + ownerColumn(role) + " = ?";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            setProfileFields(ps, r, 1);
+            ps.setInt(12, r.getRecipientId());
+            ps.setInt(13, userId);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    // Gán các trường hồ sơ vào PreparedStatement; start cho phép dùng chung create/update.
+    private void setProfileFields(PreparedStatement ps, CareRecipient r, int start) throws SQLException {
+        ps.setString(start, r.getFullName());
+        if (r.getDob() == null) ps.setNull(start + 1, java.sql.Types.DATE);
+        else ps.setDate(start + 1, Date.valueOf(r.getDob()));
+        ps.setString(start + 2, r.getGender());
+        ps.setString(start + 3, r.getChronicConditions());
+        ps.setString(start + 4, r.getAllergies());
+        ps.setString(start + 5, r.getHealthNotes());
+        ps.setString(start + 6, r.getMedicalExaminationJson());
+        ps.setString(start + 7, r.getAddress());
+        ps.setString(start + 8, r.getHomePhone());
+        ps.setString(start + 9, r.getNearestHospitalName());
+        ps.setString(start + 10, r.getNearestHospitalPhone());
+    }
+
+    // Chuyển một dòng CareRecipients trong ResultSet thành entity CareRecipient.
+    private CareRecipient mapRow(ResultSet rs) throws SQLException {
+        CareRecipient r = new CareRecipient();
+        r.setRecipientId(rs.getInt("recipient_id"));
+        int elderlyId = rs.getInt("elderly_user_id");
+        r.setElderlyUserId(rs.wasNull() ? null : elderlyId);
+        int guardianId = rs.getInt("guardian_user_id");
+        r.setGuardianUserId(rs.wasNull() ? null : guardianId);
+        r.setDependent(rs.getBoolean("is_dependent"));
+        r.setLinkStatus(rs.getString("link_status"));
+        r.setFullName(rs.getString("full_name"));
+        Date dob = rs.getDate("dob");
+        r.setDob(dob == null ? null : dob.toLocalDate());
+        r.setGender(rs.getString("gender"));
+        r.setChronicConditions(rs.getString("chronic_conditions"));
+        r.setAllergies(rs.getString("allergies"));
+        r.setHealthNotes(rs.getString("health_notes"));
+        r.setMedicalExaminationJson(rs.getString("medical_examination_json"));
+        r.setAddress(rs.getString("address"));
+        r.setHomePhone(rs.getString("home_phone"));
+        r.setNearestHospitalName(rs.getString("nearest_hospital_name"));
+        r.setNearestHospitalPhone(rs.getString("nearest_hospital_phone"));
+        return r;
+    }
+
+    // Chỉ cho phép tên cột thuộc chủ tài khoản; tránh nhận cột tùy ý từ request.
+    private String ownerColumn(String role) {
+        if ("FAMILY".equalsIgnoreCase(role)) return "guardian_user_id";
+        if ("ELDERLY".equalsIgnoreCase(role)) return "elderly_user_id";
+        throw new IllegalArgumentException("Health profiles are only available to FAMILY and ELDERLY users.");
+    }
+}

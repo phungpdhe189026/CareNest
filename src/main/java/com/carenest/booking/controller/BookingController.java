@@ -68,8 +68,6 @@ public class BookingController extends HttpServlet {
         try {
             if ("create".equals(action)) {
                 handleCreateBooking(request, response, user);
-            } else if ("change_caregiver".equals(action)) {
-                handleChangeCaregiver(request, response);
             } else if ("cancel".equals(action)) {
                 handleCancelBooking(request, response);
             } else if ("confirm_caregiver".equals(action)) {
@@ -87,11 +85,18 @@ public class BookingController extends HttpServlet {
     private void handleCreateBooking(HttpServletRequest request, HttpServletResponse response, UserSessionDTO user)
             throws SQLException, ServletException, IOException {
         int serviceId = Integer.parseInt(request.getParameter("serviceId"));
-        LocalDateTime startTime = LocalDateTime.parse(request.getParameter("startTime"));
-        if (startTime.isBefore(LocalDateTime.now())) {
-            request.setAttribute("error", "Thời gian bắt đầu không thể ở trong quá khứ.");
-            doGet(request, response);
-            return;
+        String bookingMode = request.getParameter("bookingMode");
+        boolean isFutureBooking = "FUTURE".equalsIgnoreCase(bookingMode);
+        LocalDateTime startTime;
+        if (isFutureBooking) {
+            startTime = LocalDateTime.parse(request.getParameter("startTime"));
+            if (startTime.isBefore(LocalDateTime.now())) {
+                request.setAttribute("error", "Thời gian bắt đầu không thể ở trong quá khứ.");
+                doGet(request, response);
+                return;
+            }
+        } else {
+            startTime = LocalDateTime.now();
         }
 
         Service service = serviceDAO.getServiceById(serviceId);
@@ -120,12 +125,15 @@ public class BookingController extends HttpServlet {
             return;
         }
 
-        Map<String, Object> assignedCg = bookingDAO.findRandomAvailableCaregiver(
-                serviceId, Timestamp.valueOf(startTime), Timestamp.valueOf(endTime), null);
-        if (assignedCg == null) {
-            request.setAttribute("error", "Hiện không có Caregiver phù hợp rảnh trong khung giờ này.");
-            doGet(request, response);
-            return;
+        Map<String, Object> assignedCg = null;
+        if (!isFutureBooking) {
+            assignedCg = bookingDAO.findRandomAvailableCaregiver(
+                    serviceId, Timestamp.valueOf(startTime), Timestamp.valueOf(endTime), null);
+            if (assignedCg == null) {
+                request.setAttribute("error", "Hiện không có Caregiver phù hợp rảnh trong khung giờ này.");
+                doGet(request, response);
+                return;
+            }
         }
 
         Booking b = new Booking();
@@ -134,7 +142,7 @@ public class BookingController extends HttpServlet {
         b.setPayerUserId(user.getUserId());
         b.setRecipientId(recipient.getRecipientId());
         b.setServiceId(serviceId);
-        b.setCaregiverId((Integer) assignedCg.get("caregiverId"));
+        b.setCaregiverId(assignedCg != null ? (Integer) assignedCg.get("caregiverId") : null);
         b.setStartTime(startTime);
         b.setEndTime(endTime);
         String pickupAddress = request.getParameter("pickupAddress");

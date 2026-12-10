@@ -77,15 +77,6 @@
           <i class="fa-solid fa-arrow-left"></i> Quay lại
         </a>
 
-        <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
-          <input type="hidden" name="action" value="change_caregiver" />
-          <input type="hidden" name="bookingId" value="${booking.bookingId}" />
-          <button type="submit"
-                  class="px-5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-sm font-bold transition inline-flex items-center gap-2">
-            <i class="fa-solid fa-arrows-rotate"></i> Đổi Caregiver khác
-          </button>
-        </form>
-
         <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
               onsubmit="return confirm('Bạn chắc chắn muốn hủy booking #${booking.bookingCode}?');">
           <input type="hidden" name="action" value="cancel" />

@@ -24,10 +24,12 @@
             Thiết kế tối ưu cho người 50–75 tuổi tự chủ và gia đình bận rộn: đặt điều dưỡng tại nhà hoặc đồng hành đi khám, tự động ghép người quen gần nhất, giám sát sinh tồn &amp; cảnh báo SOS đa tầng 24/7.
           </p>
           <div class="flex flex-wrap gap-3 pt-2">
-            <a href="${pageContext.request.contextPath}/login"
-               class="px-6 py-3.5 rounded-xl bg-white text-brand-800 font-bold hover:bg-teal-50 shadow-lg transition flex items-center gap-2">
-              <i class="fa-solid fa-calendar-plus"></i> Đặt lịch chăm sóc ngay
-            </a>
+            <c:if test="${sessionScope.currentUser.role == 'ELDERLY' || sessionScope.currentUser.role == 'FAMILY'}">
+              <a href="${pageContext.request.contextPath}/customer/booking"
+                 class="px-6 py-3.5 rounded-xl bg-white text-brand-800 font-bold hover:bg-teal-50 shadow-lg transition flex items-center gap-2">
+                <i class="fa-solid fa-calendar-plus"></i> Đặt lịch chăm sóc ngay
+              </a>
+            </c:if>
             <c:if test="${empty sessionScope.currentUser}">
               <a href="${pageContext.request.contextPath}/register"
                  class="px-5 py-3.5 rounded-xl bg-brand-700/80 hover:bg-brand-600 text-white font-semibold border border-teal-400/40 transition">
@@ -67,6 +69,9 @@
         </div>
       </div>
     </section>
+
+    <%-- Nút gọi SOS cố định ở góc dưới bên trái. --%>
+    <%@ include file="/WEB-INF/jspf/sos-call-button.jspf" %>
 
     <!-- 5-Step Smart Process -->
     <section id="process-section" class="max-w-7xl mx-auto px-4 py-14">

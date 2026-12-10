@@ -20,8 +20,14 @@
     <input id="${prefix}Experience" type="number" name="experienceYears" min="0" value="${creating ? '1' : ''}" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
   </div>
   <div>
-    <label for="${prefix}LicenseNumber" class="block text-sm font-semibold text-slate-600 mb-1">Mã số chứng chỉ hành nghề <span class="text-red-500">*</span></label>
-    <input id="${prefix}LicenseNumber" type="text" name="licenseNumber" required placeholder="CCHN-DD-2026-..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+    <label for="${prefix}LicenseNumber" class="block text-sm font-semibold text-slate-600 mb-1">Mã số chứng chỉ hành nghề</label>
+    <input id="${prefix}LicenseNumber" type="text" name="licenseNumber" placeholder="CCHN-DD-2026-..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+  </div>
+  <div class="sm:col-span-2">
+    <label for="${prefix}LicenseFile" class="block text-sm font-semibold text-slate-600 mb-1">Upload chứng chỉ hành nghề (PDF/Ảnh)</label>
+    <input id="${prefix}LicenseFile" type="file" name="licenseFile" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="${prefix}LicenseFileHint"
+           class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100" />
+    <p id="${prefix}LicenseFileHint" class="mt-1 text-xs text-slate-500">Tối đa 10 MB.${creating ? '' : ' Để trống nếu giữ chứng chỉ hiện tại.'}</p>
   </div>
   <div>
     <label for="${prefix}LicenseExpiry" class="block text-sm font-semibold text-slate-600 mb-1">Ngày hết hạn chứng chỉ <span class="text-red-500">*</span></label>

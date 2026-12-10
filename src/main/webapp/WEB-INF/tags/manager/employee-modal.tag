@@ -6,6 +6,7 @@
 <%@ attribute name="initiallyHidden" type="java.lang.Boolean" %>
 <%@ attribute name="formAction" %>
 <%@ attribute name="formId" %>
+<%@ attribute name="multipart" type="java.lang.Boolean" %>
 <%@ attribute name="submitLabel" %>
 <%@ attribute name="confirmMessage" %>
 <div id="${id}" data-employee-modal role="dialog" aria-modal="true" aria-labelledby="${id}Title"
@@ -26,6 +27,7 @@
     <c:choose>
       <c:when test="${not empty formAction}">
         <form id="${empty formId ? id.concat('Form') : formId}" action="<c:out value='${formAction}'/>" method="post" autocomplete="off"
+              enctype="${multipart ? 'multipart/form-data' : 'application/x-www-form-urlencoded'}"
               data-confirm-message="<c:out value='${confirmMessage}'/>" class="space-y-4">
           <jsp:doBody />
           <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">

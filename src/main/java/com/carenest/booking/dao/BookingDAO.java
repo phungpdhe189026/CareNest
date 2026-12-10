@@ -341,4 +341,52 @@ public class BookingDAO {
         }
         return list;
     }
+
+    public List<Map<String, Object>> getCancelledPaidBookings() throws SQLException {
+        String sql = "SELECT b.booking_id, b.booking_code, b.start_time, b.end_time, "
+                + "b.total_amount, b.gateway_paid, b.credit_used, b.refund_amount, "
+                + "b.payment_method, b.payment_status, b.cancel_reason, b.cancelled_at, "
+                + "s.service_name, u.full_name AS customer_name, u.phone AS customer_phone "
+                + "FROM Bookings b "
+                + "JOIN Services s ON b.service_id = s.service_id "
+                + "JOIN Users u ON b.creator_user_id = u.user_id "
+                + "WHERE b.booking_status = 'CANCELLED' "
+                + "AND b.payment_status IN ('PAID', 'CREDITED_REFUND') "
+                + "ORDER BY b.cancelled_at DESC, b.booking_id DESC";
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> row = new HashMap<>();
+                row.put("bookingId", rs.getInt("booking_id"));
+                row.put("bookingCode", rs.getString("booking_code"));
+                row.put("startTime", rs.getTimestamp("start_time"));
+                row.put("endTime", rs.getTimestamp("end_time"));
+                row.put("totalAmount", rs.getBigDecimal("total_amount"));
+                row.put("gatewayPaid", rs.getBigDecimal("gateway_paid"));
+                row.put("creditUsed", rs.getBigDecimal("credit_used"));
+                row.put("refundAmount", rs.getBigDecimal("refund_amount"));
+                row.put("paymentMethod", rs.getString("payment_method"));
+                row.put("paymentStatus", rs.getString("payment_status"));
+                row.put("cancelReason", rs.getString("cancel_reason"));
+                row.put("cancelledAt", rs.getTimestamp("cancelled_at"));
+                row.put("serviceName", rs.getString("service_name"));
+                row.put("customerName", rs.getString("customer_name"));
+                row.put("customerPhone", rs.getString("customer_phone"));
+                list.add(row);
+            }
+        }
+        return list;
+    }
+
+    public boolean markIncidentResolved(int bookingId) throws SQLException {
+        String sql = "UPDATE Bookings SET payment_status = 'CREDITED_REFUND' "
+                + "WHERE booking_id = ? AND booking_status = 'CANCELLED' AND payment_status = 'PAID'";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            return ps.executeUpdate() > 0;
+        }
+    }
 }

@@ -40,9 +40,25 @@
       </div>
     </c:if>
 
+    <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit">
+      <button type="button" id="tabNowBtn" onclick="switchBookingMode('NOW')"
+              class="px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm">
+        <i class="fa-solid fa-bolt mr-1.5"></i> Đặt lịch hiện tại (Tự động gán)
+      </button>
+      <button type="button" id="tabFutureBtn" onclick="switchBookingMode('FUTURE')"
+              class="px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
+        <i class="fa-regular fa-calendar-plus mr-1.5"></i> Đặt lịch cho tương lai
+      </button>
+    </div>
+
+    <div id="futureModeNotice" class="hidden rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm text-sky-800 font-medium">
+      <i class="fa-solid fa-circle-info mr-1.5"></i> Đặt lịch cho tương lai: Yêu cầu sẽ được đăng lên danh sách chờ để Caregiver phù hợp chủ động nhận ca.
+    </div>
+
     <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
           class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
       <input type="hidden" name="action" value="create" />
+      <input type="hidden" id="bookingModeInput" name="bookingMode" value="NOW" />
 
       <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 grid sm:grid-cols-3 gap-4 text-sm">
         <div>
@@ -110,12 +126,12 @@
           </select>
         </div>
 
-        <div>
+        <div id="startTimeWrapper" class="hidden">
           <label class="block text-sm font-semibold text-slate-700 mb-1.5">Thời gian bắt đầu (Ngày &amp; Giờ)</label>
           <div class="grid grid-cols-2 gap-2.5">
-            <input type="date" id="startDateInput" required onchange="updateHourOptions(); syncStartTime();"
+            <input type="date" id="startDateInput" onchange="updateHourOptions(); syncStartTime();"
                    class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
-            <select id="startHourInput" required onchange="syncStartTime()"
+            <select id="startHourInput" onchange="syncStartTime()"
                     class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
               <option value="">-- Chọn giờ --</option>
             </select>
@@ -245,6 +261,33 @@
       });
       document.getElementById('serviceSelect').value = '';
       updateBookingSummary();
+    }
+
+    function switchBookingMode(mode) {
+      document.getElementById('bookingModeInput').value = mode;
+      const nowBtn = document.getElementById('tabNowBtn');
+      const futureBtn = document.getElementById('tabFutureBtn');
+      const notice = document.getElementById('futureModeNotice');
+      const activeCls = 'px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm';
+      const inactiveCls = 'px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      const startWrapper = document.getElementById('startTimeWrapper');
+      const startDate = document.getElementById('startDateInput');
+      const startHour = document.getElementById('startHourInput');
+      if (mode === 'FUTURE') {
+        futureBtn.className = activeCls;
+        nowBtn.className = inactiveCls;
+        notice.classList.remove('hidden');
+        startWrapper.classList.remove('hidden');
+        startDate.required = true;
+        startHour.required = true;
+      } else {
+        nowBtn.className = activeCls;
+        futureBtn.className = inactiveCls;
+        notice.classList.add('hidden');
+        startWrapper.classList.add('hidden');
+        startDate.required = false;
+        startHour.required = false;
+      }
     }
   </script>
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>

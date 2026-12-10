@@ -34,7 +34,11 @@
       </div>
 
       <c:if test="${not empty assignedCaregiver}">
-        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5 space-y-2">
+        <div id="caregiverLoadingBox" class="rounded-2xl bg-slate-50 border border-slate-200 p-6 flex items-center gap-3 text-sm text-slate-600">
+          <i class="fa-solid fa-circle-notch fa-spin text-brand-600 text-lg"></i>
+          <span class="font-medium">Hệ thống đang tìm kiếm và phân công Caregiver phù hợp nhất cho bạn...</span>
+        </div>
+        <div id="caregiverInfoBox" class="hidden rounded-2xl bg-slate-50 border border-slate-200 p-5 space-y-2">
           <div class="flex items-center justify-between">
             <h3 class="text-base font-bold text-slate-900">
               <i class="fa-solid fa-user-nurse text-brand-600 mr-1.5"></i> ${assignedCaregiver.fullName}
@@ -47,6 +51,14 @@
           <p class="text-sm text-slate-600">SĐT: ${assignedCaregiver.phone} | Email: ${assignedCaregiver.email}</p>
           <p class="text-sm text-slate-500 italic">${assignedCaregiver.bio}</p>
         </div>
+        <script>
+          setTimeout(() => {
+            const loading = document.getElementById('caregiverLoadingBox');
+            const info = document.getElementById('caregiverInfoBox');
+            if (loading) loading.classList.add('hidden');
+            if (info) info.classList.remove('hidden');
+          }, 2500);
+        </script>
       </c:if>
 
       <div class="flex flex-wrap justify-end gap-3 pt-2">
@@ -55,14 +67,6 @@
           <input type="hidden" name="action" value="cancel" />
           <button type="submit" class="px-4 py-2.5 rounded-xl border border-red-300 text-red-600 text-sm font-semibold hover:bg-red-50 transition">
             Hủy Booking
-          </button>
-        </form>
-
-        <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
-          <input type="hidden" name="bookingId" value="${booking.bookingId}" />
-          <input type="hidden" name="action" value="change_caregiver" />
-          <button type="submit" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition">
-            <i class="fa-solid fa-shuffle mr-1"></i> Đổi Caregiver khác
           </button>
         </form>
 

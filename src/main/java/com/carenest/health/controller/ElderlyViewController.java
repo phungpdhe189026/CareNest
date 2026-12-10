@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 @WebServlet(name = "ElderlyViewController", urlPatterns = {
-    "/elderly/smartwatch", "/elderly/links"
+    "/elderly/smartwatch"
 })
 public class ElderlyViewController extends HttpServlet {
 
@@ -18,7 +18,6 @@ public class ElderlyViewController extends HttpServlet {
         String path = request.getServletPath();
         String view = switch (path) {
             case "/elderly/smartwatch" -> "/WEB-INF/views/elderly/smartwatch.jsp";
-            case "/elderly/links" -> "/WEB-INF/views/elderly/links.jsp";
             default -> "/WEB-INF/views/common/dashboard.jsp";
         };
         request.getRequestDispatcher(view).forward(request, response);
