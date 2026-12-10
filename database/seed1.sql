@@ -56,6 +56,10 @@ SELECT * FROM (
     SELECT 'Trông nom ca đêm tại nhà (10 giờ)', 'NIGHT_CARE',
            'Trực đêm theo dõi giấc ngủ, hỗ trợ đi vệ sinh ban đêm và xử lý kịp thời các tình huống khẩn cấp.',
            680000.00, 10, 'Người cao tuổi mất ngủ, hay đi lại ban đêm', 20, 1
+    UNION ALL
+    SELECT 'Tập vật lý trị liệu tại nhà (2 giờ)', 'REHABILITATION',
+           'Hướng dẫn bài tập phục hồi vận động khớp, cơ bắp và thăng bằng cho người cao tuổi.',
+           350000.00, 2, 'Người cao tuổi thoái hóa khớp, sau chấn thương', 20, 1
 ) AS tmp
 WHERE NOT EXISTS (SELECT 1 FROM Services LIMIT 1);
 
@@ -116,10 +120,35 @@ FROM Users u
 WHERE u.phone = '0901000004'
   AND NOT EXISTS (SELECT 1 FROM CareRecipients cr WHERE cr.guardian_user_id = u.user_id);
 
--- 7. Dịch vụ bổ sung (REHABILITATION)
-INSERT INTO Services (service_name, service_type, description, base_price, duration_hours, target_conditions, late_cancel_fee_pct, is_active)
-SELECT 'Tập vật lý trị liệu tại nhà (2 giờ)', 'REHABILITATION',
-       'Hướng dẫn bài tập phục hồi vận động khớp, cơ bắp và thăng bằng cho người cao tuổi.',
-       350000.00, 2, 'Người cao tuổi thoái hóa khớp, sau chấn thương', 20, 1
-WHERE NOT EXISTS (SELECT 1 FROM Services WHERE service_name = 'Tập vật lý trị liệu tại nhà (2 giờ)');
+-- 7. Sample Future Unassigned Bookings (Đặt lịch trước chưa có Caregiver nhận)
+INSERT IGNORE INTO Bookings (
+    booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id,
+    caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng,
+    total_amount, payment_method, payment_status, booking_status
+)
+SELECT
+    'CN-FUT-001', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id,
+    NULL, DATE_ADD(NOW(), INTERVAL 2 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 2 DAY), INTERVAL s.duration_hours HOUR),
+    cr.address, cr.lat, cr.lng,
+    s.base_price, 'PAY_LATER', 'UNPAID', 'WAIT_CAREGIVER_ACCEPT'
+FROM Users u
+JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id
+JOIN Services s ON s.is_active = 1
+WHERE u.phone = '0901000005'
+LIMIT 1;
 
+INSERT IGNORE INTO Bookings (
+    booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id,
+    caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng,
+    total_amount, payment_method, payment_status, booking_status
+)
+SELECT
+    'CN-FUT-002', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id,
+    NULL, DATE_ADD(NOW(), INTERVAL 3 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 3 DAY), INTERVAL s.duration_hours HOUR),
+    cr.address, cr.lat, cr.lng,
+    s.base_price, 'PAY_NOW', 'PAID', 'WAIT_CAREGIVER_ACCEPT'
+FROM Users u
+JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id
+JOIN Services s ON s.is_active = 1
+WHERE u.phone = '0901000004'
+LIMIT 1;

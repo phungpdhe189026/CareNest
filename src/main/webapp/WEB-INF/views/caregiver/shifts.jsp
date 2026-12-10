@@ -49,14 +49,14 @@
         <i class="fa-solid fa-moon mr-2"></i>Bạn đã chuyển sang <strong>Offline</strong>. Các lịch Đặt trước bạn đã nhận vẫn giữ nguyên.
       </div>
     </c:if>
-    <c:if test="${param.accepted == '1'}">
+    <c:if test="${param.accepted == '1' || param.claimed == '1'}">
       <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800">
         <i class="fa-solid fa-circle-check mr-2"></i>Nhận đơn thành công! Vui lòng chủ động sắp xếp thời gian để Check-in đúng giờ.
       </div>
     </c:if>
-    <c:if test="${not empty param.acceptError}">
+    <c:if test="${not empty param.acceptError || param.claimError == 'conflict'}">
       <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
-        <i class="fa-solid fa-triangle-exclamation mr-2"></i>Không thể nhận đơn (${param.acceptError}). Có thể đơn đã có người nhận, bạn đang kẹt ca chưa Check-out, hoặc trùng lịch!
+        <i class="fa-solid fa-triangle-exclamation mr-2"></i>Không thể nhận đơn (${not empty param.acceptError ? param.acceptError : 'conflict'}). Có thể đơn đã có người nhận, bạn đang kẹt ca chưa Check-out, hoặc trùng lịch!
       </div>
     </c:if>
     <c:if test="${param.started == '1'}">
@@ -94,8 +94,170 @@
       </div>
     </c:if>
 
-    <!-- Chợ đơn (Đặt ngay & Đặt trước) -->
-    <div class="grid lg:grid-cols-2 gap-6">
+    <!-- 3 Mini Tabs -->
+    <div class="flex flex-wrap gap-2 bg-slate-200/70 p-1.5 rounded-2xl w-fit">
+      <button type="button" onclick="switchShiftTab('assigned', this)" class="shift-tab px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm">
+        <i class="fa-solid fa-briefcase-medical mr-1.5"></i>Ca được phân công
+      </button>
+      <button type="button" onclick="switchShiftTab('open', this)" class="shift-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
+        <i class="fa-regular fa-calendar-check mr-1.5"></i>Chợ đơn (${openInstantJobs.size() + openScheduledJobs.size()})
+      </button>
+      <button type="button" onclick="switchShiftTab('history', this)" class="shift-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
+        <i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Lịch sử
+      </button>
+    </div>
+
+    <!-- Tab 1 & Tab 3: Ca được phân công / Lịch sử -->
+    <div id="tab-assigned" class="shift-panel space-y-4">
+      <c:choose>
+        <c:when test="${empty shifts}">
+          <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center shadow-sm">
+            <i class="fa-regular fa-calendar-xmark text-4xl text-slate-300 mb-3"></i>
+            <h2 class="text-lg font-bold text-slate-700">Bạn chưa nhận ca làm việc nào</h2>
+            <p class="text-sm text-slate-500 mt-1">Bật Online để được quét đơn Đặt ngay hoặc vào tab Chợ đơn để nhận lịch Đặt trước.</p>
+          </div>
+        </c:when>
+        <c:otherwise>
+          <div class="space-y-4">
+            <c:forEach var="s" items="${shifts}">
+              <div data-status="${s.bookingStatus}"
+                   class="shift-card bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6 ${s.startTime.time > nowMillis ? 'opacity-85' : ''}">
+                <div class="space-y-3 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-extrabold tracking-wide">#${s.bookingCode}</span>
+                    <span class="px-3 py-1 rounded-full text-xs font-bold ${s.bookingMode == 'INSTANT' ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700'}">
+                      ${s.modeDisplay}
+                    </span>
+                    <c:choose>
+                      <c:when test="${s.bookingStatus == 'CONFIRMED' || s.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
+                        <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">Chờ Check-in</span>
+                      </c:when>
+                      <c:when test="${s.bookingStatus == 'IN_PROGRESS'}">
+                        <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">Đang trong ca — Cần báo cáo sau ca</span>
+                      </c:when>
+                      <c:when test="${s.bookingStatus == 'PENDING_FINAL_PAYMENT'}">
+                        <span class="px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-bold">Chờ khách thanh toán sau để Check-out</span>
+                      </c:when>
+                      <c:when test="${s.bookingStatus == 'READY_TO_CHECKOUT' || s.bookingStatus == 'WAIT_REPORT'}">
+                        <span class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">Sẵn sàng Check-out</span>
+                      </c:when>
+                      <c:when test="${s.bookingStatus == 'COMPLETED'}">
+                        <span class="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold">Đã Check-out hoàn tất</span>
+                      </c:when>
+                      <c:when test="${s.bookingStatus == 'CANCELLED'}">
+                        <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">Đã hủy</span>
+                      </c:when>
+                      <c:otherwise>
+                        <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">${s.bookingStatus}</span>
+                      </c:otherwise>
+                    </c:choose>
+
+                    <span class="px-3 py-1 rounded-full border text-xs font-semibold ${s.paymentStatus == 'PAID' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-orange-50 text-orange-700 border-orange-200'}">
+                      ${s.paymentDisplay}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">
+                      ${s.recipientDisplay}
+                      <span class="text-sm font-semibold text-brand-700 ml-2">&bull; ${s.serviceName}</span>
+                    </h3>
+                  </div>
+
+                  <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600">
+                    <div class="flex items-center gap-1.5">
+                      <i class="fa-regular fa-clock text-brand-600"></i>
+                      <span class="font-semibold">
+                        <fmt:formatDate value="${s.startTime}" pattern="HH:mm dd/MM/yyyy"/> &ndash; <fmt:formatDate value="${s.endTime}" pattern="HH:mm"/>
+                      </span>
+                    </div>
+                    <c:if test="${not empty s.pickupAddress}">
+                      <div class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-location-dot text-rose-500"></i>
+                        <span>${s.pickupAddress}</span>
+                      </div>
+                    </c:if>
+                    <c:if test="${s.bookingStatus == 'COMPLETED' && s.caregiverPayout != null}">
+                      <div class="flex items-center gap-1.5 font-bold text-teal-700">
+                        <i class="fa-solid fa-coins"></i> Thu nhập: <fmt:formatNumber value="${s.caregiverPayout}" type="number" maxFractionDigits="0" /> VNĐ
+                      </div>
+                    </c:if>
+                  </div>
+
+                  <div class="grid sm:grid-cols-2 gap-3 pt-1">
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
+                      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Bệnh nền</div>
+                      <div class="text-sm text-slate-800 font-medium mt-0.5"><c:out value="${not empty s.chronicConditions ? s.chronicConditions : 'Không ghi nhận'}"/></div>
+                    </div>
+                    <div class="rounded-2xl bg-amber-50/60 border border-amber-200/70 px-3.5 py-2.5">
+                      <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700/80">Ghi chú chăm sóc</div>
+                      <div class="text-sm text-slate-800 mt-0.5"><c:out value="${not empty s.healthNotes ? s.healthNotes : 'Không có ghi chú thêm'}"/></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Cột phải: Xem bệnh án + Vòng đời Check-in -> Báo cáo sau ca -> (Chờ trả sau) -> Check-out -->
+                <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 lg:w-56 shrink-0 justify-end">
+                  <c:if test="${s.bookingStatus != 'CANCELLED' && s.bookingStatus != 'COMPLETED'}">
+                    <a href="${pageContext.request.contextPath}/caregiver/health-profile?bookingId=${s.bookingId}"
+                       class="w-full px-4 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-sm font-bold transition flex items-center justify-center gap-2">
+                      <i class="fa-solid fa-file-medical"></i> Xem hồ sơ bệnh án
+                    </a>
+                  </c:if>
+
+                  <c:choose>
+                    <c:when test="${s.bookingStatus == 'CONFIRMED' || s.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
+                      <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST">
+                        <input type="hidden" name="bookingId" value="${s.bookingId}" />
+                        <button type="submit" name="action" value="start"
+                                class="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+                          <i class="fa-solid fa-play"></i> Check-in Bắt đầu ca
+                        </button>
+                      </form>
+                      <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST"
+                            onsubmit="return confirm('Nhả ca #${s.bookingCode} để hệ thống tìm Điều dưỡng khác?');">
+                        <input type="hidden" name="bookingId" value="${s.bookingId}" />
+                        <button type="submit" name="action" value="cancel"
+                                class="w-full px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-500 text-sm font-bold transition flex items-center justify-center gap-2">
+                          <i class="fa-solid fa-xmark"></i> Hủy / Nhả ca
+                        </button>
+                      </form>
+                    </c:when>
+
+                    <c:when test="${s.bookingStatus == 'IN_PROGRESS'}">
+                      <button type="button"
+                              onclick="openReportModal('${s.bookingId}', '${s.bookingCode}')"
+                              class="w-full px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-file-medical"></i> Nộp báo cáo sau ca
+                      </button>
+                    </c:when>
+
+                    <c:when test="${s.bookingStatus == 'PENDING_FINAL_PAYMENT'}">
+                      <div class="rounded-xl bg-orange-50 border border-orange-200 px-3 py-2.5 text-xs text-orange-800 font-semibold text-center">
+                        <i class="fa-solid fa-hourglass-half mr-1"></i> Chờ khách thanh toán xong mới mở Check-out
+                      </div>
+                    </c:when>
+
+                    <c:when test="${(s.bookingStatus == 'READY_TO_CHECKOUT' || s.bookingStatus == 'WAIT_REPORT') && s.paymentStatus == 'PAID'}">
+                      <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST">
+                        <input type="hidden" name="bookingId" value="${s.bookingId}" />
+                        <button type="submit" name="action" value="checkout"
+                                class="w-full px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+                          <i class="fa-solid fa-flag-checkered"></i> Check-out &amp; Hoàn tất ca
+                        </button>
+                      </form>
+                    </c:when>
+                  </c:choose>
+                </div>
+              </div>
+            </c:forEach>
+          </div>
+        </c:otherwise>
+      </c:choose>
+    </div>
+
+    <!-- Tab 2: Chợ đơn (Đặt ngay & Đặt trước) -->
+    <div id="tab-open" class="hidden grid lg:grid-cols-2 gap-6">
       <!-- Cột 1: Đơn Đặt ngay đang quét -->
       <section class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4">
         <div class="flex items-center justify-between">
@@ -188,145 +350,6 @@
         </c:choose>
       </section>
     </div>
-
-    <!-- Danh sách các ca đã nhận của tôi -->
-    <section class="space-y-4">
-      <h2 class="text-lg font-extrabold text-slate-900">Ca làm việc của tôi</h2>
-      <c:choose>
-        <c:when test="${empty shifts}">
-          <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center shadow-sm">
-            <i class="fa-regular fa-calendar-xmark text-4xl text-slate-300 mb-3"></i>
-            <h3 class="text-lg font-bold text-slate-700">Bạn chưa nhận ca làm việc nào</h3>
-            <p class="text-sm text-slate-500 mt-1">Bật Online để được quét đơn Đặt ngay hoặc nhận đơn Đặt trước ở mục trên.</p>
-          </div>
-        </c:when>
-        <c:otherwise>
-          <div class="space-y-4">
-            <c:forEach var="s" items="${shifts}">
-              <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                <div class="space-y-3 flex-1">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-extrabold tracking-wide">#${s.bookingCode}</span>
-                    <span class="px-3 py-1 rounded-full text-xs font-bold ${s.bookingMode == 'INSTANT' ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700'}">
-                      ${s.modeDisplay}
-                    </span>
-                    <c:choose>
-                      <c:when test="${s.bookingStatus == 'CONFIRMED' || s.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
-                        <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">Chờ Check-in</span>
-                      </c:when>
-                      <c:when test="${s.bookingStatus == 'IN_PROGRESS'}">
-                        <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">Đang trong ca — Cần báo cáo sau ca</span>
-                      </c:when>
-                      <c:when test="${s.bookingStatus == 'PENDING_FINAL_PAYMENT'}">
-                        <span class="px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-bold">Chờ khách thanh toán sau để Check-out</span>
-                      </c:when>
-                      <c:when test="${s.bookingStatus == 'READY_TO_CHECKOUT' || s.bookingStatus == 'WAIT_REPORT'}">
-                        <span class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">Sẵn sàng Check-out</span>
-                      </c:when>
-                      <c:when test="${s.bookingStatus == 'COMPLETED'}">
-                        <span class="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold">Đã Check-out hoàn tất</span>
-                      </c:when>
-                      <c:otherwise>
-                        <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">${s.bookingStatus}</span>
-                      </c:otherwise>
-                    </c:choose>
-
-                    <span class="px-3 py-1 rounded-full border text-xs font-semibold ${s.paymentStatus == 'PAID' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-orange-50 text-orange-700 border-orange-200'}">
-                      ${s.paymentDisplay}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 class="text-lg font-extrabold text-slate-900">
-                      ${s.recipientDisplay}
-                      <span class="text-sm font-semibold text-brand-700 ml-2">&bull; ${s.serviceName}</span>
-                    </h3>
-                  </div>
-
-                  <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-600">
-                    <div class="flex items-center gap-1.5">
-                      <i class="fa-regular fa-clock text-brand-600"></i>
-                      <span class="font-semibold">
-                        <fmt:formatDate value="${s.startTime}" pattern="HH:mm dd/MM/yyyy"/> &ndash; <fmt:formatDate value="${s.endTime}" pattern="HH:mm"/>
-                      </span>
-                    </div>
-                    <c:if test="${not empty s.pickupAddress}">
-                      <div class="flex items-center gap-1.5">
-                        <i class="fa-solid fa-location-dot text-rose-500"></i>
-                        <span>${s.pickupAddress}</span>
-                      </div>
-                    </c:if>
-                    <c:if test="${s.bookingStatus == 'COMPLETED' && s.caregiverPayout != null}">
-                      <div class="flex items-center gap-1.5 font-bold text-teal-700">
-                        <i class="fa-solid fa-coins"></i> Thu nhập: <fmt:formatNumber value="${s.caregiverPayout}" type="number" maxFractionDigits="0" /> VNĐ
-                      </div>
-                    </c:if>
-                  </div>
-
-                  <div class="grid sm:grid-cols-2 gap-3 pt-1">
-                    <div class="rounded-2xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
-                      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Bệnh nền</div>
-                      <div class="text-sm text-slate-800 font-medium mt-0.5"><c:out value="${not empty s.chronicConditions ? s.chronicConditions : 'Không ghi nhận'}"/></div>
-                    </div>
-                    <div class="rounded-2xl bg-amber-50/60 border border-amber-200/70 px-3.5 py-2.5">
-                      <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700/80">Ghi chú chăm sóc</div>
-                      <div class="text-sm text-slate-800 mt-0.5"><c:out value="${not empty s.healthNotes ? s.healthNotes : 'Không có ghi chú thêm'}"/></div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Vòng đời: Check-in -> Báo cáo sau ca -> (Chờ trả sau nếu UNPAID) -> Check-out -->
-                <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 lg:w-56 shrink-0 justify-end">
-                  <c:choose>
-                    <c:when test="${s.bookingStatus == 'CONFIRMED' || s.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
-                      <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST">
-                        <input type="hidden" name="bookingId" value="${s.bookingId}" />
-                        <button type="submit" name="action" value="start"
-                                class="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
-                          <i class="fa-solid fa-play"></i> Check-in Bắt đầu ca
-                        </button>
-                      </form>
-                      <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST"
-                            onsubmit="return confirm('Nhả ca #${s.bookingCode} để hệ thống tìm Điều dưỡng khác?');">
-                        <input type="hidden" name="bookingId" value="${s.bookingId}" />
-                        <button type="submit" name="action" value="cancel"
-                                class="w-full px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-500 text-sm font-bold transition flex items-center justify-center gap-2">
-                          <i class="fa-solid fa-xmark"></i> Hủy / Nhả ca
-                        </button>
-                      </form>
-                    </c:when>
-
-                    <c:when test="${s.bookingStatus == 'IN_PROGRESS'}">
-                      <button type="button"
-                              onclick="openReportModal('${s.bookingId}', '${s.bookingCode}')"
-                              class="w-full px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-file-medical"></i> Nộp báo cáo sau ca
-                      </button>
-                    </c:when>
-
-                    <c:when test="${s.bookingStatus == 'PENDING_FINAL_PAYMENT'}">
-                      <div class="rounded-xl bg-orange-50 border border-orange-200 px-3 py-2.5 text-xs text-orange-800 font-semibold text-center">
-                        <i class="fa-solid fa-hourglass-half mr-1"></i> Chờ khách thanh toán xong mới mở Check-out
-                      </div>
-                    </c:when>
-
-                    <c:when test="${(s.bookingStatus == 'READY_TO_CHECKOUT' || s.bookingStatus == 'WAIT_REPORT') && s.paymentStatus == 'PAID'}">
-                      <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST">
-                        <input type="hidden" name="bookingId" value="${s.bookingId}" />
-                        <button type="submit" name="action" value="checkout"
-                                class="w-full px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
-                          <i class="fa-solid fa-flag-checkered"></i> Check-out &amp; Hoàn tất ca
-                        </button>
-                      </form>
-                    </c:when>
-                  </c:choose>
-                </div>
-              </div>
-            </c:forEach>
-          </div>
-        </c:otherwise>
-      </c:choose>
-    </section>
   </main>
 
   <!-- Modal Nộp Post-Shift Status Report -->
@@ -402,6 +425,32 @@
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
+
+    function switchShiftTab(tab, btn) {
+      document.querySelectorAll('.shift-tab').forEach(b => {
+        b.className = 'shift-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      });
+      btn.className = 'shift-tab px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm';
+
+      const assignedPanel = document.getElementById('tab-assigned');
+      const openPanel = document.getElementById('tab-open');
+      if (tab === 'open') {
+        assignedPanel.classList.add('hidden');
+        openPanel.classList.remove('hidden');
+      } else {
+        openPanel.classList.add('hidden');
+        assignedPanel.classList.remove('hidden');
+        document.querySelectorAll('.shift-card').forEach(card => {
+          const s = card.dataset.status;
+          const isHist = (s === 'COMPLETED' || s === 'CANCELLED');
+          card.style.display = (tab === 'history' ? isHist : !isHist) ? '' : 'none';
+        });
+      }
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      const firstBtn = document.querySelector('.shift-tab');
+      if (firstBtn) switchShiftTab('assigned', firstBtn);
+    });
   </script>
 
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>

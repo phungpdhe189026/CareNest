@@ -42,7 +42,7 @@ public class CaregiverShiftController extends HttpServlet {
             }
 
             int bookingId = Integer.parseInt(request.getParameter("bookingId"));
-            if ("accept".equals(action)) {
+            if ("accept".equals(action) || "claim".equals(action)) {
                 String result = shiftDAO.acceptMarketBooking(bookingId, user.getUserId());
                 if ("OK".equals(result)) {
                     response.sendRedirect(baseRedirect + "?accepted=1");

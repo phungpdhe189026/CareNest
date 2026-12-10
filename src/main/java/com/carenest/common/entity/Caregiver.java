@@ -18,6 +18,7 @@ public class Caregiver implements Serializable {
     private String bio;
     private int experienceYears;
     private String licenseNumber;
+    private String licenseFileUrl;
     private LocalDate licenseExpiryDate;
     private String baseAddress;
     private double baseLat;
@@ -81,6 +82,14 @@ public class Caregiver implements Serializable {
 
     public void setLicenseNumber(String licenseNumber) {
         this.licenseNumber = licenseNumber;
+    }
+
+    public String getLicenseFileUrl() {
+        return licenseFileUrl;
+    }
+
+    public void setLicenseFileUrl(String licenseFileUrl) {
+        this.licenseFileUrl = licenseFileUrl;
     }
 
     public LocalDate getLicenseExpiryDate() {

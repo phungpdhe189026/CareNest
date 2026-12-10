@@ -10,8 +10,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.SQLException;
 
+// UC-05 có controller riêng; lớp này chỉ tiếp nhận yêu cầu lịch hẹn.
 @WebServlet(name = "CustomerViewController", urlPatterns = {
-    "/customer/appointments", "/customer/health"
+    "/customer/appointments"
 })
 public class CustomerViewController extends HttpServlet {
 
@@ -37,7 +38,6 @@ public class CustomerViewController extends HttpServlet {
         }
         String view = switch (path) {
             case "/customer/appointments" -> "/WEB-INF/views/customer/appointments.jsp";
-            case "/customer/health" -> "/WEB-INF/views/customer/health.jsp";
             default -> "/WEB-INF/views/common/dashboard.jsp";
         };
         request.getRequestDispatcher(view).forward(request, response);

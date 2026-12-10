@@ -95,7 +95,7 @@ public class BookingController extends HttpServlet {
         }
 
         String rawMode = request.getParameter("bookingMode");
-        boolean isInstant = BookingDAO.MODE_INSTANT.equalsIgnoreCase(rawMode);
+        boolean isInstant = BookingDAO.MODE_INSTANT.equalsIgnoreCase(rawMode) || "NOW".equalsIgnoreCase(rawMode);
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startTime;
 

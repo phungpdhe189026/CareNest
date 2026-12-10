@@ -41,6 +41,9 @@
       </div>
     </c:if>
 
+    <%-- Đặt cùng nút gọi SOS ở góc dưới bên trái trên dashboard. --%>
+    <%@ include file="/WEB-INF/jspf/sos-call-button.jspf" %>
+
     <!-- Role Workspace Modules -->
     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
       <c:if test="${sessionScope.currentUser.role == 'ELDERLY' or sessionScope.currentUser.role == 'FAMILY'}">
@@ -101,8 +104,16 @@
           <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-lg mb-3">
             <i class="fa-solid fa-user-nurse"></i>
           </div>
-          <h3 class="font-bold text-slate-900">Quản lý Điều dưỡng &amp; Tài khoản</h3>
-          <p class="text-xs text-slate-600 mt-1">Thêm mới, cập nhật chuyên môn và trạng thái hoạt động của đội ngũ Điều dưỡng.</p>
+          <h3 class="font-bold text-slate-900">Quản lý Điều dưỡng &amp; Nhân sự</h3>
+          <p class="text-xs text-slate-600 mt-1">Thêm mới, cập nhật chuyên môn và trạng thái hoạt động của đội ngũ Điều dưỡng / Nhân viên.</p>
+        </a>
+        <a href="${pageContext.request.contextPath}/manager/shifts"
+           class="bg-white rounded-2xl p-5 border border-slate-200 hover:border-brand-500 hover:shadow-md transition block">
+          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg mb-3">
+            <i class="fa-solid fa-signal"></i>
+          </div>
+          <h3 class="font-bold text-slate-900">Nhân viên đang trong ca (Online)</h3>
+          <p class="text-xs text-slate-600 mt-1">Theo dõi điều dưỡng đang làm việc, tìm kiếm và lọc theo trạng thái, dịch vụ, ngày.</p>
         </a>
       </c:if>
 

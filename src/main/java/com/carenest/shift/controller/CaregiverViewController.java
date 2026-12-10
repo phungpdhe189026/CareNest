@@ -34,6 +34,7 @@ public class CaregiverViewController extends HttpServlet {
             request.setAttribute("openInstantJobs", shiftDAO.getOpenInstantBookingsForCaregiver(caregiverId));
             request.setAttribute("openScheduledJobs", shiftDAO.getOpenScheduledBookingsForCaregiver(caregiverId));
             request.setAttribute("shifts", shiftDAO.getShiftsByCaregiverId(caregiverId));
+            request.setAttribute("nowMillis", System.currentTimeMillis());
         } catch (SQLException e) {
             throw new ServletException("Failed to load caregiver shifts", e);
         }

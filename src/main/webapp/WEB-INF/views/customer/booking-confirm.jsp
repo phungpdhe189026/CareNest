@@ -68,7 +68,11 @@
       </div>
 
       <c:if test="${not empty assignedCaregiver}">
-        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5 space-y-2">
+        <div id="caregiverLoadingBox" class="rounded-2xl bg-slate-50 border border-slate-200 p-6 flex items-center gap-3 text-sm text-slate-600">
+          <i class="fa-solid fa-circle-notch fa-spin text-brand-600 text-lg"></i>
+          <span class="font-medium">Hệ thống đang tìm kiếm và phân công Caregiver phù hợp nhất cho bạn...</span>
+        </div>
+        <div id="caregiverInfoBox" class="hidden rounded-2xl bg-slate-50 border border-slate-200 p-5 space-y-2">
           <div class="flex items-center justify-between">
             <h3 class="text-base font-bold text-slate-900">
               <i class="fa-solid fa-user-nurse text-brand-600 mr-1.5"></i> ${assignedCaregiver.fullName}
@@ -81,6 +85,14 @@
           <p class="text-sm text-slate-600">SĐT: ${assignedCaregiver.phone} | Email: ${assignedCaregiver.email}</p>
           <p class="text-sm text-slate-500 italic">${assignedCaregiver.bio}</p>
         </div>
+        <script>
+          setTimeout(() => {
+            const loading = document.getElementById('caregiverLoadingBox');
+            const info = document.getElementById('caregiverInfoBox');
+            if (loading) loading.classList.add('hidden');
+            if (info) info.classList.remove('hidden');
+          }, 2500);
+        </script>
       </c:if>
 
       <div class="flex flex-wrap justify-end gap-3 pt-2">
@@ -88,26 +100,6 @@
            class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition inline-flex items-center gap-2">
           <i class="fa-solid fa-list-check"></i> Theo dõi Lịch hẹn
         </a>
-
-        <c:if test="${booking.bookingStatus == 'SEARCHING_CAREGIVER'}">
-          <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
-            <input type="hidden" name="bookingId" value="${booking.bookingId}" />
-            <input type="hidden" name="action" value="rescan" />
-            <button type="submit" class="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-sm font-semibold transition">
-              <i class="fa-solid fa-radar mr-1"></i> Quét lại ngay
-            </button>
-          </form>
-        </c:if>
-
-        <c:if test="${booking.bookingStatus == 'CONFIRMED'}">
-          <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
-            <input type="hidden" name="bookingId" value="${booking.bookingId}" />
-            <input type="hidden" name="action" value="change_caregiver" />
-            <button type="submit" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition">
-              <i class="fa-solid fa-shuffle mr-1"></i> Đổi Điều dưỡng khác
-            </button>
-          </form>
-        </c:if>
 
         <c:if test="${booking.bookingStatus == 'SEARCHING_CAREGIVER' || booking.bookingStatus == 'WAIT_CAREGIVER_ACCEPT' || booking.bookingStatus == 'CONFIRMED' || booking.bookingStatus == 'PENDING_PAYMENT'}">
           <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
@@ -120,7 +112,6 @@
             </button>
           </form>
         </c:if>
-
         <a href="${pageContext.request.contextPath}/customer/booking"
            class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition inline-flex items-center gap-2">
           <i class="fa-solid fa-arrow-left"></i> Đặt đơn khác
