@@ -70,9 +70,23 @@
               <i class="fa-solid fa-star-half-stroke mr-1"></i> Khiếu nại &amp; Đánh giá
             </a>
             <a href="${pageContext.request.contextPath}/staff/incidents"
-               class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
+               class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition inline-flex items-center gap-1.5">
               <i class="fa-solid fa-circle-exclamation mr-1"></i> Xử lý sự cố
+              <span id="staffIncidentBadge" class="hidden px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-rose-500 text-white">0</span>
             </a>
+            <script>
+              document.addEventListener('DOMContentLoaded', () => {
+                fetch('${pageContext.request.contextPath}/api/notifications')
+                  .then(r => r.ok ? r.json() : null)
+                  .then(d => {
+                    const b = document.getElementById('staffIncidentBadge');
+                    if (b && d && d.pendingIncidentsCount > 0) {
+                      b.textContent = d.pendingIncidentsCount;
+                      b.classList.remove('hidden');
+                    }
+                  }).catch(() => {});
+              });
+            </script>
           </c:if>
           <c:if test="${sessionScope.currentUser.role == 'MANAGER'}">
             <a href="${pageContext.request.contextPath}/manager/reports"
@@ -95,6 +109,82 @@
                class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
               <i class="fa-solid fa-signal mr-1"></i> Nhân viên trong ca
             </a>
+          </c:if>
+          <c:if test="${sessionScope.currentUser.role == 'FAMILY' or sessionScope.currentUser.role == 'ELDERLY'}">
+            <div class="relative" id="customerNotifWrapper">
+              <button type="button" onclick="toggleCustomerNotifPanel(event)"
+                      class="relative px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-bell text-amber-500"></i>
+                <span>Thông báo</span>
+                <span id="customerNotifBadge" class="hidden px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-rose-500 text-white">0</span>
+              </button>
+
+              <div id="customerNotifPanel"
+                   class="hidden absolute right-0 mt-2 w-80 sm:w-96 max-h-[75vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-slate-200 z-50 text-left">
+                <div class="sticky top-0 bg-white/95 backdrop-blur border-b border-slate-100 px-4 py-3 flex items-center justify-between z-10">
+                  <h3 class="text-sm font-extrabold text-slate-900">Thông báo</h3>
+                </div>
+                <div id="customerNotifList" class="divide-y divide-slate-100">
+                  <div class="px-4 py-6 text-center text-xs text-slate-400">Đang tải thông báo...</div>
+                </div>
+              </div>
+            </div>
+            <script>
+              function loadCustomerNotifications() {
+                fetch('${pageContext.request.contextPath}/api/notifications')
+                  .then(r => r.ok ? r.json() : null)
+                  .then(data => {
+                    if (!data) return;
+                    const badge = document.getElementById('customerNotifBadge');
+                    if (badge) {
+                      badge.textContent = data.unreadCount;
+                      badge.classList.toggle('hidden', !data.unreadCount || data.unreadCount <= 0);
+                    }
+                    const list = document.getElementById('customerNotifList');
+                    if (!list) return;
+                    if (!data.items || data.items.length === 0) {
+                      list.innerHTML = '<div class="px-4 py-6 text-center text-xs text-slate-400">Chưa có thông báo nào.</div>';
+                      return;
+                    }
+                    let html = '';
+                    let lastGroup = '';
+                    data.items.forEach(it => {
+                      if (it.group !== lastGroup) {
+                        lastGroup = it.group;
+                        html += '<div class="px-4 py-2 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">' + it.group + '</div>';
+                      }
+                      const unreadCls = it.read ? '' : 'unread bg-brand-50/30';
+                      const textCls = it.read ? 'text-slate-600' : 'text-slate-800';
+                      const timeCls = it.read ? 'text-slate-400' : 'text-brand-600 font-semibold';
+                      const dot = it.read ? '' : '<span class="unread-dot w-2.5 h-2.5 rounded-full bg-brand-600 shrink-0 mt-1.5"></span>';
+                      html += '<div class="notif-item ' + unreadCls + ' px-4 py-3 hover:bg-slate-50 transition flex items-start justify-between gap-3">'
+                           + '<div class="space-y-1"><p class="text-xs ' + textCls + ' leading-relaxed">' + it.message + '</p>'
+                           + '<span class="notif-time block text-[11px] ' + timeCls + '">' + it.timeLabel + '</span></div>' + dot + '</div>';
+                    });
+                    list.innerHTML = html;
+                  }).catch(() => {});
+              }
+              function toggleCustomerNotifPanel(e) {
+                e.stopPropagation();
+                const p = document.getElementById('customerNotifPanel');
+                if (!p) return;
+                const willOpen = p.classList.contains('hidden');
+                p.classList.toggle('hidden');
+                if (willOpen) {
+                  fetch('${pageContext.request.contextPath}/api/notifications/mark-read', { method: 'POST' })
+                    .then(() => {
+                      const badge = document.getElementById('customerNotifBadge');
+                      if (badge) { badge.textContent = '0'; badge.classList.add('hidden'); }
+                    }).catch(() => {});
+                }
+              }
+              document.addEventListener('DOMContentLoaded', loadCustomerNotifications);
+              document.addEventListener('click', (e) => {
+                const wrap = document.getElementById('customerNotifWrapper');
+                const panel = document.getElementById('customerNotifPanel');
+                if (wrap && panel && !wrap.contains(e.target)) panel.classList.add('hidden');
+              });
+            </script>
           </c:if>
           <a href="${pageContext.request.contextPath}/profile"
              class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
