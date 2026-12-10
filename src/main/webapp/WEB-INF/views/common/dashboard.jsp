@@ -41,8 +41,10 @@
       </div>
     </c:if>
 
-    <%-- Đặt cùng nút gọi SOS ở góc dưới bên trái trên dashboard. --%>
-    <%@ include file="/WEB-INF/jspf/sos-call-button.jspf" %>
+    <c:if test="${sessionScope.currentUser.role == 'ELDERLY' or sessionScope.currentUser.role == 'FAMILY'}">
+      <%-- Đặt cùng nút gọi SOS ở góc dưới bên trái trên dashboard. --%>
+      <%@ include file="/WEB-INF/jspf/sos-call-button.jspf" %>
+    </c:if>
 
     <!-- Role Workspace Modules -->
     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -58,13 +60,14 @@
       </c:if>
 
       <c:if test="${sessionScope.currentUser.role == 'ELDERLY'}">
-        <div class="bg-white rounded-2xl p-5 border border-slate-200">
+        <a href="${pageContext.request.contextPath}/elderly/smartwatch"
+           class="bg-white rounded-2xl p-5 border border-slate-200 hover:border-brand-500 hover:shadow-md transition block">
           <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center text-lg mb-3">
             <i class="fa-solid fa-heart-pulse"></i>
           </div>
           <h3 class="font-bold text-slate-900">Smartwatch &amp; An toàn (UC-13/14/15)</h3>
           <p class="text-xs text-slate-600 mt-1">Kết nối đồng hồ, phản hồi yêu cầu liên kết người thân &amp; xác nhận "I'm Okay".</p>
-        </div>
+        </a>
       </c:if>
 
       <c:if test="${sessionScope.currentUser.role == 'FAMILY'}">

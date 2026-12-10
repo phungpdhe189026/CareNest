@@ -30,7 +30,7 @@ public class AuthFilter implements Filter {
     private static final Set<String> PUBLIC_PATHS = Set.of(
             "", "/", "/home", "/login", "/login-otp", "/register",
             "/forgot-password", "/verify-otp", "/reset-password",
-            "/api/iot-telemetry"
+            "/api/iot-telemetry", "/payment/vnpay/return"
     );
 
     private static final Map<String, Set<String>> ROLE_PREFIX_RULES = Map.of(
