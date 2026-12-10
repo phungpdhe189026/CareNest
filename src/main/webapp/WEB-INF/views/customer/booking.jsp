@@ -4,14 +4,15 @@
 <html lang="vi">
 <head>
   <%@ include file="/WEB-INF/jspf/head.jspf" %>
+  <%@ include file="/WEB-INF/jspf/leaflet-head.jspf" %>
 </head>
 <body class="min-h-screen flex flex-col ${sessionScope.easyMode ? 'easy-mode' : ''}">
   <%@ include file="/WEB-INF/jspf/navbar.jspf" %>
 
   <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-6">
     <div>
-      <h1 class="text-2xl font-extrabold text-slate-900">Đặt lịch chăm sóc mới</h1>
-      <p class="text-sm text-slate-500">Hệ thống sẽ tự động phân công điều dưỡng phù hợp với dịch vụ và thời gian bạn chọn.</p>
+      <h1 class="text-2xl font-extrabold text-slate-900">Đặt dịch vụ chăm sóc</h1>
+      <p class="text-sm text-slate-500">Chọn <strong>Đặt ngay</strong> để quét Điều dưỡng đang rảnh quanh bạn hoặc <strong>Đặt trước</strong> để đăng lịch lên Chợ đơn.</p>
     </div>
 
     <c:if test="${not empty error}">
@@ -31,34 +32,37 @@
     </c:if>
     <c:if test="${param.payment == 'failed'}">
       <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
-        Thanh toán VNPAY thất bại. Vui lòng thử lại hoặc đổi sang trả sau.
+        Thanh toán VNPAY thất bại. Vui lòng thử lại hoặc chọn Thanh toán sau.
       </div>
     </c:if>
-    <c:if test="${param.reviewed == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
-        Cảm ơn bạn đã gửi đánh giá dịch vụ!
-      </div>
-    </c:if>
-
-    <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit">
-      <button type="button" id="tabNowBtn" onclick="switchBookingMode('NOW')"
-              class="px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm">
-        <i class="fa-solid fa-bolt mr-1.5"></i> Đặt lịch hiện tại (Tự động gán)
-      </button>
-      <button type="button" id="tabFutureBtn" onclick="switchBookingMode('FUTURE')"
-              class="px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
-        <i class="fa-regular fa-calendar-plus mr-1.5"></i> Đặt lịch cho tương lai
-      </button>
-    </div>
-
-    <div id="futureModeNotice" class="hidden rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm text-sky-800 font-medium">
-      <i class="fa-solid fa-circle-info mr-1.5"></i> Đặt lịch cho tương lai: Yêu cầu sẽ được đăng lên danh sách chờ để Caregiver phù hợp chủ động nhận ca.
-    </div>
 
     <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
           class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
       <input type="hidden" name="action" value="create" />
-      <input type="hidden" id="bookingModeInput" name="bookingMode" value="NOW" />
+
+      <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-2">Hình thức đặt dịch vụ</label>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <label class="flex items-start gap-3 p-4 rounded-2xl border-2 border-brand-500 bg-brand-50/40 cursor-pointer transition" id="cardModeInstant">
+            <input type="radio" name="bookingMode" value="INSTANT" checked onchange="toggleBookingMode()" class="mt-1 text-brand-600 focus:ring-brand-500" />
+            <div>
+              <div class="text-sm font-extrabold text-slate-900">
+                <i class="fa-solid fa-bolt text-amber-500 mr-1"></i> Đặt ngay (Quét tìm tức thì)
+              </div>
+              <div class="text-xs text-slate-600 mt-0.5">Hệ thống quét Điều dưỡng đang Online, gần nhất và không kẹt ca ngay lập tức.</div>
+            </div>
+          </label>
+          <label class="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 cursor-pointer hover:border-brand-400 transition" id="cardModeScheduled">
+            <input type="radio" name="bookingMode" value="SCHEDULED" onchange="toggleBookingMode()" class="mt-1 text-brand-600 focus:ring-brand-500" />
+            <div>
+              <div class="text-sm font-extrabold text-slate-900">
+                <i class="fa-regular fa-calendar-check text-brand-600 mr-1"></i> Đặt trước (Theo lịch hẹn)
+              </div>
+              <div class="text-xs text-slate-600 mt-0.5">Đăng lịch lên Chợ đơn để Điều dưỡng chủ động nhận; đến giờ chưa có người nhận sẽ tự động quét.</div>
+            </div>
+          </label>
+        </div>
+      </div>
 
       <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 grid sm:grid-cols-3 gap-4 text-sm">
         <div>
@@ -82,22 +86,44 @@
         <c:choose>
           <c:when test="${currentUser.role == 'FAMILY'}">
             <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1.5">Người được chăm sóc</label>
-              <select name="recipientId" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label class="block text-sm font-semibold text-slate-700">Người được chăm sóc</label>
+                <button type="button" onclick="toggleBookingMap()"
+                        class="text-xs font-bold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1">
+                  <i class="fa-solid fa-map-location-dot"></i> Xem vị trí trên bản đồ
+                </button>
+              </div>
+              <select id="recipientSelect" name="recipientId" required onchange="onRecipientChanged()"
+                      class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
                 <option value="">-- Chọn hồ sơ người cao tuổi --</option>
                 <c:forEach var="r" items="${recipients}">
-                  <option value="${r.recipientId}">${r.fullName} - ${r.address}</option>
+                  <option value="${r.recipientId}" data-lat="${r.lat}" data-lng="${r.lng}" data-address="<c:out value='${r.address}' />">${r.fullName} - ${r.address}</option>
                 </c:forEach>
               </select>
+              <input type="hidden" id="bookingPickupLat" name="pickupLat" value="" />
+              <input type="hidden" id="bookingPickupLng" name="pickupLng" value="" />
+              <div id="bookingGpsHint" class="text-[11px] text-slate-500 mt-1 hidden"></div>
             </div>
           </c:when>
           <c:otherwise>
             <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1.5">Địa chỉ chăm sóc</label>
-              <input type="text" name="pickupAddress" required
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label class="block text-sm font-semibold text-slate-700">Địa chỉ chăm sóc</label>
+                <div class="flex items-center gap-3">
+                  <button type="button" onclick="captureBookingGps()"
+                          class="text-xs font-bold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1">
+                    <i class="fa-solid fa-location-crosshairs"></i> Lấy GPS hiện tại
+                  </button>
+                </div>
+              </div>
+              <input type="text" id="pickupAddressInput" name="pickupAddress" required
                      value="${selfRecipient != null ? selfRecipient.address : ''}"
                      placeholder="Nhập địa chỉ chăm sóc..."
+                     onchange="geocodeBookingAddress()"
                      class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+              <input type="hidden" id="bookingPickupLat" name="pickupLat" value="" />
+              <input type="hidden" id="bookingPickupLng" name="pickupLng" value="" />
+              <div id="bookingGpsHint" class="text-[11px] text-slate-500 mt-1 hidden"></div>
             </div>
           </c:otherwise>
         </c:choose>
@@ -126,8 +152,8 @@
           </select>
         </div>
 
-        <div id="startTimeWrapper" class="hidden">
-          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Thời gian bắt đầu (Ngày &amp; Giờ)</label>
+        <div id="scheduledTimeWrapper" class="hidden">
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Thời gian bắt đầu (Đặt trước)</label>
           <div class="grid grid-cols-2 gap-2.5">
             <input type="date" id="startDateInput" onchange="updateHourOptions(); syncStartTime();"
                    class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
@@ -137,6 +163,26 @@
             </select>
           </div>
           <input type="hidden" id="startTimeHidden" name="startTime" />
+        </div>
+
+        <div id="instantTimeHint" class="rounded-2xl bg-amber-50/70 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex items-center gap-2.5">
+          <i class="fa-solid fa-radar text-amber-600 text-base"></i>
+          <span>Thời gian bắt đầu: <strong>Ngay lúc này</strong> — Hệ thống sẽ tìm kiếm Điều dưỡng đang sẵn sàng.</span>
+        </div>
+
+        <div id="bookingMapWrap" class="hidden sm:col-span-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-slate-700">
+              <i class="fa-solid fa-map-location-dot text-brand-600 mr-1"></i>
+              Bản đồ điểm hẹn (bấm hoặc kéo ghim để chỉnh đúng vị trí)
+            </span>
+            <a id="bookingGmapsLink" target="_blank" rel="noopener" href="https://www.google.com/maps?q=21.028511,105.854444"
+               class="font-semibold text-brand-700 hover:underline">
+              Mở Google Maps <i class="fa-solid fa-arrow-up-right-from-square ml-0.5"></i>
+            </a>
+          </div>
+          <div id="bookingMap" class="carenest-map-frame w-full h-56 rounded-xl border border-slate-200 overflow-hidden bg-slate-100"></div>
+          <div id="bookingMapAddressText" class="text-[11px] text-slate-500"></div>
         </div>
 
         <div class="sm:col-span-2 rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
@@ -153,15 +199,15 @@
             <label class="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 cursor-pointer hover:border-brand-400">
               <input type="radio" name="paymentMethod" value="PAY_LATER" checked class="text-brand-600 focus:ring-brand-500" />
               <div>
-                <div class="text-sm font-semibold text-slate-900">Thanh toán sau</div>
-                <div class="text-xs text-slate-500">Xác nhận đặt lịch ngay, thanh toán sau khi hoàn thành ca</div>
+                <div class="text-sm font-semibold text-slate-900">Thanh toán sau (Pay Later)</div>
+                <div class="text-xs text-slate-500">Điều dưỡng báo cáo xong mới thanh toán để Check-out</div>
               </div>
             </label>
             <label class="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 cursor-pointer hover:border-brand-400">
               <input type="radio" name="paymentMethod" value="PAY_NOW" class="text-brand-600 focus:ring-brand-500" />
               <div>
-                <div class="text-sm font-semibold text-slate-900">Thanh toán VNPAY</div>
-                <div class="text-xs text-slate-500">Thanh toán trực tuyến qua cổng VNPAY</div>
+                <div class="text-sm font-semibold text-slate-900">Thanh toán trước (VNPAY)</div>
+                <div class="text-xs text-slate-500">Nếu hủy đơn hoặc hết giờ quét, hệ thống đánh dấu hoàn tiền ngoài</div>
               </div>
             </label>
           </div>
@@ -175,7 +221,7 @@
         </a>
         <button type="submit"
                 class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
-          <i class="fa-solid fa-check-circle mr-1.5"></i> Xác nhận đặt lịch
+          <i class="fa-solid fa-check-circle mr-1.5"></i> Xác nhận đặt đơn
         </button>
       </div>
     </form>
@@ -193,8 +239,36 @@
       dateInput.min = todayStr;
       dateInput.value = todayStr;
       updateHourOptions();
-      syncStartTime();
+      toggleBookingMode();
     })();
+
+    function toggleBookingMode() {
+      const modeInput = document.querySelector('input[name="bookingMode"]:checked');
+      const isInstant = !modeInput || modeInput.value === 'INSTANT';
+      const schedWrap = document.getElementById('scheduledTimeWrapper');
+      const instantHint = document.getElementById('instantTimeHint');
+      const dateInput = document.getElementById('startDateInput');
+      const hourSelect = document.getElementById('startHourInput');
+      const cardInst = document.getElementById('cardModeInstant');
+      const cardSched = document.getElementById('cardModeScheduled');
+
+      if (isInstant) {
+        schedWrap.classList.add('hidden');
+        instantHint.classList.remove('hidden');
+        dateInput.required = false;
+        hourSelect.required = false;
+        cardInst.className = 'flex items-start gap-3 p-4 rounded-2xl border-2 border-brand-500 bg-brand-50/40 cursor-pointer transition';
+        cardSched.className = 'flex items-start gap-3 p-4 rounded-2xl border border-slate-200 cursor-pointer hover:border-brand-400 transition';
+      } else {
+        schedWrap.classList.remove('hidden');
+        instantHint.classList.add('hidden');
+        dateInput.required = true;
+        hourSelect.required = true;
+        cardSched.className = 'flex items-start gap-3 p-4 rounded-2xl border-2 border-brand-500 bg-brand-50/40 cursor-pointer transition';
+        cardInst.className = 'flex items-start gap-3 p-4 rounded-2xl border border-slate-200 cursor-pointer hover:border-brand-400 transition';
+        syncStartTime();
+      }
+    }
 
     function updateHourOptions() {
       const dateInput = document.getElementById('startDateInput');
@@ -263,31 +337,164 @@
       updateBookingSummary();
     }
 
-    function switchBookingMode(mode) {
-      document.getElementById('bookingModeInput').value = mode;
-      const nowBtn = document.getElementById('tabNowBtn');
-      const futureBtn = document.getElementById('tabFutureBtn');
-      const notice = document.getElementById('futureModeNotice');
-      const activeCls = 'px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm';
-      const inactiveCls = 'px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900';
-      const startWrapper = document.getElementById('startTimeWrapper');
-      const startDate = document.getElementById('startDateInput');
-      const startHour = document.getElementById('startHourInput');
-      if (mode === 'FUTURE') {
-        futureBtn.className = activeCls;
-        nowBtn.className = inactiveCls;
-        notice.classList.remove('hidden');
-        startWrapper.classList.remove('hidden');
-        startDate.required = true;
-        startHour.required = true;
+    let bookingMap = null;
+    let bookingPin = null;
+    const DEFAULT_MAP_LAT = Number('${selfRecipient != null ? selfRecipient.lat : 21.028511}');
+    const DEFAULT_MAP_LNG = Number('${selfRecipient != null ? selfRecipient.lng : 105.854444}');
+
+    function ensureBookingMap(lat, lng) {
+      const wrap = document.getElementById('bookingMapWrap');
+      if (wrap) wrap.classList.remove('hidden');
+
+      const useLat = CareNestMap.isValidLatLng(lat, lng) ? lat : DEFAULT_MAP_LAT;
+      const useLng = CareNestMap.isValidLatLng(lat, lng) ? lng : DEFAULT_MAP_LNG;
+
+      if (!bookingMap) {
+        bookingMap = CareNestMap.createMap('bookingMap', useLat, useLng, 16);
+        if (!bookingMap) return;
+        const icon = CareNestMap.createPinIcon('#0D9488', 'fa-solid fa-location-dot');
+        bookingPin = L.marker([useLat, useLng], { icon, draggable: true }).addTo(bookingMap);
+        bookingPin.bindPopup('<strong>Điểm hẹn chăm sóc</strong><br/>Kéo ghim hoặc bấm trên bản đồ để điều chỉnh.');
+        bookingPin.on('dragend', e => {
+          const pos = e.target.getLatLng();
+          applyPickedBookingCoords(pos.lat, pos.lng, true);
+        });
+        bookingMap.on('click', e => {
+          applyPickedBookingCoords(e.latlng.lat, e.latlng.lng, true);
+        });
       } else {
-        nowBtn.className = activeCls;
-        futureBtn.className = inactiveCls;
-        notice.classList.add('hidden');
-        startWrapper.classList.add('hidden');
-        startDate.required = false;
-        startHour.required = false;
+        bookingMap.setView([useLat, useLng], 16);
+        if (bookingPin) bookingPin.setLatLng([useLat, useLng]);
       }
+      setTimeout(() => { if (bookingMap) bookingMap.invalidateSize(); }, 150);
+    }
+
+    function applyPickedBookingCoords(lat, lng, saveToInputs) {
+      if (bookingPin) bookingPin.setLatLng([lat, lng]);
+      if (bookingMap) bookingMap.panTo([lat, lng]);
+      const link = document.getElementById('bookingGmapsLink');
+      if (link) link.href = CareNestMap.googleMapsUrl(lat.toFixed(6), lng.toFixed(6));
+
+      if (saveToInputs) {
+        document.getElementById('bookingPickupLat').value = lat.toFixed(7);
+        document.getElementById('bookingPickupLng').value = lng.toFixed(7);
+        const hint = document.getElementById('bookingGpsHint');
+        if (hint) {
+          hint.className = 'text-[11px] text-emerald-700 font-semibold mt-1';
+          hint.textContent = 'Đã gắn tọa độ trên bản đồ (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ') để quét Điều dưỡng gần nhất.';
+        }
+      }
+      CareNestMap.reverseGeocode(lat, lng, document.getElementById('bookingMapAddressText'));
+    }
+
+    function toggleBookingMap() {
+      const wrap = document.getElementById('bookingMapWrap');
+      if (!wrap) return;
+      if (!wrap.classList.contains('hidden')) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      const curLat = Number(document.getElementById('bookingPickupLat').value);
+      const curLng = Number(document.getElementById('bookingPickupLng').value);
+      if (CareNestMap.isValidLatLng(curLat, curLng)) {
+        ensureBookingMap(curLat, curLng);
+        applyPickedBookingCoords(curLat, curLng, false);
+        return;
+      }
+      const sel = document.getElementById('recipientSelect');
+      if (sel && sel.selectedIndex > 0) {
+        onRecipientChanged(true);
+        return;
+      }
+      ensureBookingMap(DEFAULT_MAP_LAT, DEFAULT_MAP_LNG);
+      applyPickedBookingCoords(DEFAULT_MAP_LAT, DEFAULT_MAP_LNG, false);
+    }
+
+    function onRecipientChanged(forceShowMap) {
+      const sel = document.getElementById('recipientSelect');
+      if (!sel || sel.selectedIndex <= 0) return;
+      const opt = sel.options[sel.selectedIndex];
+      const lat = Number(opt.dataset.lat);
+      const lng = Number(opt.dataset.lng);
+      if (CareNestMap.isValidLatLng(lat, lng)) {
+        ensureBookingMap(lat, lng);
+        applyPickedBookingCoords(lat, lng, true);
+      } else {
+        document.getElementById('bookingPickupLat').value = '';
+        document.getElementById('bookingPickupLng').value = '';
+        const hint = document.getElementById('bookingGpsHint');
+        if (hint) hint.className = 'text-[11px] text-slate-500 mt-1 hidden';
+      }
+    }
+
+    function geocodeBookingAddress() {
+      const input = document.getElementById('pickupAddressInput');
+      if (!input) return;
+      const addr = input.value.trim();
+      if (addr.length < 4) return;
+      const hint = document.getElementById('bookingGpsHint');
+      if (hint) {
+        hint.className = 'text-[11px] text-slate-500 mt-1';
+        hint.textContent = 'Đang tìm vị trí trên bản đồ...';
+      }
+      fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(addr))
+        .then(r => r.json())
+        .then(data => {
+          if (data && data.length > 0) {
+            const lat = Number(data[0].lat);
+            const lng = Number(data[0].lon);
+            if (CareNestMap.isValidLatLng(lat, lng)) {
+              ensureBookingMap(lat, lng);
+              applyPickedBookingCoords(lat, lng, true);
+              return;
+            }
+          }
+          if (hint) {
+            hint.className = 'text-[11px] text-amber-700 mt-1';
+            hint.textContent = 'Không tìm thấy tọa độ chính xác cho địa chỉ này.';
+          }
+        })
+        .catch(() => {});
+    }
+
+    function captureBookingGps() {
+      const hint = document.getElementById('bookingGpsHint');
+      if (!navigator.geolocation) {
+        if (hint) {
+          hint.className = 'text-[11px] text-rose-600 mt-1';
+          hint.textContent = 'Trình duyệt không hỗ trợ định vị GPS.';
+        }
+        return;
+      }
+      if (hint) {
+        hint.className = 'text-[11px] text-slate-500 mt-1';
+        hint.textContent = 'Đang lấy tọa độ GPS hiện tại...';
+      }
+      CareNestMap.acquireBrowserGps(
+        pos => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          ensureBookingMap(lat, lng);
+          applyPickedBookingCoords(lat, lng, true);
+          const addrInput = document.getElementById('pickupAddressInput');
+          if (addrInput) {
+            fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + lat + '&lon=' + lng + '&accept-language=vi')
+              .then(r => r.json())
+              .then(d => {
+                if (d && d.display_name) {
+                  addrInput.value = d.display_name;
+                }
+              })
+              .catch(() => {});
+          }
+        },
+        () => {
+          if (hint) {
+            hint.className = 'text-[11px] text-amber-700 mt-1';
+            hint.textContent = 'Chưa lấy được GPS — hệ thống sẽ dùng tọa độ hồ sơ đã lưu.';
+          }
+        }
+      );
     }
   </script>
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>

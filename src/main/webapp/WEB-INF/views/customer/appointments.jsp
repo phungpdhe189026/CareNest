@@ -11,39 +11,67 @@
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-extrabold text-slate-900">Lịch sử &amp; Lịch hẹn chăm sóc</h1>
-        <p class="text-sm text-slate-500">Theo dõi các ca chăm sóc đã đặt, điều dưỡng được phân công và trạng thái thanh toán.</p>
+        <h1 class="text-2xl font-extrabold text-slate-900">Lịch sử &amp; Đơn chăm sóc</h1>
+        <p class="text-sm text-slate-500">Theo dõi trạng thái quét Điều dưỡng, quá trình thực hiện ca và thanh toán sau ca (Pay Later).</p>
       </div>
       <a href="${pageContext.request.contextPath}/customer/booking"
          class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition inline-flex items-center gap-2">
-        <i class="fa-solid fa-calendar-plus"></i> Đặt lịch mới
+        <i class="fa-solid fa-calendar-plus"></i> Đặt dịch vụ mới
       </a>
     </div>
 
     <c:if test="${param.confirmed == '1' || param.payment == 'success'}">
       <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
-        <i class="fa-solid fa-circle-check mr-1.5"></i> Đặt lịch và phân công Caregiver thành công!
+        <i class="fa-solid fa-circle-check mr-1.5"></i> Giao dịch thanh toán đã hoàn tất thành công!
+      </div>
+    </c:if>
+    <c:if test="${param.payment == 'failed'}">
+      <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
+        <i class="fa-solid fa-circle-exclamation mr-1.5"></i> Thanh toán VNPAY không thành công. Bạn có thể thử lại bên dưới.
+      </div>
+    </c:if>
+    <c:if test="${param.rescanned == 'matched'}">
+      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+        <i class="fa-solid fa-radar mr-1.5"></i> Đã quét và ghép được Điều dưỡng trực tuyến quanh bạn!
+      </div>
+    </c:if>
+    <c:if test="${param.rescanned == 'searching'}">
+      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium">
+        <i class="fa-solid fa-hourglass-half mr-1.5"></i> Hiện chưa có Điều dưỡng Online rảnh trong bán kính. Hệ thống tiếp tục tự động quét mỗi 30 giây.
       </div>
     </c:if>
     <c:if test="${param.caregiverChanged == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
-        <i class="fa-solid fa-rotate mr-1.5"></i> Đã đổi sang Caregiver phù hợp khác thành công!
-      </div>
-    </c:if>
-    <c:if test="${param.noOtherCaregiver == '1'}">
-      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium">
-        <i class="fa-solid fa-triangle-exclamation mr-1.5"></i> Không còn Caregiver phù hợp khác rảnh trong khung giờ này.
+      <div class="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm text-sky-800 font-medium">
+        <i class="fa-solid fa-rotate mr-1.5"></i> Đã nhả Điều dưỡng cũ và mở quét / tìm Điều dưỡng mới!
       </div>
     </c:if>
     <c:if test="${param.cancelled == '1'}">
       <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium">
-        <i class="fa-solid fa-ban mr-1.5"></i> Đã hủy booking thành công.
+        <i class="fa-solid fa-ban mr-1.5"></i> Đã hủy đơn thành công.
+        <c:if test="${param.refundRequired == '1'}">
+          Đơn đã thanh toán trước nên được đánh dấu <strong>Chờ hoàn tiền ngoài hệ thống (REFUND_REQUIRED)</strong> để CSKH hoàn tiền trực tiếp cho bạn.
+        </c:if>
+      </div>
+    </c:if>
+    <c:if test="${param.reviewed == '1'}">
+      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+        <i class="fa-solid fa-star mr-1.5"></i> Cảm ơn bạn đã gửi đánh giá!
+      </div>
+    </c:if>
+    <c:if test="${param.checkinApproved == '1'}">
+      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+        <i class="fa-solid fa-circle-check mr-1.5"></i> Đã xác nhận Điều dưỡng đến nơi! Ca chăm sóc chính thức bắt đầu.
+      </div>
+    </c:if>
+    <c:if test="${param.checkinApproved == '0'}">
+      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800 font-medium">
+        <i class="fa-solid fa-circle-exclamation mr-1.5"></i> Không thể xác nhận Check-in lúc này (có thể ca đã bắt đầu hoặc điều dưỡng đang vướng ca khác).
       </div>
     </c:if>
 
     <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit">
       <button type="button" onclick="filterAppointments('ALL', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-brand-700 shadow-sm">Tất cả</button>
-      <button type="button" onclick="filterAppointments('PENDING_PAYMENT', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">Chờ thanh toán</button>
+      <button type="button" onclick="filterAppointments('WAITING', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">Đang quét / Chờ nhận</button>
       <button type="button" onclick="filterAppointments('CONFIRMED', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">Đã xác nhận</button>
       <button type="button" onclick="filterAppointments('IN_PROGRESS', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">Đang thực hiện</button>
       <button type="button" onclick="filterAppointments('COMPLETED', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">Hoàn thành</button>
@@ -57,70 +85,148 @@
             <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
               <i class="fa-solid fa-calendar-check text-2xl"></i>
             </div>
-            <p class="font-semibold text-slate-700">Chưa có lịch hẹn nào được hiển thị</p>
-            <p class="text-sm mt-1">Hãy đặt lịch chăm sóc mới để tìm điều dưỡng phù hợp nhất.</p>
+            <p class="font-semibold text-slate-700">Chưa có đơn chăm sóc nào</p>
+            <p class="text-sm mt-1">Hãy đặt dịch vụ Đặt ngay hoặc Đặt trước để kết nối Điều dưỡng.</p>
           </div>
         </c:when>
         <c:otherwise>
           <div class="space-y-4">
             <c:forEach var="b" items="${bookings}">
-              <div data-status="${b.bookingStatus}" class="appt-card rounded-2xl border border-slate-200 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-brand-300 transition">
-                <div class="space-y-1.5">
+              <div data-status="${b.bookingStatus}" class="appt-card rounded-2xl border border-slate-200 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:border-brand-300 transition">
+                <div class="space-y-1.5 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">${b.bookingCode}</span>
-                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700">${b.bookingStatus}</span>
-                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">${b.paymentMethod} - ${b.paymentStatus}</span>
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-full ${b.bookingMode == 'INSTANT' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">
+                      ${b.bookingMode == 'INSTANT' ? 'Đặt ngay' : 'Đặt trước'}
+                    </span>
+                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700">
+                      <c:choose>
+                        <c:when test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">Đang quét Điều dưỡng</c:when>
+                        <c:when test="${b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT'}">Chờ Điều dưỡng nhận lịch</c:when>
+                        <c:when test="${b.bookingStatus == 'CONFIRMED'}">Đã có Điều dưỡng</c:when>
+                        <c:when test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">Điều dưỡng chờ xác nhận đến nơi</c:when>
+                        <c:when test="${b.bookingStatus == 'IN_PROGRESS'}">Đang chăm sóc (Đã Check-in)</c:when>
+                        <c:when test="${b.bookingStatus == 'PENDING_FINAL_PAYMENT'}">Chờ khách thanh toán sau ca</c:when>
+                        <c:when test="${b.bookingStatus == 'READY_TO_CHECKOUT'}">Đã thanh toán — Chờ Điều dưỡng Check-out</c:when>
+                        <c:when test="${b.bookingStatus == 'COMPLETED'}">Hoàn thành &amp; Đã Check-out</c:when>
+                        <c:when test="${b.bookingStatus == 'CANCELLED'}">Đã hủy</c:when>
+                        <c:otherwise>${b.bookingStatus}</c:otherwise>
+                      </c:choose>
+                    </span>
+                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${b.paymentStatus == 'REFUND_REQUIRED' ? 'bg-rose-100 text-rose-800' : (b.paymentStatus == 'PAID' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700')}">
+                      <c:choose>
+                        <c:when test="${b.paymentStatus == 'PAID'}">${b.paymentMethod} - Đã thanh toán</c:when>
+                        <c:when test="${b.paymentStatus == 'REFUND_REQUIRED'}">Chờ hoàn tiền ngoài hệ thống</c:when>
+                        <c:when test="${b.paymentStatus == 'REFUNDED_EXTERNAL'}">Đã hoàn tiền ngoài hệ thống</c:when>
+                        <c:otherwise>${b.paymentMethod} - Chưa thanh toán</c:otherwise>
+                      </c:choose>
+                    </span>
                   </div>
+
                   <h3 class="text-base font-bold text-slate-900">${b.serviceName}</h3>
                   <div class="text-sm text-slate-600 flex flex-wrap gap-x-5 gap-y-1">
                     <span><i class="fa-regular fa-clock mr-1 text-slate-400"></i> ${b.startTime} - ${b.endTime}</span>
                     <span><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i> ${b.pickupAddress}</span>
                     <span class="font-semibold text-brand-700">${b.totalAmount} VNĐ</span>
                   </div>
+
                   <div class="mt-2 rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-1">
-                    <div class="font-bold text-slate-900">Thông tin Caregiver được gán:</div>
+                    <div class="font-bold text-slate-900">Thông tin Điều dưỡng:</div>
                     <c:choose>
                       <c:when test="${not empty b.caregiverName}">
                         <div class="flex flex-wrap gap-x-4 gap-y-1">
                           <span><strong>Họ tên:</strong> <span class="text-brand-700 font-semibold">${b.caregiverName}</span></span>
                           <span><strong>SĐT:</strong> ${b.caregiverPhone}</span>
-                          <c:if test="${not empty b.caregiverGender}">
-                            <span><strong>Giới tính:</strong> ${b.caregiverGender == 'FEMALE' ? 'Nữ' : (b.caregiverGender == 'MALE' ? 'Nam' : 'Khác')}</span>
-                          </c:if>
-                          <c:if test="${not empty b.caregiverAge}">
-                            <span><strong>Tuổi:</strong> ${b.caregiverAge}</span>
-                          </c:if>
                           <span><strong>Kinh nghiệm:</strong> ${b.caregiverExp} năm</span>
                           <span><strong>Đánh giá:</strong> ★ ${b.caregiverRating}</span>
                         </div>
-                        <div class="flex flex-wrap gap-x-4 gap-y-1 text-slate-500">
-                          <c:if test="${not empty b.caregiverLicense}">
-                            <span><strong>Mã CCHN:</strong> ${b.caregiverLicense}</span>
-                          </c:if>
-                          <c:if test="${not empty b.caregiverAddress}">
-                            <span><strong>Địa chỉ làm việc:</strong> ${b.caregiverAddress}</span>
-                          </c:if>
-                        </div>
+                        <c:if test="${(b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE') && not empty b.evvOtp}">
+                          <div class="mt-2 inline-flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-emerald-900">
+                            <i class="fa-solid fa-key text-emerald-600"></i>
+                            <span>Mã EVV OTP Check-in:</span>
+                            <strong class="font-mono text-sm tracking-widest text-emerald-700"><c:out value="${b.evvOtp}" /></strong>
+                            <span class="text-[11px] text-emerald-700">(Đọc cho Điều dưỡng khi đến nơi nếu GPS bị lệch)</span>
+                          </div>
+                        </c:if>
+                      </c:when>
+                      <c:when test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">
+                        <span class="text-amber-700 font-medium">
+                          <i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang quét tìm Điều dưỡng đang Online quanh điểm hẹn...
+                          <c:if test="${not empty b.searchExpiresAt}"> (Hạn quét: ${b.searchExpiresAt})</c:if>
+                        </span>
+                      </c:when>
+                      <c:when test="${b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT'}">
+                        <span class="text-indigo-700 font-medium">
+                          Đơn đã đăng lên Chợ đơn tương lai. Nếu tới giờ bắt đầu chưa có Điều dưỡng nhận, hệ thống sẽ tự động quét.
+                        </span>
                       </c:when>
                       <c:otherwise>
-                        <span class="text-amber-600 font-medium">Đang chờ phân công</span>
+                        <span class="text-slate-500">Chưa có Điều dưỡng phụ trách</span>
                       </c:otherwise>
                     </c:choose>
                   </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
-                  <c:if test="${b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'PENDING_PAYMENT'}">
+                  <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">
+                    <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
+                      <input type="hidden" name="action" value="rescan" />
+                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
+                      <button type="submit" class="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100 text-xs font-semibold transition">
+                        <i class="fa-solid fa-radar mr-1"></i> Quét lại ngay
+                      </button>
+                    </form>
+                  </c:if>
+
+                  <c:if test="${b.bookingStatus == 'PENDING_PAYMENT'}">
+                    <a href="${pageContext.request.contextPath}/payment/vnpay/create?bookingId=${b.bookingId}"
+                       class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
+                      <i class="fa-solid fa-credit-card mr-1"></i> Thanh toán VNPAY
+                    </a>
+                  </c:if>
+
+                  <%-- Pay Later payment is opened by Caregiver on /caregiver/shifts after check-in --%>
+
+                  <c:if test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
+                    <form action="${pageContext.request.contextPath}/customer/checkin-approve" method="POST">
+                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
+                      <button type="submit"
+                              class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                        <i class="fa-solid fa-user-check mr-1"></i> Xác nhận Điều dưỡng đã đến
+                      </button>
+                    </form>
+                  </c:if>
+
+                  <c:if test="${b.bookingStatus == 'CONFIRMED'}">
+                    <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
+                      <input type="hidden" name="action" value="change_caregiver" />
+                      <input type="hidden" name="from" value="appointments" />
+                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
+                      <button type="submit"
+                              class="px-3.5 py-2 rounded-xl border border-brand-300 text-brand-700 hover:bg-brand-50 text-xs font-semibold transition">
+                        <i class="fa-solid fa-rotate mr-1"></i> Đổi Điều dưỡng
+                      </button>
+                    </form>
+                  </c:if>
+
+                  <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER' || b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT' || b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'PENDING_PAYMENT'}">
                     <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
-                          onsubmit="return confirm('Bạn có chắc chắn muốn hủy booking ${b.bookingCode}?');">
+                          onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn ${b.bookingCode}?');">
                       <input type="hidden" name="action" value="cancel" />
                       <input type="hidden" name="from" value="appointments" />
                       <input type="hidden" name="bookingId" value="${b.bookingId}" />
                       <button type="submit"
                               class="px-3.5 py-2 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold transition">
-                        <i class="fa-solid fa-xmark mr-1"></i> Hủy booking
+                        <i class="fa-solid fa-xmark mr-1"></i> Hủy đơn
                       </button>
                     </form>
+                  </c:if>
+
+                  <c:if test="${b.bookingStatus == 'COMPLETED'}">
+                    <a href="${pageContext.request.contextPath}/customer/review?bookingId=${b.bookingId}"
+                       class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition">
+                      <i class="fa-solid fa-file-medical mr-1"></i> Đánh giá
+                    </a>
                   </c:if>
                 </div>
               </div>
@@ -137,11 +243,13 @@
         b.className = 'appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900';
       });
       btn.className = 'appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-brand-700 shadow-sm';
-      const inProgressSet = ['IN_PROGRESS', 'CHECKIN_PENDING_OVERRIDE', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT'];
-      const confirmedSet = ['CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM'];
+      const waitingSet = ['PENDING_PAYMENT', 'SEARCHING_CAREGIVER', 'WAIT_CAREGIVER_ACCEPT'];
+      const inProgressSet = ['IN_PROGRESS', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT'];
+      const confirmedSet = ['CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM', 'CHECKIN_PENDING_OVERRIDE'];
       document.querySelectorAll('.appt-card').forEach(card => {
         const s = card.dataset.status;
         let show = status === 'ALL' || s === status;
+        if (status === 'WAITING') show = waitingSet.includes(s);
         if (status === 'IN_PROGRESS') show = inProgressSet.includes(s);
         if (status === 'CONFIRMED') show = confirmedSet.includes(s);
         card.style.display = show ? '' : 'none';

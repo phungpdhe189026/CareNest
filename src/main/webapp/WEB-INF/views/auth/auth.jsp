@@ -47,7 +47,7 @@
           </div>
           <div class="flex items-center gap-2.5">
             <i class="fa-solid fa-circle-check text-teal-200"></i>
-            <span>Đăng nhập nhanh bằng SĐT &amp; mã OTP không cần nhớ mật khẩu</span>
+            <span>Đăng nhập nhanh bằng Email &amp; mã OTP không cần nhớ mật khẩu</span>
           </div>
           <div class="flex items-center gap-2.5">
             <i class="fa-solid fa-circle-check text-teal-200"></i>
@@ -143,13 +143,19 @@
                   </button>
                 </div>
               </div>
-              <div class="flex items-center justify-between text-xs sm:text-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                <label class="inline-flex items-center gap-2 cursor-pointer text-slate-700 select-none">
+                  <input type="checkbox" name="rememberMe" value="true"
+                         ${requestScope.prefillRememberMe == null || requestScope.prefillRememberMe ? 'checked' : ''}
+                         class="w-4 h-4 accent-brand-600 rounded" />
+                  <span>Ghi nhớ đăng nhập (7 ngày)</span>
+                </label>
                 <a href="${pageContext.request.contextPath}/forgot-password" class="text-brand-700 font-semibold hover:underline">Quên mật khẩu?</a>
-                <a href="${pageContext.request.contextPath}/register" class="text-slate-600 hover:underline">Chưa có tài khoản? <b>Đăng ký</b></a>
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition shadow-sm">
                 Đăng nhập
               </button>
+              <p class="text-center text-xs text-slate-500">Chưa có tài khoản? <a href="${pageContext.request.contextPath}/register" class="text-brand-700 font-semibold hover:underline">Đăng ký</a></p>
             </form>
           </div>
         </c:if>
@@ -158,7 +164,7 @@
         <c:if test="${authMode == 'login-otp'}">
           <div>
             <h2 class="text-xl font-bold text-slate-900 mb-1">Đăng nhập nhanh không cần mật khẩu</h2>
-            <p class="text-xs text-slate-500 mb-4">Dành cho Người cao tuổi &amp; Người thân: nhập <strong>Số điện thoại</strong> để nhận tin nhắn SMS hoặc nhập <strong>Gmail</strong> để nhận mã 6 số.</p>
+            <p class="text-xs text-slate-500 mb-4">Dành cho Người cao tuổi &amp; Người thân: nhập <strong>Email</strong> đã đăng ký để nhận mã xác nhận 6 số qua Gmail.</p>
 
             <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-5">
               <a href="${pageContext.request.contextPath}/login"
@@ -174,10 +180,10 @@
             <form action="${pageContext.request.contextPath}/login-otp" method="POST" class="space-y-4">
               <input type="hidden" name="action" value="send" />
               <div>
-                <label for="otpIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại (nhận SMS) hoặc Email (nhận Gmail)</label>
-                <input id="otpIdentifier" name="identifier" type="text" required autofocus
+                <label for="otpIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Email nhận mã OTP (Gmail)</label>
+                <input id="otpIdentifier" name="identifier" type="email" required autofocus
                        value="<c:out value='${requestScope.prefillIdentifier}' />"
-                       placeholder="VD: 0912334455 hoặc ten@gmail.com"
+                       placeholder="VD: elderly@antamcare.vn hoặc ten@gmail.com"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-brand-600" />
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition shadow-sm">
@@ -210,6 +216,12 @@
                        placeholder="Nhập 6 chữ số"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-center text-xl font-bold tracking-widest focus:outline-none focus:border-brand-600" />
               </div>
+              <label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer select-none">
+                <input type="checkbox" name="rememberMe" value="true"
+                       ${requestScope.prefillRememberMe == null || requestScope.prefillRememberMe ? 'checked' : ''}
+                       class="w-4 h-4 accent-brand-600 rounded" />
+                <span>Ghi nhớ đăng nhập (7 ngày)</span>
+              </label>
               <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition shadow-sm">
                 Xác nhận &amp; Đăng nhập
               </button>
@@ -221,7 +233,7 @@
                 <input type="hidden" name="identifier" value="<c:out value='${sessionScope.otpLoginTarget}' />" />
                 <button type="submit" class="text-brand-700 font-semibold hover:underline">Gửi lại mã mới (sau 60 giây)</button>
               </form>
-              <a href="${pageContext.request.contextPath}/login-otp" class="text-slate-500 hover:underline">Đổi SĐT / Email khác</a>
+              <a href="${pageContext.request.contextPath}/login-otp" class="text-slate-500 hover:underline">Đổi Email khác</a>
             </div>
           </div>
         </c:if>
@@ -256,8 +268,8 @@
                          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />
                 </div>
                 <div>
-                  <label for="regEmail" class="block text-sm font-semibold text-slate-700 mb-1">Email (Không bắt buộc)</label>
-                  <input id="regEmail" name="email" type="email"
+                  <label for="regEmail" class="block text-sm font-semibold text-slate-700 mb-1">Email (Bắt buộc)</label>
+                  <input id="regEmail" name="email" type="email" required
                          value="<c:out value='${requestScope.prefillEmail}' />"
                          placeholder="email@gmail.com"
                          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />
@@ -299,13 +311,13 @@
         <c:if test="${authMode == 'forgot'}">
           <div>
             <h2 class="text-xl font-bold text-slate-900 mb-1">Khôi phục mật khẩu (Bước 1/3)</h2>
-            <p class="text-xs text-slate-500 mb-4">Nhập <strong>Số điện thoại</strong> để nhận tin nhắn SMS hoặc nhập <strong>Email</strong> để nhận mã OTP qua Gmail.</p>
+            <p class="text-xs text-slate-500 mb-4">Nhập địa chỉ <strong>Email</strong> đã đăng ký tài khoản để nhận mã OTP khôi phục mật khẩu qua Gmail.</p>
             <form action="${pageContext.request.contextPath}/forgot-password" method="POST" class="space-y-4">
               <div>
-                <label for="forgotIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại (SMS) hoặc Email (Gmail)</label>
-                <input id="forgotIdentifier" name="identifier" type="text" required autofocus
+                <label for="forgotIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Email đã đăng ký (nhận Gmail OTP)</label>
+                <input id="forgotIdentifier" name="identifier" type="email" required autofocus
                        value="<c:out value='${requestScope.prefillIdentifier}' />"
-                       placeholder="VD: 0904112233 hoặc minhanh@gmail.com"
+                       placeholder="VD: elderly@antamcare.vn hoặc minhanh@gmail.com"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-brand-600" />
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition shadow-sm">
@@ -351,7 +363,7 @@
                 <input type="hidden" name="identifier" value="<c:out value='${sessionScope.resetTargetIdentifier}' />" />
                 <button type="submit" class="text-brand-700 font-semibold hover:underline">Gửi lại mã mới (sau 60 giây)</button>
               </form>
-              <a href="${pageContext.request.contextPath}/forgot-password" class="text-slate-500 hover:underline">Nhập SĐT / Email khác</a>
+              <a href="${pageContext.request.contextPath}/forgot-password" class="text-slate-500 hover:underline">Nhập Email khác</a>
             </div>
           </div>
         </c:if>
@@ -396,6 +408,6 @@
     </div>
   </main>
 
-  <script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+  <script charset="UTF-8" src="${pageContext.request.contextPath}/assets/js/app.js"></script>
 </body>
 </html>
