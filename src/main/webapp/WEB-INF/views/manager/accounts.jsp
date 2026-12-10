@@ -5,9 +5,12 @@
 <html lang="vi">
 <head>
   <%@ include file="/WEB-INF/jspf/head.jspf" %>
+  <c:if test="${activeTab == 'staff'}">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff-management.css" />
+  </c:if>
   <style>html { scrollbar-gutter: stable; }</style>
 </head>
-<body class="min-h-screen flex flex-col bg-slate-50 ${sessionScope.easyMode ? 'easy-mode' : ''}">
+<body class="min-h-screen flex flex-col bg-slate-50 ${activeTab == 'staff' ? 'staff-management' : ''} ${sessionScope.easyMode ? 'easy-mode' : ''}">
   <%@ include file="/WEB-INF/jspf/navbar.jspf" %>
 
   <main class="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
