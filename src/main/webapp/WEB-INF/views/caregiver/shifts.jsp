@@ -43,8 +43,32 @@
         <i class="fa-solid fa-file-medical mr-2"></i>Đã nộp báo cáo sau ca (Post-Shift Status Report) thành công.
       </div>
     </c:if>
+    <c:if test="${param.claimed == '1'}">
+      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800">
+        <i class="fa-solid fa-circle-check mr-2"></i>Nhận ca đặt trước thành công! Ca đã được chuyển sang tab Ca được phân công.
+      </div>
+    </c:if>
+    <c:if test="${param.claimError == 'conflict'}">
+      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
+        <i class="fa-solid fa-triangle-exclamation mr-2"></i>Không thể nhận ca vì bị trùng hoặc quá gần thời gian (cần cách tối thiểu 60 phút) với ca khác của bạn.
+      </div>
+    </c:if>
 
-    <!-- Danh sách dọc các thẻ ca làm việc -->
+    <!-- 3 Mini Tabs -->
+    <div class="flex flex-wrap gap-2 bg-slate-200/70 p-1.5 rounded-2xl w-fit">
+      <button type="button" onclick="switchShiftTab('assigned', this)" class="shift-tab px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm">
+        <i class="fa-solid fa-briefcase-medical mr-1.5"></i>Ca được phân công
+      </button>
+      <button type="button" onclick="switchShiftTab('open', this)" class="shift-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
+        <i class="fa-regular fa-calendar-check mr-1.5"></i>Đặt trước chưa có Caregiver (${openFutureBookings.size()})
+      </button>
+      <button type="button" onclick="switchShiftTab('history', this)" class="shift-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
+        <i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Lịch sử
+      </button>
+    </div>
+
+    <!-- Tab 1 & Tab 3: Danh sách ca được phân công / Lịch sử -->
+    <div id="tab-assigned" class="shift-panel">
     <c:choose>
       <c:when test="${empty shifts}">
         <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center shadow-sm">
@@ -56,7 +80,7 @@
       <c:otherwise>
         <div class="space-y-4">
           <c:forEach var="s" items="${shifts}">
-            <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div data-status="${s.bookingStatus}" class="shift-card bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6 ${s.startTime.time > nowMillis ? 'opacity-75' : ''}">
               <!-- Cột trái: Thông tin ca -->
               <div class="space-y-3 flex-1">
                 <!-- Hàng 1: Mã ca, Trạng thái ca, Thanh toán -->
@@ -200,6 +224,45 @@
         </div>
       </c:otherwise>
     </c:choose>
+    </div>
+
+    <!-- Tab 2: Đặt trước chưa có Caregiver -->
+    <div id="tab-open" class="hidden space-y-4">
+      <c:choose>
+        <c:when test="${empty openFutureBookings}">
+          <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center shadow-sm">
+            <i class="fa-regular fa-calendar text-4xl text-slate-300 mb-3"></i>
+            <h2 class="text-lg font-bold text-slate-700">Hiện không có booking đặt trước nào đang chờ</h2>
+            <p class="text-sm text-slate-500 mt-1">Các lịch đặt trước chưa có Caregiver nhận sẽ hiển thị tại đây.</p>
+          </div>
+        </c:when>
+        <c:otherwise>
+          <c:forEach var="ob" items="${openFutureBookings}">
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div class="space-y-2 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-extrabold">#${ob.bookingCode}</span>
+                  <span class="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-bold">Đặt trước - Chờ nhận</span>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900">${ob.serviceName}</h3>
+                <div class="text-sm text-slate-600 flex flex-wrap gap-x-5 gap-y-1">
+                  <span><i class="fa-regular fa-clock mr-1 text-slate-400"></i> ${ob.startTime} - ${ob.endTime}</span>
+                  <span><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i> ${ob.pickupAddress}</span>
+                  <span><i class="fa-solid fa-user mr-1 text-slate-400"></i> ${ob.recipientName}</span>
+                </div>
+              </div>
+              <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST">
+                <input type="hidden" name="action" value="claim" />
+                <input type="hidden" name="bookingId" value="${ob.bookingId}" />
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+                  <i class="fa-solid fa-hand-holding-medical mr-1.5"></i> Nhận ca
+                </button>
+              </form>
+            </div>
+          </c:forEach>
+        </c:otherwise>
+      </c:choose>
+    </div>
   </main>
 
   <!-- Modal Nộp Post-Shift Status Report -->
@@ -275,6 +338,32 @@
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
+
+    function switchShiftTab(tab, btn) {
+      document.querySelectorAll('.shift-tab').forEach(b => {
+        b.className = 'shift-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      });
+      btn.className = 'shift-tab px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm';
+
+      const assignedPanel = document.getElementById('tab-assigned');
+      const openPanel = document.getElementById('tab-open');
+      if (tab === 'open') {
+        assignedPanel.classList.add('hidden');
+        openPanel.classList.remove('hidden');
+      } else {
+        openPanel.classList.add('hidden');
+        assignedPanel.classList.remove('hidden');
+        document.querySelectorAll('.shift-card').forEach(card => {
+          const s = card.dataset.status;
+          const isHist = (s === 'COMPLETED' || s === 'CANCELLED');
+          card.style.display = (tab === 'history' ? isHist : !isHist) ? '' : 'none';
+        });
+      }
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      const firstBtn = document.querySelector('.shift-tab');
+      if (firstBtn) switchShiftTab('assigned', firstBtn);
+    });
   </script>
 
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>

@@ -47,7 +47,7 @@
 
     <div class="space-y-6">
       <!-- Trên: Form tạo / sửa tài khoản Caregiver -->
-      <form id="caregiverForm" action="${pageContext.request.contextPath}/manager/caregivers" method="POST" autocomplete="off"
+      <form id="caregiverForm" action="${pageContext.request.contextPath}/manager/caregivers" method="POST" enctype="multipart/form-data" autocomplete="off"
             class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
         <input type="hidden" id="cgFormAction" name="action" value="create" />
         <input type="hidden" id="caregiverIdInput" name="caregiverId" value="" />
@@ -115,9 +115,9 @@
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Mã số chứng chỉ hành nghề <span class="text-red-500">*</span></label>
-            <input id="cgLicenseNumber" type="text" name="licenseNumber" required placeholder="CCHN-DD-2026-..."
-                   class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Upload chứng chỉ hành nghề (PDF/Ảnh)</label>
+            <input id="cgLicenseFile" type="file" name="licenseFile" accept=".pdf,.jpg,.jpeg,.png"
+                   class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100" />
           </div>
 
           <div>
@@ -194,7 +194,15 @@
                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-50 text-brand-700">
                           ${cg.experienceYears} năm KN
                         </span>
-                        <div class="text-xs text-slate-500 mt-1 font-mono">${cg.licenseNumber}</div>
+                        <c:if test="${not empty cg.licenseFileUrl}">
+                          <a href="${pageContext.request.contextPath}${cg.licenseFileUrl}" target="_blank"
+                             class="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline mt-1">
+                            <i class="fa-solid fa-file-arrow-down"></i> Xem chứng chỉ
+                          </a>
+                        </c:if>
+                        <c:if test="${empty cg.licenseFileUrl && not empty cg.licenseNumber}">
+                          <div class="text-xs text-slate-500 mt-1 font-mono">${cg.licenseNumber}</div>
+                        </c:if>
                       </td>
                       <td class="px-5 py-4 align-top">
                         <c:choose>

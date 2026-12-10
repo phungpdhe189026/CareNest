@@ -26,9 +26,9 @@ public class CaregiverManagementDAO {
     public int createCaregiverAccount(User user, Caregiver caregiver, List<Integer> serviceIds) throws SQLException {
         String insertUserSql = "INSERT INTO Users (phone, email, password_hash, full_name, role, status) "
                 + "VALUES (?, ?, ?, ?, 'CAREGIVER', 'ACTIVE')";
-        String insertCaregiverSql = "INSERT INTO Caregivers (caregiver_id, gender, age, bio, experience_years, license_number, "
+        String insertCaregiverSql = "INSERT INTO Caregivers (caregiver_id, gender, age, bio, experience_years, license_number, license_file_url, "
                 + "license_expiry_date, base_address, base_lat, base_lng, is_available) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
         String insertCsSql = "INSERT INTO CaregiverServices (caregiver_id, service_id) VALUES (?, ?)";
 
         try (Connection conn = DbContext.getConnection()) {
@@ -60,10 +60,11 @@ public class CaregiverManagementDAO {
                     psCg.setString(4, caregiver.getBio());
                     psCg.setInt(5, caregiver.getExperienceYears());
                     psCg.setString(6, caregiver.getLicenseNumber());
-                    psCg.setDate(7, Date.valueOf(caregiver.getLicenseExpiryDate()));
-                    psCg.setString(8, caregiver.getBaseAddress());
-                    psCg.setDouble(9, caregiver.getBaseLat());
-                    psCg.setDouble(10, caregiver.getBaseLng());
+                    psCg.setString(7, caregiver.getLicenseFileUrl());
+                    psCg.setDate(8, Date.valueOf(caregiver.getLicenseExpiryDate()));
+                    psCg.setString(9, caregiver.getBaseAddress());
+                    psCg.setDouble(10, caregiver.getBaseLat());
+                    psCg.setDouble(11, caregiver.getBaseLng());
                     psCg.executeUpdate();
                 }
 
@@ -125,7 +126,7 @@ public class CaregiverManagementDAO {
                 ? "UPDATE Users SET full_name = ?, phone = ?, email = ?, password_hash = ? WHERE user_id = ?"
                 : "UPDATE Users SET full_name = ?, phone = ?, email = ? WHERE user_id = ?";
         String updateCgSql = "UPDATE Caregivers SET gender = ?, age = ?, bio = ?, experience_years = ?, "
-                + "license_number = ?, license_expiry_date = ?, base_address = ? WHERE caregiver_id = ?";
+                + "license_number = ?, license_file_url = COALESCE(?, license_file_url), license_expiry_date = ?, base_address = ? WHERE caregiver_id = ?";
         String deleteCsSql = "DELETE FROM CaregiverServices WHERE caregiver_id = ?";
         String insertCsSql = "INSERT INTO CaregiverServices (caregiver_id, service_id) VALUES (?, ?)";
 
@@ -155,9 +156,10 @@ public class CaregiverManagementDAO {
                     psCg.setString(3, caregiver.getBio());
                     psCg.setInt(4, caregiver.getExperienceYears());
                     psCg.setString(5, caregiver.getLicenseNumber());
-                    psCg.setDate(6, Date.valueOf(caregiver.getLicenseExpiryDate()));
-                    psCg.setString(7, caregiver.getBaseAddress());
-                    psCg.setInt(8, user.getUserId());
+                    psCg.setString(6, caregiver.getLicenseFileUrl());
+                    psCg.setDate(7, Date.valueOf(caregiver.getLicenseExpiryDate()));
+                    psCg.setString(8, caregiver.getBaseAddress());
+                    psCg.setInt(9, user.getUserId());
                     psCg.executeUpdate();
                 }
 
@@ -217,7 +219,7 @@ public class CaregiverManagementDAO {
 
     public List<Map<String, Object>> getAllCaregiversSummary() throws SQLException {
         String sql = "SELECT u.user_id, u.full_name, u.phone, u.email, c.gender, c.age, c.bio, "
-                + "c.experience_years, c.license_number, c.license_expiry_date, c.base_address, "
+                + "c.experience_years, c.license_number, c.license_file_url, c.license_expiry_date, c.base_address, "
                 + "c.is_available, c.rating_avg, c.total_reviews, "
                 + "GROUP_CONCAT(s.service_name SEPARATOR ', ') AS services, "
                 + "GROUP_CONCAT(cs.service_id SEPARATOR ',') AS service_ids "
@@ -227,7 +229,7 @@ public class CaregiverManagementDAO {
                 + "LEFT JOIN Services s ON cs.service_id = s.service_id "
                 + "WHERE u.role = 'CAREGIVER' "
                 + "GROUP BY u.user_id, u.full_name, u.phone, u.email, c.gender, c.age, c.bio, "
-                + "c.experience_years, c.license_number, c.license_expiry_date, c.base_address, "
+                + "c.experience_years, c.license_number, c.license_file_url, c.license_expiry_date, c.base_address, "
                 + "c.is_available, c.rating_avg, c.total_reviews "
                 + "ORDER BY u.user_id DESC";
         List<Map<String, Object>> list = new ArrayList<>();
@@ -245,6 +247,7 @@ public class CaregiverManagementDAO {
                 row.put("bio", rs.getString("bio"));
                 row.put("experienceYears", rs.getInt("experience_years"));
                 row.put("licenseNumber", rs.getString("license_number"));
+                row.put("licenseFileUrl", rs.getString("license_file_url"));
                 Date expiry = rs.getDate("license_expiry_date");
                 row.put("licenseExpiryDate", expiry != null ? expiry.toString() : "");
                 row.put("baseAddress", rs.getString("base_address"));

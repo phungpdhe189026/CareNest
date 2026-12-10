@@ -26,6 +26,8 @@ public class CaregiverViewController extends HttpServlet {
         }
         try {
             request.setAttribute("shifts", shiftDAO.getShiftsByCaregiverId(user.getUserId()));
+            request.setAttribute("openFutureBookings", shiftDAO.getOpenFutureBookings());
+            request.setAttribute("nowMillis", System.currentTimeMillis());
         } catch (SQLException e) {
             throw new ServletException("Failed to load caregiver shifts", e);
         }

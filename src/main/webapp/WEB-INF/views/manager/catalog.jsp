@@ -50,6 +50,16 @@
       </div>
     </c:if>
 
+    <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit">
+      <button type="button" onclick="switchCatalogTab('categories', this)" class="cat-tab px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm">
+        <i class="fa-solid fa-folder-tree mr-1.5"></i> Danh mục
+      </button>
+      <button type="button" onclick="switchCatalogTab('services', this)" class="cat-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
+        <i class="fa-solid fa-hand-holding-medical mr-1.5"></i> Dịch vụ
+      </button>
+    </div>
+
+    <div id="catalog-tab-categories" class="space-y-6">
     <!-- 1. Quản lý Danh mục -->
     <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
       <h2 class="text-lg font-bold text-slate-900">1. Danh mục dịch vụ</h2>
@@ -103,6 +113,9 @@
       </form>
     </div>
 
+    </div>
+
+    <div id="catalog-tab-services" class="hidden space-y-6">
     <!-- 2. Tạo / Sửa Dịch vụ -->
     <form id="serviceForm" action="${pageContext.request.contextPath}/manager/services" method="POST"
           class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
@@ -214,7 +227,18 @@
         </tbody>
       </table>
     </div>
+  </div>
   </main>
+  <script>
+    function switchCatalogTab(tab, btn) {
+      document.querySelectorAll('.cat-tab').forEach(b => {
+        b.className = 'cat-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      });
+      btn.className = 'cat-tab px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm';
+      document.getElementById('catalog-tab-categories').classList.toggle('hidden', tab !== 'categories');
+      document.getElementById('catalog-tab-services').classList.toggle('hidden', tab !== 'services');
+    }
+  </script>
 
   <!-- Modal Sửa Dịch vụ -->
   <div id="editServiceModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"

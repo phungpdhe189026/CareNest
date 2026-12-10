@@ -8,6 +8,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -56,22 +57,108 @@ public class ShiftDAO {
         return list;
     }
 
+    public List<CaregiverShiftDTO> getOpenFutureBookings() throws SQLException {
+        String sql = "SELECT b.booking_id, b.booking_code, b.booking_status, b.payment_method, b.payment_status, "
+                + "b.start_time, b.end_time, b.pickup_address, s.service_name AS service_name, "
+                + "r.full_name AS recipient_name, r.gender AS recipient_gender, "
+                + "TIMESTAMPDIFF(YEAR, r.dob, CURDATE()) AS recipient_age, "
+                + "r.chronic_conditions, r.health_notes "
+                + "FROM Bookings b "
+                + "JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
+                + "JOIN Services s ON b.service_id = s.service_id "
+                + "WHERE b.caregiver_id IS NULL "
+                + "AND b.booking_status IN ('CONFIRMED', 'PENDING_PAYMENT') "
+                + "AND b.start_time > NOW() "
+                + "ORDER BY b.start_time ASC";
+        List<CaregiverShiftDTO> list = new ArrayList<>();
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                CaregiverShiftDTO dto = new CaregiverShiftDTO();
+                dto.setBookingId(rs.getInt("booking_id"));
+                dto.setBookingCode(rs.getString("booking_code"));
+                dto.setBookingStatus(rs.getString("booking_status"));
+                dto.setPaymentMethod(rs.getString("payment_method"));
+                dto.setPaymentStatus(rs.getString("payment_status"));
+                dto.setServiceName(rs.getString("service_name"));
+                dto.setStartTime(rs.getTimestamp("start_time"));
+                dto.setEndTime(rs.getTimestamp("end_time"));
+                dto.setPickupAddress(rs.getString("pickup_address"));
+                dto.setRecipientName(rs.getString("recipient_name"));
+                dto.setRecipientGender(rs.getString("recipient_gender"));
+                int age = rs.getInt("recipient_age");
+                dto.setRecipientAge(rs.wasNull() ? null : age);
+                dto.setChronicConditions(rs.getString("chronic_conditions"));
+                dto.setHealthNotes(rs.getString("health_notes"));
+                list.add(dto);
+            }
+        }
+        return list;
+    }
+
+    public boolean claimFutureBooking(int bookingId, int caregiverId) throws SQLException {
+        String timeSql = "SELECT start_time, end_time FROM Bookings WHERE booking_id = ? AND caregiver_id IS NULL AND booking_status IN ('CONFIRMED', 'PENDING_PAYMENT')";
+        String conflictSql = "SELECT 1 FROM Bookings WHERE caregiver_id = ? "
+                + "AND booking_status NOT IN ('CANCELLED', 'COMPLETED') "
+                + "AND start_time < DATE_ADD(?, INTERVAL 60 MINUTE) "
+                + "AND end_time > DATE_SUB(?, INTERVAL 60 MINUTE) LIMIT 1";
+        String claimSql = "UPDATE Bookings SET caregiver_id = ? WHERE booking_id = ? AND caregiver_id IS NULL";
+        try (Connection conn = DbContext.getConnection()) {
+            Timestamp startTime;
+            Timestamp endTime;
+            try (PreparedStatement ps = conn.prepareStatement(timeSql)) {
+                ps.setInt(1, bookingId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) return false;
+                    startTime = rs.getTimestamp("start_time");
+                    endTime = rs.getTimestamp("end_time");
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement(conflictSql)) {
+                ps.setInt(1, caregiverId);
+                ps.setTimestamp(2, endTime);
+                ps.setTimestamp(3, startTime);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) return false;
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement(claimSql)) {
+                ps.setInt(1, caregiverId);
+                ps.setInt(2, bookingId);
+                return ps.executeUpdate() > 0;
+            }
+        }
+    }
+
     public boolean cancelShiftByCaregiver(int bookingId, int caregiverId, String reason) throws SQLException {
-        String sql = "UPDATE Bookings SET booking_status = 'CANCELLED', cancel_reason = ?, cancelled_at = NOW() "
+        String releaseFutureSql = "UPDATE Bookings SET caregiver_id = NULL "
+                + "WHERE booking_id = ? AND caregiver_id = ? AND start_time > NOW() "
+                + "AND booking_status IN ('CONFIRMED', 'PENDING_PAYMENT')";
+        String cancelSql = "UPDATE Bookings SET booking_status = 'CANCELLED', cancel_reason = ?, cancelled_at = NOW() "
                 + "WHERE booking_id = ? AND caregiver_id = ? "
                 + "AND booking_status IN ('CONFIRMED', 'CHECKIN_PENDING_OVERRIDE', 'WAIT_REPLACEMENT_CONFIRM')";
-        try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, (reason != null && !reason.isBlank()) ? reason.trim() : "Caregiver yêu cầu hủy ca");
-            ps.setInt(2, bookingId);
-            ps.setInt(3, caregiverId);
-            return ps.executeUpdate() > 0;
+        try (Connection conn = DbContext.getConnection()) {
+            try (PreparedStatement ps = conn.prepareStatement(releaseFutureSql)) {
+                ps.setInt(1, bookingId);
+                ps.setInt(2, caregiverId);
+                if (ps.executeUpdate() > 0) {
+                    return true;
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement(cancelSql)) {
+                ps.setString(1, (reason != null && !reason.isBlank()) ? reason.trim() : "Caregiver yêu cầu hủy ca");
+                ps.setInt(2, bookingId);
+                ps.setInt(3, caregiverId);
+                return ps.executeUpdate() > 0;
+            }
         }
     }
 
     public boolean startService(int bookingId, int caregiverId) throws SQLException {
         String sql = "UPDATE Bookings SET booking_status = 'IN_PROGRESS', checkin_time = NOW() "
                 + "WHERE booking_id = ? AND caregiver_id = ? "
+                + "AND start_time <= NOW() "
                 + "AND booking_status IN ('CONFIRMED', 'CHECKIN_PENDING_OVERRIDE')";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {

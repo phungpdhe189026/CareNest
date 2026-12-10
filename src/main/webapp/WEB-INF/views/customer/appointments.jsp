@@ -41,6 +41,15 @@
       </div>
     </c:if>
 
+    <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit">
+      <button type="button" onclick="filterAppointments('ALL', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-brand-700 shadow-sm">Tất cả</button>
+      <button type="button" onclick="filterAppointments('PENDING_PAYMENT', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">Chờ thanh toán</button>
+      <button type="button" onclick="filterAppointments('CONFIRMED', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">Đã xác nhận</button>
+      <button type="button" onclick="filterAppointments('IN_PROGRESS', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">Đang thực hiện</button>
+      <button type="button" onclick="filterAppointments('COMPLETED', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">Hoàn thành</button>
+      <button type="button" onclick="filterAppointments('CANCELLED', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">Đã hủy</button>
+    </div>
+
     <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
       <c:choose>
         <c:when test="${empty bookings}">
@@ -55,7 +64,7 @@
         <c:otherwise>
           <div class="space-y-4">
             <c:forEach var="b" items="${bookings}">
-              <div class="rounded-2xl border border-slate-200 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-brand-300 transition">
+              <div data-status="${b.bookingStatus}" class="appt-card rounded-2xl border border-slate-200 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:border-brand-300 transition">
                 <div class="space-y-1.5">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">${b.bookingCode}</span>
@@ -102,15 +111,6 @@
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                   <c:if test="${b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'PENDING_PAYMENT'}">
-                    <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
-                      <input type="hidden" name="action" value="change_caregiver" />
-                      <input type="hidden" name="from" value="appointments" />
-                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
-                      <button type="submit"
-                              class="px-3.5 py-2 rounded-xl border border-brand-300 text-brand-700 hover:bg-brand-50 text-xs font-semibold transition">
-                        <i class="fa-solid fa-rotate mr-1"></i> Đổi Caregiver khác
-                      </button>
-                    </form>
                     <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
                           onsubmit="return confirm('Bạn có chắc chắn muốn hủy booking ${b.bookingCode}?');">
                       <input type="hidden" name="action" value="cancel" />
@@ -131,6 +131,23 @@
     </div>
   </main>
 
+  <script>
+    function filterAppointments(status, btn) {
+      document.querySelectorAll('.appt-tab').forEach(b => {
+        b.className = 'appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      });
+      btn.className = 'appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-brand-700 shadow-sm';
+      const inProgressSet = ['IN_PROGRESS', 'CHECKIN_PENDING_OVERRIDE', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT'];
+      const confirmedSet = ['CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM'];
+      document.querySelectorAll('.appt-card').forEach(card => {
+        const s = card.dataset.status;
+        let show = status === 'ALL' || s === status;
+        if (status === 'IN_PROGRESS') show = inProgressSet.includes(s);
+        if (status === 'CONFIRMED') show = confirmedSet.includes(s);
+        card.style.display = show ? '' : 'none';
+      });
+    }
+  </script>
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>
 </body>
 </html>

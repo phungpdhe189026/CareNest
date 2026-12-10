@@ -51,6 +51,9 @@
       </div>
     </c:if>
 
+    <%-- Đặt cùng nút gọi SOS ở góc dưới bên trái trên dashboard. --%>
+    <%@ include file="/WEB-INF/jspf/sos-call-button.jspf" %>
+
     <!-- Role Workspace Modules -->
     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
       <c:if test="${sessionScope.currentUser.role == 'ELDERLY' or sessionScope.currentUser.role == 'FAMILY'}">
