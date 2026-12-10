@@ -58,6 +58,16 @@
         <i class="fa-solid fa-star mr-1.5"></i> Cảm ơn bạn đã gửi đánh giá!
       </div>
     </c:if>
+    <c:if test="${param.checkinApproved == '1'}">
+      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+        <i class="fa-solid fa-circle-check mr-1.5"></i> Đã xác nhận Điều dưỡng đến nơi! Ca chăm sóc chính thức bắt đầu.
+      </div>
+    </c:if>
+    <c:if test="${param.checkinApproved == '0'}">
+      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800 font-medium">
+        <i class="fa-solid fa-circle-exclamation mr-1.5"></i> Không thể xác nhận Check-in lúc này (có thể ca đã bắt đầu hoặc điều dưỡng đang vướng ca khác).
+      </div>
+    </c:if>
 
     <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit">
       <button type="button" onclick="filterAppointments('ALL', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-brand-700 shadow-sm">Tất cả</button>
@@ -94,6 +104,7 @@
                         <c:when test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">Đang quét Điều dưỡng</c:when>
                         <c:when test="${b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT'}">Chờ Điều dưỡng nhận lịch</c:when>
                         <c:when test="${b.bookingStatus == 'CONFIRMED'}">Đã có Điều dưỡng</c:when>
+                        <c:when test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">Điều dưỡng chờ xác nhận đến nơi</c:when>
                         <c:when test="${b.bookingStatus == 'IN_PROGRESS'}">Đang chăm sóc (Đã Check-in)</c:when>
                         <c:when test="${b.bookingStatus == 'PENDING_FINAL_PAYMENT'}">Chờ khách thanh toán sau ca</c:when>
                         <c:when test="${b.bookingStatus == 'READY_TO_CHECKOUT'}">Đã thanh toán — Chờ Điều dưỡng Check-out</c:when>
@@ -129,6 +140,14 @@
                           <span><strong>Kinh nghiệm:</strong> ${b.caregiverExp} năm</span>
                           <span><strong>Đánh giá:</strong> ★ ${b.caregiverRating}</span>
                         </div>
+                        <c:if test="${(b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE') && not empty b.evvOtp}">
+                          <div class="mt-2 inline-flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-emerald-900">
+                            <i class="fa-solid fa-key text-emerald-600"></i>
+                            <span>Mã EVV OTP Check-in:</span>
+                            <strong class="font-mono text-sm tracking-widest text-emerald-700"><c:out value="${b.evvOtp}" /></strong>
+                            <span class="text-[11px] text-emerald-700">(Đọc cho Điều dưỡng khi đến nơi nếu GPS bị lệch)</span>
+                          </div>
+                        </c:if>
                       </c:when>
                       <c:when test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">
                         <span class="text-amber-700 font-medium">
@@ -183,6 +202,16 @@
                     </form>
                   </c:if>
 
+                  <c:if test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
+                    <form action="${pageContext.request.contextPath}/customer/checkin-approve" method="POST">
+                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
+                      <button type="submit"
+                              class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                        <i class="fa-solid fa-user-check mr-1"></i> Xác nhận Điều dưỡng đã đến
+                      </button>
+                    </form>
+                  </c:if>
+
                   <c:if test="${b.bookingStatus == 'CONFIRMED'}">
                     <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
                       <input type="hidden" name="action" value="change_caregiver" />
@@ -230,8 +259,8 @@
       });
       btn.className = 'appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-brand-700 shadow-sm';
       const waitingSet = ['PENDING_PAYMENT', 'SEARCHING_CAREGIVER', 'WAIT_CAREGIVER_ACCEPT'];
-      const inProgressSet = ['IN_PROGRESS', 'CHECKIN_PENDING_OVERRIDE', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT'];
-      const confirmedSet = ['CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM'];
+      const inProgressSet = ['IN_PROGRESS', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT'];
+      const confirmedSet = ['CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM', 'CHECKIN_PENDING_OVERRIDE'];
       document.querySelectorAll('.appt-card').forEach(card => {
         const s = card.dataset.status;
         let show = status === 'ALL' || s === status;

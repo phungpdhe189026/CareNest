@@ -5,6 +5,7 @@ import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.entity.Booking;
 import com.carenest.common.entity.CareRecipient;
 import com.carenest.common.entity.Service;
+import com.carenest.common.util.GeoUtil;
 import com.carenest.management.dao.ServiceDAO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -155,8 +156,11 @@ public class BookingController extends HttpServlet {
         }
         String pickupAddress = request.getParameter("pickupAddress");
         b.setPickupAddress(pickupAddress != null && !pickupAddress.isBlank() ? pickupAddress.trim() : recipient.getAddress());
-        b.setPickupLat(recipient.getLat());
-        b.setPickupLng(recipient.getLng());
+        Double reqLat = GeoUtil.parseCoordinate(request.getParameter("pickupLat"));
+        Double reqLng = GeoUtil.parseCoordinate(request.getParameter("pickupLng"));
+        boolean hasBrowserGps = GeoUtil.isValidCoordinates(reqLat, reqLng);
+        b.setPickupLat(hasBrowserGps ? reqLat : recipient.getLat());
+        b.setPickupLng(hasBrowserGps ? reqLng : recipient.getLng());
         b.setTotalAmount(service.getBasePrice());
         String paymentMethod = request.getParameter("paymentMethod");
         if (!"PAY_NOW".equals(paymentMethod) && !"PAY_LATER".equals(paymentMethod)) {

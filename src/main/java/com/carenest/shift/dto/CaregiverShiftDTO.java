@@ -18,6 +18,8 @@ public class CaregiverShiftDTO {
     private Timestamp endTime;
     private Timestamp searchExpiresAt;
     private String pickupAddress;
+    private Double pickupLat;
+    private Double pickupLng;
     private String recipientName;
     private String recipientGender;
     private Integer recipientAge;
@@ -114,6 +116,22 @@ public class CaregiverShiftDTO {
 
     public void setPickupAddress(String pickupAddress) {
         this.pickupAddress = pickupAddress;
+    }
+
+    public Double getPickupLat() {
+        return pickupLat;
+    }
+
+    public void setPickupLat(Double pickupLat) {
+        this.pickupLat = pickupLat;
+    }
+
+    public Double getPickupLng() {
+        return pickupLng;
+    }
+
+    public void setPickupLng(Double pickupLng) {
+        this.pickupLng = pickupLng;
     }
 
     public String getRecipientName() {

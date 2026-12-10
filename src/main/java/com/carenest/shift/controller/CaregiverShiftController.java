@@ -2,6 +2,7 @@ package com.carenest.shift.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.common.entity.PostShiftReport;
+import com.carenest.common.util.GeoUtil;
 import com.carenest.shift.dao.ShiftDAO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -36,8 +37,19 @@ public class CaregiverShiftController extends HttpServlet {
             if ("toggle_online".equals(action)) {
                 boolean online = "true".equalsIgnoreCase(request.getParameter("online"))
                         || "1".equals(request.getParameter("online"));
-                shiftDAO.setCaregiverOnline(user.getUserId(), online);
-                response.sendRedirect(baseRedirect + "?online=" + (online ? "1" : "0"));
+                Double lat = GeoUtil.parseCoordinate(request.getParameter("lat"));
+                Double lng = GeoUtil.parseCoordinate(request.getParameter("lng"));
+                shiftDAO.setCaregiverOnline(user.getUserId(), online, lat, lng);
+                String gpsFlag = (online && GeoUtil.isValidCoordinates(lat, lng)) ? "&gpsUpdated=1" : "";
+                response.sendRedirect(baseRedirect + "?online=" + (online ? "1" : "0") + gpsFlag);
+                return;
+            }
+            if ("update_location".equals(action)) {
+                Double lat = GeoUtil.parseCoordinate(request.getParameter("lat"));
+                Double lng = GeoUtil.parseCoordinate(request.getParameter("lng"));
+                boolean updated = GeoUtil.isValidCoordinates(lat, lng)
+                        && shiftDAO.updateCaregiverLocation(user.getUserId(), lat, lng);
+                response.sendRedirect(baseRedirect + "?gpsUpdated=" + (updated ? "1" : "0"));
                 return;
             }
 
@@ -50,8 +62,8 @@ public class CaregiverShiftController extends HttpServlet {
                     response.sendRedirect(baseRedirect + "?acceptError=" + result);
                 }
             } else if ("start".equals(action)) {
-                boolean ok = shiftDAO.startService(bookingId, user.getUserId());
-                response.sendRedirect(baseRedirect + "?started=" + (ok ? "1" : "0"));
+                // Route all check-in requests through EVV GPS/OTP verification.
+                response.sendRedirect(request.getContextPath() + "/caregiver/checkin?bookingId=" + bookingId);
             } else if ("cancel".equals(action)) {
                 String reason = request.getParameter("cancelReason");
                 boolean ok = shiftDAO.cancelShiftByCaregiver(bookingId, user.getUserId(), reason);

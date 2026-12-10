@@ -3,6 +3,8 @@ package com.carenest.booking.dao;
 import com.carenest.common.DbContext;
 import com.carenest.common.entity.Booking;
 import com.carenest.common.entity.CareRecipient;
+import com.carenest.common.util.GeoUtil;
+import com.carenest.common.util.OtpUtil;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -38,13 +40,7 @@ public class BookingDAO {
      * Great-circle Haversine distance in kilometers.
      */
     public static double computeHaversineKm(double lat1, double lng1, double lat2, double lng2) {
-        double earthRadiusKm = 6371.0;
-        double dLat = Math.toRadians(lat2 - lat1);
-        double dLng = Math.toRadians(lng2 - lng1);
-        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-        return earthRadiusKm * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        return GeoUtil.distanceKm(lat1, lng1, lat2, lng2);
     }
 
     public CareRecipient getRecipientByElderlyUser(int elderlyUserId) throws SQLException {
@@ -261,6 +257,7 @@ public class BookingDAO {
                 String targetStatus = scanNow ? "SEARCHING_CAREGIVER" : "WAIT_CAREGIVER_ACCEPT";
 
                 String resetSql = "UPDATE Bookings SET caregiver_id = NULL, accepted_at = NULL, "
+                        + "evv_otp = NULL, checkin_method = NULL, checkin_time = NULL, checkin_lat = NULL, checkin_lng = NULL, "
                         + "booking_status = ?, search_expires_at = ? WHERE booking_id = ?";
                 try (PreparedStatement psUp = conn.prepareStatement(resetSql)) {
                     psUp.setString(1, targetStatus);
@@ -421,20 +418,23 @@ public class BookingDAO {
     public List<Map<String, Object>> getBookingsByUser(int userId) throws SQLException {
         String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, b.payment_method, b.payment_status, "
                 + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.total_amount, b.cancel_reason, "
+                + "b.evv_otp, b.checkin_method, b.checkin_time, "
                 + "s.service_name, b.caregiver_id, u.full_name AS caregiver_name, u.phone AS caregiver_phone, "
                 + "c.rating_avg AS caregiver_rating, c.gender AS caregiver_gender, c.age AS caregiver_age, "
                 + "c.experience_years AS caregiver_exp, c.license_number AS caregiver_license, c.base_address AS caregiver_address "
                 + "FROM Bookings b "
                 + "JOIN Services s ON b.service_id = s.service_id "
+                + "JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
                 + "LEFT JOIN Caregivers c ON b.caregiver_id = c.caregiver_id "
                 + "LEFT JOIN Users u ON c.caregiver_id = u.user_id "
-                + "WHERE b.creator_user_id = ? OR b.payer_user_id = ? "
+                + "WHERE b.creator_user_id = ? OR b.payer_user_id = ? OR r.elderly_user_id = ? "
                 + "ORDER BY b.created_at DESC";
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, userId);
             ps.setInt(2, userId);
+            ps.setInt(3, userId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new HashMap<>();
@@ -451,6 +451,10 @@ public class BookingDAO {
                     row.put("pickupAddress", rs.getString("pickup_address"));
                     row.put("totalAmount", rs.getBigDecimal("total_amount"));
                     row.put("cancelReason", rs.getString("cancel_reason"));
+                    row.put("evvOtp", rs.getString("evv_otp"));
+                    row.put("checkinMethod", rs.getString("checkin_method"));
+                    Timestamp ci = rs.getTimestamp("checkin_time");
+                    row.put("checkinTime", ci != null ? ci.toLocalDateTime().toString().replace('T', ' ') : null);
                     row.put("serviceName", rs.getString("service_name"));
                     row.put("caregiverId", rs.getObject("caregiver_id"));
                     row.put("caregiverName", rs.getString("caregiver_name"));
@@ -549,12 +553,15 @@ public class BookingDAO {
         Map<String, Object> best = candidates.get(0);
         int caregiverId = (Integer) best.get("caregiverId");
 
+        String evvOtp = OtpUtil.generateSixDigitOtp();
         String assignSql = "UPDATE Bookings "
-                + "SET caregiver_id = ?, booking_status = 'CONFIRMED', accepted_at = NOW() "
+                + "SET caregiver_id = ?, booking_status = 'CONFIRMED', accepted_at = NOW(), "
+                + "    evv_otp = COALESCE(evv_otp, ?) "
                 + "WHERE booking_id = ? AND caregiver_id IS NULL AND booking_status = 'SEARCHING_CAREGIVER'";
         try (PreparedStatement psAssign = conn.prepareStatement(assignSql)) {
             psAssign.setInt(1, caregiverId);
-            psAssign.setInt(2, bookingId);
+            psAssign.setString(2, evvOtp);
+            psAssign.setInt(3, bookingId);
             if (psAssign.executeUpdate() > 0) {
                 return best;
             }

@@ -4,6 +4,9 @@ import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.DbContext;
 import com.carenest.common.entity.PostShiftReport;
 import com.carenest.common.entity.Review;
+import com.carenest.common.util.GeoUtil;
+import com.carenest.common.util.OtpUtil;
+import com.carenest.shift.dto.CaregiverLocationDTO;
 import com.carenest.shift.dto.CaregiverShiftDTO;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -41,14 +44,83 @@ public class ShiftDAO {
     }
 
     public boolean setCaregiverOnline(int caregiverId, boolean online) throws SQLException {
-        String sql = "UPDATE Caregivers SET is_online = ?, location_updated_at = NOW() "
-                + "WHERE caregiver_id = ? AND is_available = 1";
+        return setCaregiverOnline(caregiverId, online, null, null);
+    }
+
+    /**
+     * Updates a caregiver's online flag and, when going online with valid browser GPS coordinates,
+     * saves {@code current_lat} and {@code current_lng} for instant proximity matching.
+     */
+    public boolean setCaregiverOnline(int caregiverId, boolean online, Double lat, Double lng) throws SQLException {
+        boolean hasCoords = online && GeoUtil.isValidCoordinates(lat, lng);
+        String sql = hasCoords
+                ? "UPDATE Caregivers SET is_online = ?, current_lat = ?, current_lng = ?, location_updated_at = NOW() "
+                    + "WHERE caregiver_id = ? AND is_available = 1"
+                : "UPDATE Caregivers SET is_online = ?, location_updated_at = NOW() "
+                    + "WHERE caregiver_id = ? AND is_available = 1";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setBoolean(1, online);
-            ps.setInt(2, caregiverId);
+            if (hasCoords) {
+                ps.setDouble(2, lat);
+                ps.setDouble(3, lng);
+                ps.setInt(4, caregiverId);
+            } else {
+                ps.setInt(2, caregiverId);
+            }
             return ps.executeUpdate() > 0;
         }
+    }
+
+    /**
+     * Refreshes an online caregiver's current GPS coordinates without toggling offline.
+     */
+    public boolean updateCaregiverLocation(int caregiverId, double lat, double lng) throws SQLException {
+        if (!GeoUtil.isValidCoordinates(lat, lng)) {
+            return false;
+        }
+        String sql = "UPDATE Caregivers SET current_lat = ?, current_lng = ?, location_updated_at = NOW() "
+                + "WHERE caregiver_id = ? AND is_available = 1";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setDouble(1, lat);
+            ps.setDouble(2, lng);
+            ps.setInt(3, caregiverId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /**
+     * Loads a caregiver's current live GPS (if updated) and registered base location for map display.
+     */
+    public CaregiverLocationDTO getCaregiverLocationInfo(int caregiverId) throws SQLException {
+        String sql = "SELECT base_address, base_lat, base_lng, current_lat, current_lng, location_updated_at "
+                + "FROM Caregivers WHERE caregiver_id = ?";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    CaregiverLocationDTO dto = new CaregiverLocationDTO();
+                    dto.setBaseAddress(rs.getString("base_address"));
+                    dto.setBaseLat(rs.getDouble("base_lat"));
+                    dto.setBaseLng(rs.getDouble("base_lng"));
+                    Object curLat = rs.getObject("current_lat");
+                    Object curLng = rs.getObject("current_lng");
+                    Double cLat = curLat != null ? ((Number) curLat).doubleValue() : null;
+                    Double cLng = curLng != null ? ((Number) curLng).doubleValue() : null;
+                    dto.setCurrentLat(cLat);
+                    dto.setCurrentLng(cLng);
+                    boolean live = GeoUtil.isValidCoordinates(cLat, cLng);
+                    dto.setLiveGps(live);
+                    dto.setEffectiveLat(live ? cLat : dto.getBaseLat());
+                    dto.setEffectiveLng(live ? cLng : dto.getBaseLng());
+                    dto.setLocationUpdatedAt(rs.getTimestamp("location_updated_at"));
+                    return dto;
+                }
+            }
+        }
+        return null;
     }
 
     public boolean isCaregiverBusyWithShift(int caregiverId) throws SQLException {
@@ -59,7 +131,8 @@ public class ShiftDAO {
 
     public List<CaregiverShiftDTO> getShiftsByCaregiverId(int caregiverId) throws SQLException {
         String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, b.payment_method, b.payment_status, "
-                + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.total_amount, b.caregiver_payout, "
+                + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.pickup_lat, b.pickup_lng, "
+                + "b.total_amount, b.caregiver_payout, "
                 + "s.service_name, r.full_name AS recipient_name, r.gender AS recipient_gender, "
                 + "TIMESTAMPDIFF(YEAR, r.dob, CURDATE()) AS recipient_age, "
                 + "r.chronic_conditions, r.health_notes, "
@@ -264,13 +337,16 @@ public class ShiftDAO {
                     return "schedule_conflict";
                 }
 
-                String claimSql = "UPDATE Bookings SET caregiver_id = ?, booking_status = 'CONFIRMED', accepted_at = NOW() "
+                String evvOtp = OtpUtil.generateSixDigitOtp();
+                String claimSql = "UPDATE Bookings SET caregiver_id = ?, booking_status = 'CONFIRMED', accepted_at = NOW(), "
+                        + "evv_otp = COALESCE(evv_otp, ?) "
                         + "WHERE booking_id = ? AND caregiver_id IS NULL "
                         + "  AND booking_status IN ('SEARCHING_CAREGIVER', 'WAIT_CAREGIVER_ACCEPT')";
                 int rows;
                 try (PreparedStatement psClaim = conn.prepareStatement(claimSql)) {
                     psClaim.setInt(1, caregiverId);
-                    psClaim.setInt(2, bookingId);
+                    psClaim.setString(2, evvOtp);
+                    psClaim.setInt(3, bookingId);
                     rows = psClaim.executeUpdate();
                 }
                 if (rows == 0) {
@@ -542,6 +618,10 @@ public class ShiftDAO {
         dto.setEndTime(rs.getTimestamp("end_time"));
         dto.setSearchExpiresAt(rs.getTimestamp("search_expires_at"));
         dto.setPickupAddress(rs.getString("pickup_address"));
+        Object pLat = rs.getObject("pickup_lat");
+        Object pLng = rs.getObject("pickup_lng");
+        dto.setPickupLat(pLat != null ? ((Number) pLat).doubleValue() : null);
+        dto.setPickupLng(pLng != null ? ((Number) pLng).doubleValue() : null);
         dto.setTotalAmount(rs.getBigDecimal("total_amount"));
         dto.setCaregiverPayout(rs.getBigDecimal("caregiver_payout"));
         dto.setRecipientName(rs.getString("recipient_name"));
