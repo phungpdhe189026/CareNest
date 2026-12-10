@@ -24,14 +24,26 @@
     </c:if>
 
     <c:choose>
-      <c:when test="${booking.bookingStatus == 'SEARCHING_CAREGIVER'}">
-        <div class="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-4 text-amber-900 flex items-center gap-3">
-          <i class="fa-solid fa-satellite-dish text-2xl text-amber-600 animate-pulse"></i>
+      <c:when test="${booking.bookingStatus == 'CANCELLED'}">
+        <div id="caregiverLoadingBox" class="rounded-2xl bg-slate-50 border border-slate-200 p-6 flex items-center gap-3 text-sm text-slate-600">
+          <i class="fa-solid fa-circle-notch fa-spin text-brand-600 text-lg"></i>
+          <span class="font-medium">Hệ thống đang tìm kiếm và phân công Caregiver phù hợp nhất cho bạn...</span>
+        </div>
+        <div id="caregiverCancelBox" class="hidden rounded-2xl bg-rose-50 border border-rose-200 px-5 py-4 text-rose-900 flex items-center gap-3">
+          <i class="fa-solid fa-circle-xmark text-2xl text-rose-600"></i>
           <div>
-            <h2 class="text-base font-extrabold">Đang quét tìm Điều dưỡng trực tuyến quanh bạn...</h2>
-            <p class="text-xs text-amber-800 mt-0.5">Hệ thống liên tục kiểm tra các Điều dưỡng đang Online và vừa hoàn thành Check-out ca cũ. Vui lòng chờ hoặc nhấn Quét lại.</p>
+            <h2 class="text-base font-extrabold">Hiện tại không có Caregiver sẵn làm dịch vụ đó</h2>
+            <p class="text-xs text-rose-800 mt-0.5">Đơn của bạn đã bị hủy. Vui lòng thử đặt lại sau.</p>
           </div>
         </div>
+        <script>
+          setTimeout(() => {
+            const loading = document.getElementById('caregiverLoadingBox');
+            const cancelBox = document.getElementById('caregiverCancelBox');
+            if (loading) loading.classList.add('hidden');
+            if (cancelBox) cancelBox.classList.remove('hidden');
+          }, 2000);
+        </script>
       </c:when>
       <c:when test="${booking.bookingStatus == 'WAIT_CAREGIVER_ACCEPT'}">
         <div class="rounded-2xl bg-sky-50 border border-sky-200 px-5 py-4 text-sky-900 flex items-center gap-3">

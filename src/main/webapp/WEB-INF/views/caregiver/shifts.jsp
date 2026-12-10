@@ -59,9 +59,10 @@
       </div>
     </div>
 
-    <!-- Thông báo thao tác -->
+    <!-- Thông báo thao tác (Toast Popup góc dưới bên trái) -->
+    <div id="shiftToastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none">
     <c:if test="${param.online == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800">
+      <div class="shift-toast pointer-events-auto shadow-lg rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800">
         <i class="fa-solid fa-circle-check mr-2"></i>Bạn đã bật <strong>Online</strong> — hệ thống đã đưa bạn vào danh sách sẵn sàng nhận đơn Đặt ngay!
       </div>
     </c:if>
@@ -127,10 +128,11 @@
       </div>
     </c:if>
     <c:if test="${param.checkoutError == '1'}">
-      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
+      <div class="shift-toast pointer-events-auto shadow-lg rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
         <i class="fa-solid fa-lock mr-2"></i>Chưa thể Check-out! Cần nộp Báo cáo sau ca và khách hàng phải hoàn tất thanh toán trước khi Check-out.
       </div>
     </c:if>
+    </div>
 
     <c:if test="${not empty caregiverLoc}">
       <section class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-3">
@@ -164,12 +166,12 @@
             </a>
             <button type="button" onclick="toggleCaregiverMap()" id="toggleMapBtn"
                     class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
-              Thu gọn bản đồ
+              Xem bản đồ
             </button>
           </div>
         </div>
 
-        <div id="caregiverMapPanel" class="space-y-2">
+        <div id="caregiverMapPanel" class="hidden space-y-2">
           <div id="caregiverLiveMap"
                class="carenest-map-frame w-full h-60 rounded-2xl border border-slate-200 overflow-hidden bg-slate-100"></div>
           <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-500">
@@ -206,7 +208,7 @@
         <i class="fa-solid fa-briefcase-medical mr-1.5"></i>Ca được phân công
       </button>
       <button type="button" onclick="switchShiftTab('open', this)" class="shift-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
-        <i class="fa-regular fa-calendar-check mr-1.5"></i>Chợ đơn (${openInstantJobs.size() + openScheduledJobs.size()})
+        <i class="fa-regular fa-calendar-check mr-1.5"></i>Chợ đơn (${openScheduledJobs.size()})
       </button>
       <button type="button" onclick="switchShiftTab('history', this)" class="shift-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
         <i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Lịch sử
@@ -337,7 +339,7 @@
                     </c:when>
 
                     <c:when test="${s.bookingStatus == 'PENDING_FINAL_PAYMENT'}">
-                      <div class="rounded-xl bg-orange-50 border border-orange-200 px-3 py-2.5 text-xs text-orange-800 font-semibold text-center">
+                      <div class="rounded-xl bg-orange-50 border border-orange-200 px-3 py-2 text-xs text-orange-800 font-semibold text-center">
                         <i class="fa-solid fa-hourglass-half mr-1"></i> Chờ khách thanh toán xong mới mở Check-out
                       </div>
                     </c:when>
@@ -352,6 +354,12 @@
                       </form>
                     </c:when>
                   </c:choose>
+                  <c:if test="${(s.bookingStatus == 'IN_PROGRESS' || s.bookingStatus == 'WAIT_REPORT' || s.bookingStatus == 'PENDING_FINAL_PAYMENT' || s.bookingStatus == 'READY_TO_CHECKOUT') && s.paymentStatus != 'PAID'}">
+                    <a href="${pageContext.request.contextPath}/payment/vnpay/create?bookingId=${s.bookingId}"
+                       class="w-full px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+                      <i class="fa-solid fa-credit-card"></i> Thanh toán
+                    </a>
+                  </c:if>
                 </div>
               </div>
             </c:forEach>
@@ -360,55 +368,9 @@
       </c:choose>
     </div>
 
-    <!-- Tab 2: Chợ đơn (Đặt ngay & Đặt trước) -->
-    <div id="tab-open" class="hidden grid lg:grid-cols-2 gap-6">
-      <!-- Cột 1: Đơn Đặt ngay đang quét -->
-      <section class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-extrabold text-slate-900">
-            <i class="fa-solid fa-bolt text-amber-500 mr-1.5"></i> Đơn Đặt ngay đang quét
-          </h2>
-          <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700">${openInstantJobs.size()} đơn</span>
-        </div>
-        <c:choose>
-          <c:when test="${!isOnline || isBusyWithShift}">
-            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-600">
-              ${isBusyWithShift ? 'Bạn đang trong ca làm (chưa Check-out) nên tạm dừng hiển thị đơn Đặt ngay.' : 'Hãy bật Online ở góc trên để quét và nhận các đơn Đặt ngay quanh khu vực của bạn.'}
-            </div>
-          </c:when>
-          <c:when test="${empty openInstantJobs}">
-            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-500 text-center">
-              Hiện không có đơn Đặt ngay nào quanh bạn.
-            </div>
-          </c:when>
-          <c:otherwise>
-            <div class="space-y-3">
-              <c:forEach var="job" items="${openInstantJobs}">
-                <div class="rounded-2xl border border-amber-200 bg-amber-50/30 p-4 space-y-2">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-mono text-xs font-bold text-slate-800">#${job.bookingCode}</span>
-                    <span class="text-xs font-bold text-amber-700">Cách ${job.distanceKm} km</span>
-                  </div>
-                  <div class="text-sm font-bold text-slate-900">${job.serviceName} &bull; ${job.recipientDisplay}</div>
-                  <div class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> ${job.pickupAddress}</div>
-                  <div class="flex items-center justify-between pt-1">
-                    <span class="text-xs font-bold text-brand-700"><fmt:formatNumber value="${job.totalAmount}" type="number" maxFractionDigits="0" /> VNĐ</span>
-                    <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST">
-                      <input type="hidden" name="bookingId" value="${job.bookingId}" />
-                      <button type="submit" name="action" value="accept"
-                              class="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">
-                        Nhận đơn ngay
-                      </button>
-                    </form>
-                  </div>
-                </div>
-              </c:forEach>
-            </div>
-          </c:otherwise>
-        </c:choose>
-      </section>
-
-      <!-- Cột 2: Chợ đơn Đặt trước (Lịch tương lai) -->
+    <!-- Tab 2: Chợ đơn Đặt trước -->
+    <div id="tab-open" class="hidden space-y-6">
+      <!-- Chợ đơn Đặt trước (Lịch tương lai) -->
       <section class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4">
         <div class="flex items-center justify-between">
           <h2 class="text-base font-extrabold text-slate-900">
@@ -635,6 +597,13 @@
       const firstBtn = document.querySelector('.shift-tab');
       if (firstBtn) switchShiftTab('assigned', firstBtn);
       initCaregiverMap();
+      document.querySelectorAll('#shiftToastContainer > div').forEach(toast => {
+        toast.classList.add('pointer-events-auto', 'shadow-lg', 'transition-opacity', 'duration-500');
+        setTimeout(() => {
+          toast.classList.add('opacity-0');
+          setTimeout(() => toast.remove(), 500);
+        }, 4000);
+      });
     });
   </script>
 

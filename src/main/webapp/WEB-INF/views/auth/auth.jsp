@@ -146,7 +146,7 @@
               <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
                 <label class="inline-flex items-center gap-2 cursor-pointer text-slate-700 select-none">
                   <input type="checkbox" name="rememberMe" value="true"
-                         ${requestScope.prefillRememberMe ? 'checked' : ''}
+                         ${requestScope.prefillRememberMe == null || requestScope.prefillRememberMe ? 'checked' : ''}
                          class="w-4 h-4 accent-brand-600 rounded" />
                   <span>Ghi nhớ đăng nhập (7 ngày)</span>
                 </label>
@@ -218,7 +218,7 @@
               </div>
               <label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer select-none">
                 <input type="checkbox" name="rememberMe" value="true"
-                       ${requestScope.prefillRememberMe ? 'checked' : ''}
+                       ${requestScope.prefillRememberMe == null || requestScope.prefillRememberMe ? 'checked' : ''}
                        class="w-4 h-4 accent-brand-600 rounded" />
                 <span>Ghi nhớ đăng nhập (7 ngày)</span>
               </label>

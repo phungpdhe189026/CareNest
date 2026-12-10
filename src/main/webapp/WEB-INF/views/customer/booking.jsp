@@ -114,15 +114,12 @@
                           class="text-xs font-bold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1">
                     <i class="fa-solid fa-location-crosshairs"></i> Lấy GPS hiện tại
                   </button>
-                  <button type="button" onclick="toggleBookingMap()"
-                          class="text-xs font-bold text-slate-600 hover:text-slate-900 inline-flex items-center gap-1">
-                    <i class="fa-solid fa-map-pin"></i> Chọn trên bản đồ
-                  </button>
                 </div>
               </div>
               <input type="text" id="pickupAddressInput" name="pickupAddress" required
                      value="${selfRecipient != null ? selfRecipient.address : ''}"
                      placeholder="Nhập địa chỉ chăm sóc..."
+                     onchange="geocodeBookingAddress()"
                      class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
               <input type="hidden" id="bookingPickupLat" name="pickupLat" value="" />
               <input type="hidden" id="bookingPickupLng" name="pickupLng" value="" />
@@ -170,7 +167,7 @@
 
         <div id="instantTimeHint" class="rounded-2xl bg-amber-50/70 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex items-center gap-2.5">
           <i class="fa-solid fa-radar text-amber-600 text-base"></i>
-          <span>Thời gian bắt đầu: <strong>Ngay lúc này</strong> — Quét trong vòng 10 phút với các Điều dưỡng đang Online quanh điểm hẹn.</span>
+          <span>Thời gian bắt đầu: <strong>Ngay lúc này</strong> — Hệ thống sẽ tìm kiếm Điều dưỡng đang sẵn sàng.</span>
         </div>
 
         <div id="bookingMapWrap" class="hidden sm:col-span-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
@@ -419,15 +416,45 @@
       const opt = sel.options[sel.selectedIndex];
       const lat = Number(opt.dataset.lat);
       const lng = Number(opt.dataset.lng);
-      document.getElementById('bookingPickupLat').value = '';
-      document.getElementById('bookingPickupLng').value = '';
-      const hint = document.getElementById('bookingGpsHint');
-      if (hint) hint.className = 'text-[11px] text-slate-500 mt-1 hidden';
-      const wrap = document.getElementById('bookingMapWrap');
-      if ((forceShowMap || (wrap && !wrap.classList.contains('hidden'))) && CareNestMap.isValidLatLng(lat, lng)) {
+      if (CareNestMap.isValidLatLng(lat, lng)) {
         ensureBookingMap(lat, lng);
-        applyPickedBookingCoords(lat, lng, false);
+        applyPickedBookingCoords(lat, lng, true);
+      } else {
+        document.getElementById('bookingPickupLat').value = '';
+        document.getElementById('bookingPickupLng').value = '';
+        const hint = document.getElementById('bookingGpsHint');
+        if (hint) hint.className = 'text-[11px] text-slate-500 mt-1 hidden';
       }
+    }
+
+    function geocodeBookingAddress() {
+      const input = document.getElementById('pickupAddressInput');
+      if (!input) return;
+      const addr = input.value.trim();
+      if (addr.length < 4) return;
+      const hint = document.getElementById('bookingGpsHint');
+      if (hint) {
+        hint.className = 'text-[11px] text-slate-500 mt-1';
+        hint.textContent = 'Đang tìm vị trí trên bản đồ...';
+      }
+      fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(addr))
+        .then(r => r.json())
+        .then(data => {
+          if (data && data.length > 0) {
+            const lat = Number(data[0].lat);
+            const lng = Number(data[0].lon);
+            if (CareNestMap.isValidLatLng(lat, lng)) {
+              ensureBookingMap(lat, lng);
+              applyPickedBookingCoords(lat, lng, true);
+              return;
+            }
+          }
+          if (hint) {
+            hint.className = 'text-[11px] text-amber-700 mt-1';
+            hint.textContent = 'Không tìm thấy tọa độ chính xác cho địa chỉ này.';
+          }
+        })
+        .catch(() => {});
     }
 
     function captureBookingGps() {
@@ -449,6 +476,17 @@
           const lng = pos.coords.longitude;
           ensureBookingMap(lat, lng);
           applyPickedBookingCoords(lat, lng, true);
+          const addrInput = document.getElementById('pickupAddressInput');
+          if (addrInput) {
+            fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + lat + '&lon=' + lng + '&accept-language=vi')
+              .then(r => r.json())
+              .then(d => {
+                if (d && d.display_name) {
+                  addrInput.value = d.display_name;
+                }
+              })
+              .catch(() => {});
+          }
         },
         () => {
           if (hint) {

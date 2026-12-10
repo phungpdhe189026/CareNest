@@ -51,14 +51,22 @@ public class VnpayReturnController extends HttpServlet {
             int bookingId = paymentDAO.getBookingIdByTxnRef(txnRef);
             Booking booking = bookingDAO.getBookingById(bookingId);
             boolean validSignature = signValue.equalsIgnoreCase(vnpSecureHash);
+            com.carenest.auth.dto.UserSessionDTO currentUser = request.getSession(false) != null
+                    ? (com.carenest.auth.dto.UserSessionDTO) request.getSession(false).getAttribute("currentUser") : null;
+            boolean isCaregiver = currentUser != null && "CAREGIVER".equals(currentUser.getRole());
 
             if (validSignature && "00".equals(responseCode) && booking != null) {
                 BigDecimal paidAmount = new BigDecimal(request.getParameter("vnp_Amount")).divide(BigDecimal.valueOf(100));
 
-                if ("PENDING_FINAL_PAYMENT".equals(booking.getBookingStatus())) {
-                    paymentDAO.markPaymentSuccess(txnRef, bookingId, paidAmount, "READY_TO_CHECKOUT");
-                    response.sendRedirect(request.getContextPath()
-                            + "/customer/appointments?payment=success&bookingId=" + bookingId);
+                String st = booking.getBookingStatus();
+                if ("IN_PROGRESS".equals(st) || "WAIT_REPORT".equals(st)
+                        || "PENDING_FINAL_PAYMENT".equals(st) || "READY_TO_CHECKOUT".equals(st)) {
+                    String targetStatus = "PENDING_FINAL_PAYMENT".equals(st) ? "READY_TO_CHECKOUT" : st;
+                    paymentDAO.markPaymentSuccess(txnRef, bookingId, paidAmount, targetStatus);
+                    String redirectPath = isCaregiver
+                            ? "/caregiver/shifts?payment=success&bookingId=" + bookingId
+                            : "/customer/appointments?payment=success&bookingId=" + bookingId;
+                    response.sendRedirect(request.getContextPath() + redirectPath);
                     return;
                 }
 
@@ -84,8 +92,10 @@ public class VnpayReturnController extends HttpServlet {
                 request.getRequestDispatcher("/WEB-INF/views/customer/booking-confirm.jsp").forward(request, response);
             } else {
                 paymentDAO.markPaymentFailed(txnRef);
-                response.sendRedirect(request.getContextPath()
-                        + "/customer/appointments?payment=failed&bookingId=" + bookingId);
+                String failPath = isCaregiver
+                        ? "/caregiver/shifts?payment=failed&bookingId=" + bookingId
+                        : "/customer/appointments?payment=failed&bookingId=" + bookingId;
+                response.sendRedirect(request.getContextPath() + failPath);
             }
         } catch (SQLException e) {
             throw new ServletException("Error processing VNPAY return", e);

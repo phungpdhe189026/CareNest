@@ -20,8 +20,9 @@
       </a>
     </div>
 
+    <div id="apptToastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none">
     <c:if test="${param.confirmed == '1' || param.payment == 'success'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+      <div class="appt-toast pointer-events-auto shadow-lg rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
         <i class="fa-solid fa-circle-check mr-1.5"></i> Giao dịch thanh toán đã hoàn tất thành công!
       </div>
     </c:if>
@@ -64,15 +65,16 @@
       </div>
     </c:if>
     <c:if test="${param.checkinApproved == '0'}">
-      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800 font-medium">
+      <div class="appt-toast pointer-events-auto shadow-lg rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800 font-medium">
         <i class="fa-solid fa-circle-exclamation mr-1.5"></i> Không thể xác nhận Check-in lúc này (có thể ca đã bắt đầu hoặc điều dưỡng đang vướng ca khác).
       </div>
     </c:if>
     <c:if test="${param.checkinRejected == '1'}">
-      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium">
+      <div class="appt-toast pointer-events-auto shadow-lg rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium">
         <i class="fa-solid fa-rotate-left mr-1.5"></i> Đã từ chối xác nhận từ xa. Đơn quay về trạng thái Đã xác nhận để bạn đổi điều dưỡng hoặc chờ điều dưỡng đến đúng địa chỉ.
       </div>
     </c:if>
+    </div>
 
     <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit">
       <button type="button" onclick="filterAppointments('ALL', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-brand-700 shadow-sm">Tất cả</button>
@@ -190,22 +192,7 @@
                     </a>
                   </c:if>
 
-                  <c:if test="${b.bookingStatus == 'PENDING_FINAL_PAYMENT'}">
-                    <form action="${pageContext.request.contextPath}/customer/booking/post-payment" method="POST">
-                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
-                      <input type="hidden" name="channel" value="CASH" />
-                      <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
-                        <i class="fa-solid fa-money-bill-wave mr-1"></i> Trả tiền mặt
-                      </button>
-                    </form>
-                    <form action="${pageContext.request.contextPath}/customer/booking/post-payment" method="POST">
-                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
-                      <input type="hidden" name="channel" value="VNPAY" />
-                      <button type="submit" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
-                        <i class="fa-solid fa-credit-card mr-1"></i> Trả qua VNPAY
-                      </button>
-                    </form>
-                  </c:if>
+                  <%-- Pay Later payment is opened by Caregiver on /caregiver/shifts after check-in --%>
 
                   <c:if test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
                     <form action="${pageContext.request.contextPath}/customer/checkin-approve" method="POST">
@@ -251,10 +238,10 @@
                     </form>
                   </c:if>
 
-                  <c:if test="${b.bookingStatus == 'COMPLETED' || b.bookingStatus == 'READY_TO_CHECKOUT' || b.bookingStatus == 'PENDING_FINAL_PAYMENT'}">
+                  <c:if test="${b.bookingStatus == 'COMPLETED'}">
                     <a href="${pageContext.request.contextPath}/customer/review?bookingId=${b.bookingId}"
                        class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition">
-                      <i class="fa-solid fa-file-medical mr-1"></i> Báo cáo &amp; Đánh giá
+                      <i class="fa-solid fa-file-medical mr-1"></i> Đánh giá
                     </a>
                   </c:if>
                 </div>
@@ -281,9 +268,25 @@
         if (status === 'WAITING') show = waitingSet.includes(s);
         if (status === 'IN_PROGRESS') show = inProgressSet.includes(s);
         if (status === 'CONFIRMED') show = confirmedSet.includes(s);
+        if (status === 'NOTIFICATIONS') show = (s === 'CANCELLED' || s === 'CHECKIN_PENDING_OVERRIDE');
         card.style.display = show ? '' : 'none';
       });
     }
+    document.addEventListener('DOMContentLoaded', () => {
+      if (new URLSearchParams(window.location.search).get('tab') === 'NOTIFICATIONS') {
+        document.querySelectorAll('.appt-card').forEach(card => {
+          const s = card.dataset.status;
+          card.style.display = (s === 'CANCELLED' || s === 'CHECKIN_PENDING_OVERRIDE') ? '' : 'none';
+        });
+      }
+      document.querySelectorAll('#apptToastContainer > div').forEach(toast => {
+        toast.classList.add('pointer-events-auto', 'shadow-lg', 'transition-opacity', 'duration-500');
+        setTimeout(() => {
+          toast.classList.add('opacity-0');
+          setTimeout(() => toast.remove(), 500);
+        }, 4000);
+      });
+    });
   </script>
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>
 </body>

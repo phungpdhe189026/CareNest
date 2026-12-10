@@ -189,7 +189,19 @@ public class BookingDAO {
                 }
 
                 if (isInstant) {
-                    tryAssignBestOnlineCaregiver(conn, bookingId);
+                    Map<String, Object> matched = tryAssignBestOnlineCaregiver(conn, bookingId);
+                    if (matched == null) {
+                        String cancelSql = "UPDATE Bookings "
+                                + "SET booking_status = 'CANCELLED', "
+                                + "    payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
+                                + "    cancel_reason = 'NO_CAREGIVER_AVAILABLE', "
+                                + "    cancelled_at = NOW() "
+                                + "WHERE booking_id = ? AND caregiver_id IS NULL";
+                        try (PreparedStatement psCancel = conn.prepareStatement(cancelSql)) {
+                            psCancel.setInt(1, bookingId);
+                            psCancel.executeUpdate();
+                        }
+                    }
                 }
                 conn.commit();
             } catch (SQLException ex) {
@@ -273,6 +285,18 @@ public class BookingDAO {
                 Map<String, Object> replacement = null;
                 if (scanNow) {
                     replacement = tryAssignBestOnlineCaregiver(conn, bookingId);
+                    if (replacement == null) {
+                        String cancelSql = "UPDATE Bookings "
+                                + "SET booking_status = 'CANCELLED', "
+                                + "    payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
+                                + "    cancel_reason = 'NO_CAREGIVER_AVAILABLE', "
+                                + "    cancelled_at = NOW() "
+                                + "WHERE booking_id = ? AND caregiver_id IS NULL";
+                        try (PreparedStatement psCancel = conn.prepareStatement(cancelSql)) {
+                            psCancel.setInt(1, bookingId);
+                            psCancel.executeUpdate();
+                        }
+                    }
                 }
                 conn.commit();
                 return replacement;
@@ -353,7 +377,19 @@ public class BookingDAO {
                 }
             }
             for (int id : openScanIds) {
-                scanAndAssignInstantBooking(id);
+                Map<String, Object> matched = scanAndAssignInstantBooking(id);
+                if (matched == null) {
+                    String cancelSql = "UPDATE Bookings "
+                            + "SET booking_status = 'CANCELLED', "
+                            + "    payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
+                            + "    cancel_reason = 'NO_CAREGIVER_AVAILABLE', "
+                            + "    cancelled_at = NOW() "
+                            + "WHERE booking_id = ? AND caregiver_id IS NULL AND booking_status = 'SEARCHING_CAREGIVER'";
+                    try (PreparedStatement psCancel = conn.prepareStatement(cancelSql)) {
+                        psCancel.setInt(1, id);
+                        psCancel.executeUpdate();
+                    }
+                }
             }
 
             // Step 3: Expire timed-out searches
@@ -485,7 +521,7 @@ public class BookingDAO {
             return null;
         }
 
-        int bufferMin = getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN);
+        int bufferMin = Math.max(getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN), 120);
         int radiusKm = getRuleInt(conn, "CAREGIVER_SEARCH_RADIUS_KM", DEFAULT_SEARCH_RADIUS_KM);
 
         String candidateSql = "SELECT u.user_id, u.full_name, u.phone, u.email, c.bio, c.experience_years, "
