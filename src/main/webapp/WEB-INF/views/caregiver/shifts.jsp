@@ -5,6 +5,7 @@
 <html lang="vi">
 <head>
   <%@ include file="/WEB-INF/jspf/head.jspf" %>
+  <%@ include file="/WEB-INF/jspf/leaflet-head.jspf" %>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-50 ${sessionScope.easyMode ? 'easy-mode' : ''}">
   <%@ include file="/WEB-INF/jspf/navbar.jspf" %>
@@ -24,18 +25,38 @@
         </c:if>
       </div>
 
-      <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST" class="flex items-center gap-3 shrink-0">
-        <input type="hidden" name="action" value="toggle_online" />
-        <input type="hidden" name="online" value="${!isOnline}" />
-        <span class="px-3.5 py-2 rounded-full text-xs font-extrabold ${isOnline ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
-          <i class="fa-solid fa-circle text-[10px] mr-1 ${isOnline ? 'text-emerald-600' : 'text-slate-500'}"></i>
-          ${isOnline ? 'Đang Online' : 'Đang Offline'}
-        </span>
-        <button type="submit"
-                class="px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm transition ${isOnline ? 'bg-slate-700 hover:bg-slate-800' : 'bg-emerald-600 hover:bg-emerald-700'}">
-          <i class="fa-solid fa-power-off mr-1.5"></i> ${isOnline ? 'Tắt nhận đơn' : 'Bật Online ngay'}
-        </button>
-      </form>
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <c:if test="${isOnline}">
+          <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST"
+                onsubmit="return submitWithBrowserGps(event, this, true)" class="inline">
+            <input type="hidden" name="action" value="update_location" />
+            <input type="hidden" name="lat" value="" />
+            <input type="hidden" name="lng" value="" />
+            <button type="submit"
+                    class="px-3.5 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold transition inline-flex items-center gap-1.5"
+                    title="Cập nhật tọa độ GPS hiện tại để ưu tiên nhận đơn gần nhất">
+              <i class="fa-solid fa-location-crosshairs"></i> Cập nhật GPS
+            </button>
+          </form>
+        </c:if>
+
+        <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST"
+              onsubmit="return submitWithBrowserGps(event, this, ${!isOnline})"
+              class="flex items-center gap-3 shrink-0">
+          <input type="hidden" name="action" value="toggle_online" />
+          <input type="hidden" name="online" value="${!isOnline}" />
+          <input type="hidden" name="lat" value="" />
+          <input type="hidden" name="lng" value="" />
+          <span class="px-3.5 py-2 rounded-full text-xs font-extrabold ${isOnline ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
+            <i class="fa-solid fa-circle text-[10px] mr-1 ${isOnline ? 'text-emerald-600' : 'text-slate-500'}"></i>
+            ${isOnline ? 'Đang Online' : 'Đang Offline'}
+          </span>
+          <button type="submit"
+                  class="px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm transition ${isOnline ? 'bg-slate-700 hover:bg-slate-800' : 'bg-emerald-600 hover:bg-emerald-700'}">
+            <i class="fa-solid fa-power-off mr-1.5"></i> ${isOnline ? 'Tắt nhận đơn' : 'Bật Online ngay'}
+          </button>
+        </form>
+      </div>
     </div>
 
     <!-- Thông báo thao tác -->
@@ -59,9 +80,26 @@
         <i class="fa-solid fa-triangle-exclamation mr-2"></i>Không thể nhận đơn (${not empty param.acceptError ? param.acceptError : 'conflict'}). Có thể đơn đã có người nhận, bạn đang kẹt ca chưa Check-out, hoặc trùng lịch!
       </div>
     </c:if>
+    <c:if test="${param.gpsUpdated == '1'}">
+      <div class="rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm font-medium text-sky-800">
+        <i class="fa-solid fa-location-crosshairs mr-2"></i>Đã cập nhật tọa độ GPS hiện tại để ưu tiên ghép các đơn quanh bạn!
+      </div>
+    </c:if>
+    <c:if test="${param.gpsUpdated == '0'}">
+      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-medium text-amber-800">
+        <i class="fa-solid fa-triangle-exclamation mr-2"></i>Trình duyệt chưa cấp quyền vị trí GPS, hệ thống tạm dùng tọa độ đăng ký mặc định của bạn.
+      </div>
+    </c:if>
     <c:if test="${param.started == '1'}">
       <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800">
-        <i class="fa-solid fa-circle-check mr-2"></i>Check-in thành công! Ca làm việc đã bắt đầu.
+        <i class="fa-solid fa-circle-check mr-2"></i>
+        <c:choose>
+          <c:when test="${not empty sessionScope.checkinSuccessMsg}">
+            <c:out value="${sessionScope.checkinSuccessMsg}" />
+            <c:remove var="checkinSuccessMsg" scope="session" />
+          </c:when>
+          <c:otherwise>Check-in thành công! Ca làm việc đã bắt đầu.</c:otherwise>
+        </c:choose>
       </div>
     </c:if>
     <c:if test="${param.started == '0'}">
@@ -92,6 +130,74 @@
       <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
         <i class="fa-solid fa-lock mr-2"></i>Chưa thể Check-out! Cần nộp Báo cáo sau ca và khách hàng phải hoàn tất thanh toán trước khi Check-out.
       </div>
+    </c:if>
+
+    <c:if test="${not empty caregiverLoc}">
+      <section class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-0.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-sm font-extrabold text-slate-900">
+                <i class="fa-solid fa-map-location-dot text-brand-600 mr-1.5"></i> Vị trí hiện tại của bạn trên bản đồ
+              </h2>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${caregiverLoc.liveGps ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}">
+                ${caregiverLoc.liveGps ? 'GPS Trực tiếp' : 'Địa chỉ mặc định'}
+              </span>
+            </div>
+            <p class="text-xs text-slate-600">
+              <span id="caregiverMapAddress">
+                <c:out value="${not empty caregiverLoc.baseAddress ? caregiverLoc.baseAddress : 'Đang xác định địa chỉ...'}" />
+              </span>
+              <span class="font-mono text-[11px] text-slate-400 ml-1">
+                (${caregiverLoc.effectiveLat}, ${caregiverLoc.effectiveLng})
+              </span>
+              <c:if test="${not empty caregiverLoc.locationUpdatedAt}">
+                &bull; Cập nhật: <fmt:formatDate value="${caregiverLoc.locationUpdatedAt}" pattern="HH:mm dd/MM/yyyy" />
+              </c:if>
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <a id="caregiverGmapsLink" target="_blank" rel="noopener"
+               href="https://www.google.com/maps?q=${caregiverLoc.effectiveLat},${caregiverLoc.effectiveLng}"
+               class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-arrow-up-right-from-square text-brand-600"></i> Mở Google Maps
+            </a>
+            <button type="button" onclick="toggleCaregiverMap()" id="toggleMapBtn"
+                    class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+              Thu gọn bản đồ
+            </button>
+          </div>
+        </div>
+
+        <div id="caregiverMapPanel" class="space-y-2">
+          <div id="caregiverLiveMap"
+               class="carenest-map-frame w-full h-60 rounded-2xl border border-slate-200 overflow-hidden bg-slate-100"></div>
+          <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-500">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-teal-600 inline-block"></span> Vị trí của bạn
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> Đơn Đặt ngay đang quét
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block"></span> Đơn Đặt trước trên chợ
+            </span>
+          </div>
+        </div>
+
+        <div id="mapJobsData" class="hidden">
+          <c:forEach var="job" items="${openInstantJobs}">
+            <span class="map-job-item" data-kind="INSTANT" data-code="<c:out value='${job.bookingCode}' />"
+                  data-service="<c:out value='${job.serviceName}' />" data-dist="${job.distanceKm}"
+                  data-lat="${job.pickupLat}" data-lng="${job.pickupLng}"></span>
+          </c:forEach>
+          <c:forEach var="job" items="${openScheduledJobs}">
+            <span class="map-job-item" data-kind="SCHEDULED" data-code="<c:out value='${job.bookingCode}' />"
+                  data-service="<c:out value='${job.serviceName}' />" data-dist="${job.distanceKm}"
+                  data-lat="${job.pickupLat}" data-lng="${job.pickupLng}"></span>
+          </c:forEach>
+        </div>
+      </section>
     </c:if>
 
     <!-- 3 Mini Tabs -->
@@ -207,13 +313,11 @@
 
                   <c:choose>
                     <c:when test="${s.bookingStatus == 'CONFIRMED' || s.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
-                      <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST">
-                        <input type="hidden" name="bookingId" value="${s.bookingId}" />
-                        <button type="submit" name="action" value="start"
-                                class="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
-                          <i class="fa-solid fa-play"></i> Check-in Bắt đầu ca
-                        </button>
-                      </form>
+                      <a href="${pageContext.request.contextPath}/caregiver/checkin?bookingId=${s.bookingId}"
+                         class="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-location-crosshairs"></i>
+                        ${s.bookingStatus == 'CHECKIN_PENDING_OVERRIDE' ? 'Check-in (Chờ khách duyệt)' : 'Check-in GPS / OTP'}
+                      </a>
                       <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST"
                             onsubmit="return confirm('Nhả ca #${s.bookingCode} để hệ thống tìm Điều dưỡng khác?');">
                         <input type="hidden" name="bookingId" value="${s.bookingId}" />
@@ -447,9 +551,90 @@
         });
       }
     }
+    function submitWithBrowserGps(event, form, shouldAcquireGps) {
+      if (!shouldAcquireGps || form.dataset.gpsDone === '1' || !navigator.geolocation) {
+        return true;
+      }
+      event.preventDefault();
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+
+      let submitted = false;
+      const finishSubmit = () => {
+        if (submitted) return;
+        submitted = true;
+        form.dataset.gpsDone = '1';
+        form.submit();
+      };
+
+      CareNestMap.acquireBrowserGps(
+        pos => {
+          const latEl = form.querySelector('input[name="lat"]');
+          const lngEl = form.querySelector('input[name="lng"]');
+          if (latEl) latEl.value = pos.coords.latitude.toFixed(7);
+          if (lngEl) lngEl.value = pos.coords.longitude.toFixed(7);
+          finishSubmit();
+        },
+        () => finishSubmit()
+      );
+      setTimeout(finishSubmit, 9500);
+      return false;
+    }
+
+    let caregiverMapInstance = null;
+    function toggleCaregiverMap() {
+      const panel = document.getElementById('caregiverMapPanel');
+      const btn = document.getElementById('toggleMapBtn');
+      if (!panel || !btn) return;
+      const hidden = panel.classList.toggle('hidden');
+      btn.textContent = hidden ? 'Xem bản đồ' : 'Thu gọn bản đồ';
+      if (!hidden && caregiverMapInstance) {
+        setTimeout(() => caregiverMapInstance.invalidateSize(), 150);
+      }
+    }
+
+    function initCaregiverMap() {
+      const lat = Number('${caregiverLoc != null ? caregiverLoc.effectiveLat : 0}');
+      const lng = Number('${caregiverLoc != null ? caregiverLoc.effectiveLng : 0}');
+      const isLive = ${caregiverLoc != null && caregiverLoc.liveGps ? 'true' : 'false'};
+      if (!CareNestMap.isValidLatLng(lat, lng)) return;
+
+      caregiverMapInstance = CareNestMap.createMap('caregiverLiveMap', lat, lng, 15);
+      if (!caregiverMapInstance) return;
+
+      const myIcon = CareNestMap.createPinIcon('#0D9488', 'fa-solid fa-user-nurse');
+      const myMarker = L.marker([lat, lng], { icon: myIcon }).addTo(caregiverMapInstance);
+      myMarker.bindPopup(isLive ? '<strong>Vị trí GPS hiện tại của bạn</strong>' : '<strong>Vị trí đăng ký mặc định</strong>').openPopup();
+
+      const bounds = L.latLngBounds([[lat, lng]]);
+      let hasJobPins = false;
+      document.querySelectorAll('#mapJobsData .map-job-item').forEach(item => {
+        const jLat = Number(item.dataset.lat);
+        const jLng = Number(item.dataset.lng);
+        if (!CareNestMap.isValidLatLng(jLat, jLng)) return;
+        hasJobPins = true;
+        const isInstant = item.dataset.kind === 'INSTANT';
+        const icon = CareNestMap.createPinIcon(isInstant ? '#D97706' : '#4F46E5',
+          isInstant ? 'fa-solid fa-bolt' : 'fa-regular fa-calendar-check');
+        const marker = L.marker([jLat, jLng], { icon }).addTo(caregiverMapInstance);
+        marker.bindPopup('<strong>#' + CareNestMap.escapeHtml(item.dataset.code) + '</strong><br/>'
+          + CareNestMap.escapeHtml(item.dataset.service) + '<br/>Cách bạn khoảng '
+          + CareNestMap.escapeHtml(item.dataset.dist) + ' km');
+        bounds.extend([jLat, jLng]);
+      });
+
+      if (hasJobPins) {
+        caregiverMapInstance.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+      }
+      if (isLive) {
+        CareNestMap.reverseGeocode(lat, lng, document.getElementById('caregiverMapAddress'));
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       const firstBtn = document.querySelector('.shift-tab');
       if (firstBtn) switchShiftTab('assigned', firstBtn);
+      initCaregiverMap();
     });
   </script>
 

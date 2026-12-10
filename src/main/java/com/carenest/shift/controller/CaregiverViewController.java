@@ -30,6 +30,7 @@ public class CaregiverViewController extends HttpServlet {
             bookingDAO.processPlatformDispatchTick();
             int caregiverId = user.getUserId();
             request.setAttribute("isOnline", shiftDAO.isCaregiverOnline(caregiverId));
+            request.setAttribute("caregiverLoc", shiftDAO.getCaregiverLocationInfo(caregiverId));
             request.setAttribute("isBusyWithShift", shiftDAO.isCaregiverBusyWithShift(caregiverId));
             request.setAttribute("openInstantJobs", shiftDAO.getOpenInstantBookingsForCaregiver(caregiverId));
             request.setAttribute("openScheduledJobs", shiftDAO.getOpenScheduledBookingsForCaregiver(caregiverId));

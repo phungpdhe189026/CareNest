@@ -4,6 +4,7 @@
 <html lang="vi">
 <head>
   <%@ include file="/WEB-INF/jspf/head.jspf" %>
+  <%@ include file="/WEB-INF/jspf/leaflet-head.jspf" %>
 </head>
 <body class="min-h-screen flex flex-col ${sessionScope.easyMode ? 'easy-mode' : ''}">
   <%@ include file="/WEB-INF/jspf/navbar.jspf" %>
@@ -85,22 +86,47 @@
         <c:choose>
           <c:when test="${currentUser.role == 'FAMILY'}">
             <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1.5">Người được chăm sóc</label>
-              <select name="recipientId" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label class="block text-sm font-semibold text-slate-700">Người được chăm sóc</label>
+                <button type="button" onclick="toggleBookingMap()"
+                        class="text-xs font-bold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1">
+                  <i class="fa-solid fa-map-location-dot"></i> Xem vị trí trên bản đồ
+                </button>
+              </div>
+              <select id="recipientSelect" name="recipientId" required onchange="onRecipientChanged()"
+                      class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
                 <option value="">-- Chọn hồ sơ người cao tuổi --</option>
                 <c:forEach var="r" items="${recipients}">
-                  <option value="${r.recipientId}">${r.fullName} - ${r.address}</option>
+                  <option value="${r.recipientId}" data-lat="${r.lat}" data-lng="${r.lng}" data-address="<c:out value='${r.address}' />">${r.fullName} - ${r.address}</option>
                 </c:forEach>
               </select>
+              <input type="hidden" id="bookingPickupLat" name="pickupLat" value="" />
+              <input type="hidden" id="bookingPickupLng" name="pickupLng" value="" />
+              <div id="bookingGpsHint" class="text-[11px] text-slate-500 mt-1 hidden"></div>
             </div>
           </c:when>
           <c:otherwise>
             <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1.5">Địa chỉ chăm sóc</label>
-              <input type="text" name="pickupAddress" required
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label class="block text-sm font-semibold text-slate-700">Địa chỉ chăm sóc</label>
+                <div class="flex items-center gap-3">
+                  <button type="button" onclick="captureBookingGps()"
+                          class="text-xs font-bold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1">
+                    <i class="fa-solid fa-location-crosshairs"></i> Lấy GPS hiện tại
+                  </button>
+                  <button type="button" onclick="toggleBookingMap()"
+                          class="text-xs font-bold text-slate-600 hover:text-slate-900 inline-flex items-center gap-1">
+                    <i class="fa-solid fa-map-pin"></i> Chọn trên bản đồ
+                  </button>
+                </div>
+              </div>
+              <input type="text" id="pickupAddressInput" name="pickupAddress" required
                      value="${selfRecipient != null ? selfRecipient.address : ''}"
                      placeholder="Nhập địa chỉ chăm sóc..."
                      class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+              <input type="hidden" id="bookingPickupLat" name="pickupLat" value="" />
+              <input type="hidden" id="bookingPickupLng" name="pickupLng" value="" />
+              <div id="bookingGpsHint" class="text-[11px] text-slate-500 mt-1 hidden"></div>
             </div>
           </c:otherwise>
         </c:choose>
@@ -145,6 +171,21 @@
         <div id="instantTimeHint" class="rounded-2xl bg-amber-50/70 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex items-center gap-2.5">
           <i class="fa-solid fa-radar text-amber-600 text-base"></i>
           <span>Thời gian bắt đầu: <strong>Ngay lúc này</strong> — Quét trong vòng 10 phút với các Điều dưỡng đang Online quanh điểm hẹn.</span>
+        </div>
+
+        <div id="bookingMapWrap" class="hidden sm:col-span-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-slate-700">
+              <i class="fa-solid fa-map-location-dot text-brand-600 mr-1"></i>
+              Bản đồ điểm hẹn (bấm hoặc kéo ghim để chỉnh đúng vị trí)
+            </span>
+            <a id="bookingGmapsLink" target="_blank" rel="noopener" href="https://www.google.com/maps?q=21.028511,105.854444"
+               class="font-semibold text-brand-700 hover:underline">
+              Mở Google Maps <i class="fa-solid fa-arrow-up-right-from-square ml-0.5"></i>
+            </a>
+          </div>
+          <div id="bookingMap" class="carenest-map-frame w-full h-56 rounded-xl border border-slate-200 overflow-hidden bg-slate-100"></div>
+          <div id="bookingMapAddressText" class="text-[11px] text-slate-500"></div>
         </div>
 
         <div class="sm:col-span-2 rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
@@ -297,6 +338,125 @@
       });
       document.getElementById('serviceSelect').value = '';
       updateBookingSummary();
+    }
+
+    let bookingMap = null;
+    let bookingPin = null;
+    const DEFAULT_MAP_LAT = Number('${selfRecipient != null ? selfRecipient.lat : 21.028511}');
+    const DEFAULT_MAP_LNG = Number('${selfRecipient != null ? selfRecipient.lng : 105.854444}');
+
+    function ensureBookingMap(lat, lng) {
+      const wrap = document.getElementById('bookingMapWrap');
+      if (wrap) wrap.classList.remove('hidden');
+
+      const useLat = CareNestMap.isValidLatLng(lat, lng) ? lat : DEFAULT_MAP_LAT;
+      const useLng = CareNestMap.isValidLatLng(lat, lng) ? lng : DEFAULT_MAP_LNG;
+
+      if (!bookingMap) {
+        bookingMap = CareNestMap.createMap('bookingMap', useLat, useLng, 16);
+        if (!bookingMap) return;
+        const icon = CareNestMap.createPinIcon('#0D9488', 'fa-solid fa-location-dot');
+        bookingPin = L.marker([useLat, useLng], { icon, draggable: true }).addTo(bookingMap);
+        bookingPin.bindPopup('<strong>Điểm hẹn chăm sóc</strong><br/>Kéo ghim hoặc bấm trên bản đồ để điều chỉnh.');
+        bookingPin.on('dragend', e => {
+          const pos = e.target.getLatLng();
+          applyPickedBookingCoords(pos.lat, pos.lng, true);
+        });
+        bookingMap.on('click', e => {
+          applyPickedBookingCoords(e.latlng.lat, e.latlng.lng, true);
+        });
+      } else {
+        bookingMap.setView([useLat, useLng], 16);
+        if (bookingPin) bookingPin.setLatLng([useLat, useLng]);
+      }
+      setTimeout(() => { if (bookingMap) bookingMap.invalidateSize(); }, 150);
+    }
+
+    function applyPickedBookingCoords(lat, lng, saveToInputs) {
+      if (bookingPin) bookingPin.setLatLng([lat, lng]);
+      if (bookingMap) bookingMap.panTo([lat, lng]);
+      const link = document.getElementById('bookingGmapsLink');
+      if (link) link.href = CareNestMap.googleMapsUrl(lat.toFixed(6), lng.toFixed(6));
+
+      if (saveToInputs) {
+        document.getElementById('bookingPickupLat').value = lat.toFixed(7);
+        document.getElementById('bookingPickupLng').value = lng.toFixed(7);
+        const hint = document.getElementById('bookingGpsHint');
+        if (hint) {
+          hint.className = 'text-[11px] text-emerald-700 font-semibold mt-1';
+          hint.textContent = 'Đã gắn tọa độ trên bản đồ (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ') để quét Điều dưỡng gần nhất.';
+        }
+      }
+      CareNestMap.reverseGeocode(lat, lng, document.getElementById('bookingMapAddressText'));
+    }
+
+    function toggleBookingMap() {
+      const wrap = document.getElementById('bookingMapWrap');
+      if (!wrap) return;
+      if (!wrap.classList.contains('hidden')) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      const curLat = Number(document.getElementById('bookingPickupLat').value);
+      const curLng = Number(document.getElementById('bookingPickupLng').value);
+      if (CareNestMap.isValidLatLng(curLat, curLng)) {
+        ensureBookingMap(curLat, curLng);
+        applyPickedBookingCoords(curLat, curLng, false);
+        return;
+      }
+      const sel = document.getElementById('recipientSelect');
+      if (sel && sel.selectedIndex > 0) {
+        onRecipientChanged(true);
+        return;
+      }
+      ensureBookingMap(DEFAULT_MAP_LAT, DEFAULT_MAP_LNG);
+      applyPickedBookingCoords(DEFAULT_MAP_LAT, DEFAULT_MAP_LNG, false);
+    }
+
+    function onRecipientChanged(forceShowMap) {
+      const sel = document.getElementById('recipientSelect');
+      if (!sel || sel.selectedIndex <= 0) return;
+      const opt = sel.options[sel.selectedIndex];
+      const lat = Number(opt.dataset.lat);
+      const lng = Number(opt.dataset.lng);
+      document.getElementById('bookingPickupLat').value = '';
+      document.getElementById('bookingPickupLng').value = '';
+      const hint = document.getElementById('bookingGpsHint');
+      if (hint) hint.className = 'text-[11px] text-slate-500 mt-1 hidden';
+      const wrap = document.getElementById('bookingMapWrap');
+      if ((forceShowMap || (wrap && !wrap.classList.contains('hidden'))) && CareNestMap.isValidLatLng(lat, lng)) {
+        ensureBookingMap(lat, lng);
+        applyPickedBookingCoords(lat, lng, false);
+      }
+    }
+
+    function captureBookingGps() {
+      const hint = document.getElementById('bookingGpsHint');
+      if (!navigator.geolocation) {
+        if (hint) {
+          hint.className = 'text-[11px] text-rose-600 mt-1';
+          hint.textContent = 'Trình duyệt không hỗ trợ định vị GPS.';
+        }
+        return;
+      }
+      if (hint) {
+        hint.className = 'text-[11px] text-slate-500 mt-1';
+        hint.textContent = 'Đang lấy tọa độ GPS hiện tại...';
+      }
+      CareNestMap.acquireBrowserGps(
+        pos => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          ensureBookingMap(lat, lng);
+          applyPickedBookingCoords(lat, lng, true);
+        },
+        () => {
+          if (hint) {
+            hint.className = 'text-[11px] text-amber-700 mt-1';
+            hint.textContent = 'Chưa lấy được GPS — hệ thống sẽ dùng tọa độ hồ sơ đã lưu.';
+          }
+        }
+      );
     }
   </script>
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>

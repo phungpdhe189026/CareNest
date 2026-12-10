@@ -2,6 +2,7 @@ package com.carenest.booking.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.booking.dao.BookingDAO;
+import com.carenest.shift.service.CheckinService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -17,6 +18,7 @@ import java.sql.SQLException;
 public class CustomerViewController extends HttpServlet {
 
     private final BookingDAO bookingDAO = new BookingDAO();
+    private final CheckinService checkinService = new CheckinService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -31,6 +33,7 @@ public class CustomerViewController extends HttpServlet {
             }
             try {
                 bookingDAO.processPlatformDispatchTick();
+                checkinService.ensureEvvOtpsForCustomer(user.getUserId());
                 request.setAttribute("bookings", bookingDAO.getBookingsByUser(user.getUserId()));
             } catch (SQLException e) {
                 throw new ServletException("Failed to load appointments", e);
