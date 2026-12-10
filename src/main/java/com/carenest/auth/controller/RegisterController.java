@@ -39,7 +39,7 @@ public class RegisterController extends HttpServlet {
         String fullName = request.getParameter("fullName");
         String rawPhone = request.getParameter("phone");
         String rawEmail = request.getParameter("email");
-        String password = request.getParameter("password");
+        String password = request.getParameter("password"); 
         String confirmPassword = request.getParameter("confirmPassword");
 
         String phone = AuthDAO.normalizePhone(rawPhone);

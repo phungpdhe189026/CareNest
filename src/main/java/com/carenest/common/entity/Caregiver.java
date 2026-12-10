@@ -3,6 +3,7 @@ package com.carenest.common.entity;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * Entity mapped to table {@code Caregivers} (1-to-1 with {@code Users}).
@@ -23,6 +24,11 @@ public class Caregiver implements Serializable {
     private double baseLng;
     /** Maps to column {@code is_available}. */
     private boolean available;
+    /** Maps to column {@code is_online}. */
+    private boolean online;
+    private Double currentLat;
+    private Double currentLng;
+    private LocalDateTime locationUpdatedAt;
     private BigDecimal ratingAvg;
     private int totalReviews;
 
@@ -115,6 +121,38 @@ public class Caregiver implements Serializable {
 
     public void setAvailable(boolean available) {
         this.available = available;
+    }
+
+    public boolean isOnline() {
+        return online;
+    }
+
+    public void setOnline(boolean online) {
+        this.online = online;
+    }
+
+    public Double getCurrentLat() {
+        return currentLat;
+    }
+
+    public void setCurrentLat(Double currentLat) {
+        this.currentLat = currentLat;
+    }
+
+    public Double getCurrentLng() {
+        return currentLng;
+    }
+
+    public void setCurrentLng(Double currentLng) {
+        this.currentLng = currentLng;
+    }
+
+    public LocalDateTime getLocationUpdatedAt() {
+        return locationUpdatedAt;
+    }
+
+    public void setLocationUpdatedAt(LocalDateTime locationUpdatedAt) {
+        this.locationUpdatedAt = locationUpdatedAt;
     }
 
     public BigDecimal getRatingAvg() {

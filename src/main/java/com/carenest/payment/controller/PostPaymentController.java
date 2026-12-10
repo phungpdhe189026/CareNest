@@ -14,7 +14,8 @@ import java.io.IOException;
 import java.sql.SQLException;
 
 /**
- * Handles post-service payment (Pay Later) via Cash or VNPAY Sandbox.
+ * Handles post-service payment (Pay Later after Post-Shift Report) via Cash or VNPAY Sandbox,
+ * unlocking final Caregiver Check-out ({@code READY_TO_CHECKOUT}).
  */
 @WebServlet(name = "PostPaymentController", urlPatterns = {"/customer/booking/post-payment"})
 public class PostPaymentController extends HttpServlet {
@@ -33,10 +34,12 @@ public class PostPaymentController extends HttpServlet {
         }
         try {
             int bookingId = Integer.parseInt(request.getParameter("bookingId"));
-            String channel = request.getParameter("channel"); // CASH or VNPAY
+            String channel = request.getParameter("channel");
             Booking booking = bookingDAO.getBookingById(bookingId);
-            if (booking == null || !"PENDING_FINAL_PAYMENT".equals(booking.getBookingStatus())) {
-                response.sendRedirect(request.getContextPath() + "/customer/booking?error=invalid_state");
+            if (booking == null
+                    || (booking.getCreatorUserId() != user.getUserId() && booking.getPayerUserId() != user.getUserId())
+                    || !"PENDING_FINAL_PAYMENT".equals(booking.getBookingStatus())) {
+                response.sendRedirect(request.getContextPath() + "/customer/appointments?error=invalid_state");
                 return;
             }
 
@@ -50,8 +53,8 @@ public class PostPaymentController extends HttpServlet {
                 p.setChannel("CASH");
                 p.setStatus("PENDING");
                 paymentDAO.createPayment(p);
-                paymentDAO.markPaymentSuccess(txnRef, bookingId, booking.getTotalAmount(), "WAIT_REPORT");
-                response.sendRedirect(request.getContextPath() + "/customer/booking?payment=success&bookingId=" + bookingId);
+                paymentDAO.markPaymentSuccess(txnRef, bookingId, booking.getTotalAmount(), "READY_TO_CHECKOUT");
+                response.sendRedirect(request.getContextPath() + "/customer/appointments?payment=success&bookingId=" + bookingId);
             } else {
                 response.sendRedirect(request.getContextPath() + "/payment/vnpay/create?bookingId=" + bookingId);
             }

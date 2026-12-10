@@ -72,7 +72,7 @@ public class ReviewController extends HttpServlet {
             review.setComment(comment);
 
             shiftDAO.submitReview(review);
-            response.sendRedirect(request.getContextPath() + "/customer/booking?reviewed=1");
+            response.sendRedirect(request.getContextPath() + "/customer/appointments?reviewed=1");
         } catch (SQLException | NumberFormatException e) {
             throw new ServletException("Failed to submit review", e);
         }

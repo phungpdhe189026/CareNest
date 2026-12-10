@@ -1,6 +1,7 @@
 package com.carenest.shift.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
+import com.carenest.booking.dao.BookingDAO;
 import com.carenest.shift.dao.ShiftDAO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -14,6 +15,7 @@ import java.sql.SQLException;
 public class CaregiverViewController extends HttpServlet {
 
     private final ShiftDAO shiftDAO = new ShiftDAO();
+    private final BookingDAO bookingDAO = new BookingDAO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -25,7 +27,13 @@ public class CaregiverViewController extends HttpServlet {
             return;
         }
         try {
-            request.setAttribute("shifts", shiftDAO.getShiftsByCaregiverId(user.getUserId()));
+            bookingDAO.processPlatformDispatchTick();
+            int caregiverId = user.getUserId();
+            request.setAttribute("isOnline", shiftDAO.isCaregiverOnline(caregiverId));
+            request.setAttribute("isBusyWithShift", shiftDAO.isCaregiverBusyWithShift(caregiverId));
+            request.setAttribute("openInstantJobs", shiftDAO.getOpenInstantBookingsForCaregiver(caregiverId));
+            request.setAttribute("openScheduledJobs", shiftDAO.getOpenScheduledBookingsForCaregiver(caregiverId));
+            request.setAttribute("shifts", shiftDAO.getShiftsByCaregiverId(caregiverId));
         } catch (SQLException e) {
             throw new ServletException("Failed to load caregiver shifts", e);
         }

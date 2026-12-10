@@ -18,7 +18,7 @@ public class AuthDAO {
 
     private static final String BASE_SELECT =
             "SELECT user_id, phone, email, password_hash, full_name, role, status, easy_mode, "
-            + "credit_balance, late_cancel_count, pay_later_locked, is_blocked, "
+            + "late_cancel_count, pay_later_locked, is_blocked, "
             + "otp_code, otp_expires_at, created_at FROM Users ";
 
     public User findByPhoneOrEmail(String identifier) throws SQLException {
@@ -237,7 +237,6 @@ public class AuthDAO {
         u.setRole(rs.getString("role"));
         u.setStatus(rs.getString("status"));
         u.setEasyMode(rs.getBoolean("easy_mode"));
-        u.setCreditBalance(rs.getBigDecimal("credit_balance"));
         u.setLateCancelCount(rs.getInt("late_cancel_count"));
         u.setPayLaterLocked(rs.getBoolean("pay_later_locked"));
         u.setBlocked(rs.getBoolean("is_blocked"));

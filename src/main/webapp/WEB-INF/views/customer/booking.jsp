@@ -10,8 +10,8 @@
 
   <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-6">
     <div>
-      <h1 class="text-2xl font-extrabold text-slate-900">Đặt lịch chăm sóc mới</h1>
-      <p class="text-sm text-slate-500">Hệ thống sẽ tự động phân công điều dưỡng phù hợp với dịch vụ và thời gian bạn chọn.</p>
+      <h1 class="text-2xl font-extrabold text-slate-900">Đặt dịch vụ chăm sóc</h1>
+      <p class="text-sm text-slate-500">Chọn <strong>Đặt ngay</strong> để quét Điều dưỡng đang rảnh quanh bạn hoặc <strong>Đặt trước</strong> để đăng lịch lên Chợ đơn.</p>
     </div>
 
     <c:if test="${not empty error}">
@@ -31,18 +31,37 @@
     </c:if>
     <c:if test="${param.payment == 'failed'}">
       <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
-        Thanh toán VNPAY thất bại. Vui lòng thử lại hoặc đổi sang trả sau.
-      </div>
-    </c:if>
-    <c:if test="${param.reviewed == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
-        Cảm ơn bạn đã gửi đánh giá dịch vụ!
+        Thanh toán VNPAY thất bại. Vui lòng thử lại hoặc chọn Thanh toán sau.
       </div>
     </c:if>
 
     <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
           class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
       <input type="hidden" name="action" value="create" />
+
+      <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-2">Hình thức đặt dịch vụ</label>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <label class="flex items-start gap-3 p-4 rounded-2xl border-2 border-brand-500 bg-brand-50/40 cursor-pointer transition" id="cardModeInstant">
+            <input type="radio" name="bookingMode" value="INSTANT" checked onchange="toggleBookingMode()" class="mt-1 text-brand-600 focus:ring-brand-500" />
+            <div>
+              <div class="text-sm font-extrabold text-slate-900">
+                <i class="fa-solid fa-bolt text-amber-500 mr-1"></i> Đặt ngay (Quét tìm tức thì)
+              </div>
+              <div class="text-xs text-slate-600 mt-0.5">Hệ thống quét Điều dưỡng đang Online, gần nhất và không kẹt ca ngay lập tức.</div>
+            </div>
+          </label>
+          <label class="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 cursor-pointer hover:border-brand-400 transition" id="cardModeScheduled">
+            <input type="radio" name="bookingMode" value="SCHEDULED" onchange="toggleBookingMode()" class="mt-1 text-brand-600 focus:ring-brand-500" />
+            <div>
+              <div class="text-sm font-extrabold text-slate-900">
+                <i class="fa-regular fa-calendar-check text-brand-600 mr-1"></i> Đặt trước (Theo lịch hẹn)
+              </div>
+              <div class="text-xs text-slate-600 mt-0.5">Đăng lịch lên Chợ đơn để Điều dưỡng chủ động nhận; đến giờ chưa có người nhận sẽ tự động quét.</div>
+            </div>
+          </label>
+        </div>
+      </div>
 
       <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 grid sm:grid-cols-3 gap-4 text-sm">
         <div>
@@ -110,17 +129,22 @@
           </select>
         </div>
 
-        <div>
-          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Thời gian bắt đầu (Ngày &amp; Giờ)</label>
+        <div id="scheduledTimeWrapper" class="hidden">
+          <label class="block text-sm font-semibold text-slate-700 mb-1.5">Thời gian bắt đầu (Đặt trước)</label>
           <div class="grid grid-cols-2 gap-2.5">
-            <input type="date" id="startDateInput" required onchange="updateHourOptions(); syncStartTime();"
+            <input type="date" id="startDateInput" onchange="updateHourOptions(); syncStartTime();"
                    class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
-            <select id="startHourInput" required onchange="syncStartTime()"
+            <select id="startHourInput" onchange="syncStartTime()"
                     class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
               <option value="">-- Chọn giờ --</option>
             </select>
           </div>
           <input type="hidden" id="startTimeHidden" name="startTime" />
+        </div>
+
+        <div id="instantTimeHint" class="rounded-2xl bg-amber-50/70 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex items-center gap-2.5">
+          <i class="fa-solid fa-radar text-amber-600 text-base"></i>
+          <span>Thời gian bắt đầu: <strong>Ngay lúc này</strong> — Quét trong vòng 10 phút với các Điều dưỡng đang Online quanh điểm hẹn.</span>
         </div>
 
         <div class="sm:col-span-2 rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
@@ -137,15 +161,15 @@
             <label class="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 cursor-pointer hover:border-brand-400">
               <input type="radio" name="paymentMethod" value="PAY_LATER" checked class="text-brand-600 focus:ring-brand-500" />
               <div>
-                <div class="text-sm font-semibold text-slate-900">Thanh toán sau</div>
-                <div class="text-xs text-slate-500">Xác nhận đặt lịch ngay, thanh toán sau khi hoàn thành ca</div>
+                <div class="text-sm font-semibold text-slate-900">Thanh toán sau (Pay Later)</div>
+                <div class="text-xs text-slate-500">Điều dưỡng báo cáo xong mới thanh toán để Check-out</div>
               </div>
             </label>
             <label class="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 cursor-pointer hover:border-brand-400">
               <input type="radio" name="paymentMethod" value="PAY_NOW" class="text-brand-600 focus:ring-brand-500" />
               <div>
-                <div class="text-sm font-semibold text-slate-900">Thanh toán VNPAY</div>
-                <div class="text-xs text-slate-500">Thanh toán trực tuyến qua cổng VNPAY</div>
+                <div class="text-sm font-semibold text-slate-900">Thanh toán trước (VNPAY)</div>
+                <div class="text-xs text-slate-500">Nếu hủy đơn hoặc hết giờ quét, hệ thống đánh dấu hoàn tiền ngoài</div>
               </div>
             </label>
           </div>
@@ -159,7 +183,7 @@
         </a>
         <button type="submit"
                 class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
-          <i class="fa-solid fa-check-circle mr-1.5"></i> Xác nhận đặt lịch
+          <i class="fa-solid fa-check-circle mr-1.5"></i> Xác nhận đặt đơn
         </button>
       </div>
     </form>
@@ -177,8 +201,36 @@
       dateInput.min = todayStr;
       dateInput.value = todayStr;
       updateHourOptions();
-      syncStartTime();
+      toggleBookingMode();
     })();
+
+    function toggleBookingMode() {
+      const modeInput = document.querySelector('input[name="bookingMode"]:checked');
+      const isInstant = !modeInput || modeInput.value === 'INSTANT';
+      const schedWrap = document.getElementById('scheduledTimeWrapper');
+      const instantHint = document.getElementById('instantTimeHint');
+      const dateInput = document.getElementById('startDateInput');
+      const hourSelect = document.getElementById('startHourInput');
+      const cardInst = document.getElementById('cardModeInstant');
+      const cardSched = document.getElementById('cardModeScheduled');
+
+      if (isInstant) {
+        schedWrap.classList.add('hidden');
+        instantHint.classList.remove('hidden');
+        dateInput.required = false;
+        hourSelect.required = false;
+        cardInst.className = 'flex items-start gap-3 p-4 rounded-2xl border-2 border-brand-500 bg-brand-50/40 cursor-pointer transition';
+        cardSched.className = 'flex items-start gap-3 p-4 rounded-2xl border border-slate-200 cursor-pointer hover:border-brand-400 transition';
+      } else {
+        schedWrap.classList.remove('hidden');
+        instantHint.classList.add('hidden');
+        dateInput.required = true;
+        hourSelect.required = true;
+        cardSched.className = 'flex items-start gap-3 p-4 rounded-2xl border-2 border-brand-500 bg-brand-50/40 cursor-pointer transition';
+        cardInst.className = 'flex items-start gap-3 p-4 rounded-2xl border border-slate-200 cursor-pointer hover:border-brand-400 transition';
+        syncStartTime();
+      }
+    }
 
     function updateHourOptions() {
       const dateInput = document.getElementById('startDateInput');

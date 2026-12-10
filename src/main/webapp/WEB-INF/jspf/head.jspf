@@ -1,6 +1,15 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="carenest-easy-mode" content="${sessionScope.easyMode ? '1' : '0'}" />
+<script>
+  (function () {
+    var meta = document.querySelector('meta[name="carenest-easy-mode"]');
+    if (meta && meta.getAttribute('content') === '1') {
+      document.documentElement.classList.add('easy-mode-root');
+    }
+  })();
+</script>
 <title>AnTâmCare — Chăm sóc tận tâm, An tâm mỗi ngày</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">

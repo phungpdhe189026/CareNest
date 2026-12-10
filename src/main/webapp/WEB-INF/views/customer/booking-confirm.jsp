@@ -10,8 +10,11 @@
 
   <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-8 space-y-6">
     <div>
-      <h1 class="text-2xl font-extrabold text-slate-900">Xác nhận Caregiver được đề xuất</h1>
-      <p class="text-sm text-slate-500">Mã đặt lịch: <span class="font-bold text-slate-800">${booking.bookingCode}</span></p>
+      <h1 class="text-2xl font-extrabold text-slate-900">Trạng thái đơn chăm sóc</h1>
+      <p class="text-sm text-slate-500">
+        Mã đặt lịch: <span class="font-bold text-slate-800">${booking.bookingCode}</span>
+        &bull; Hình thức: <strong>${booking.bookingMode == 'INSTANT' ? 'Đặt ngay' : 'Đặt trước'}</strong>
+      </p>
     </div>
 
     <c:if test="${not empty error}">
@@ -20,12 +23,43 @@
       </div>
     </c:if>
 
+    <c:choose>
+      <c:when test="${booking.bookingStatus == 'SEARCHING_CAREGIVER'}">
+        <div class="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-4 text-amber-900 flex items-center gap-3">
+          <i class="fa-solid fa-satellite-dish text-2xl text-amber-600 animate-pulse"></i>
+          <div>
+            <h2 class="text-base font-extrabold">Đang quét tìm Điều dưỡng trực tuyến quanh bạn...</h2>
+            <p class="text-xs text-amber-800 mt-0.5">Hệ thống liên tục kiểm tra các Điều dưỡng đang Online và vừa hoàn thành Check-out ca cũ. Vui lòng chờ hoặc nhấn Quét lại.</p>
+          </div>
+        </div>
+      </c:when>
+      <c:when test="${booking.bookingStatus == 'WAIT_CAREGIVER_ACCEPT'}">
+        <div class="rounded-2xl bg-sky-50 border border-sky-200 px-5 py-4 text-sky-900 flex items-center gap-3">
+          <i class="fa-regular fa-clock text-2xl text-sky-600"></i>
+          <div>
+            <h2 class="text-base font-extrabold">Đơn Đặt trước đã lên Chợ đơn Điều dưỡng!</h2>
+            <p class="text-xs text-sky-800 mt-0.5">Điều dưỡng sẽ chủ động xem lịch và nhận đơn. Nếu tới giờ hẹn vẫn chưa có người nhận, hệ thống sẽ tự động quét như Đặt ngay.</p>
+          </div>
+        </div>
+      </c:when>
+      <c:when test="${booking.bookingStatus == 'CONFIRMED'}">
+        <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-5 py-4 text-emerald-900 flex items-center gap-3">
+          <i class="fa-solid fa-circle-check text-2xl text-emerald-600"></i>
+          <div>
+            <h2 class="text-base font-extrabold">Đã tìm thấy và phân công Điều dưỡng!</h2>
+            <p class="text-xs text-emerald-800 mt-0.5">Điều dưỡng đã được gán cho đơn của bạn và chuẩn bị Check-in ca làm.</p>
+          </div>
+        </div>
+      </c:when>
+    </c:choose>
+
     <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
       <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
         <div>
           <span class="text-xs font-semibold uppercase tracking-wider text-brand-600">Dịch vụ đã chọn</span>
           <h2 class="text-lg font-bold text-slate-900">${service.serviceName}</h2>
           <p class="text-sm text-slate-500">Thời gian: ${booking.startTime} - ${booking.endTime}</p>
+          <p class="text-xs text-slate-500 mt-0.5">Thanh toán: ${booking.paymentMethod} &bull; ${booking.paymentStatus == 'PAID' ? 'Đã thanh toán' : 'Thanh toán sau (Pay Later)'}</p>
         </div>
         <div class="text-right">
           <span class="text-xs text-slate-500 block">Tổng chi phí</span>
@@ -50,25 +84,46 @@
       </c:if>
 
       <div class="flex flex-wrap justify-end gap-3 pt-2">
-        <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
-          <input type="hidden" name="bookingId" value="${booking.bookingId}" />
-          <input type="hidden" name="action" value="cancel" />
-          <button type="submit" class="px-4 py-2.5 rounded-xl border border-red-300 text-red-600 text-sm font-semibold hover:bg-red-50 transition">
-            Hủy Booking
-          </button>
-        </form>
+        <a href="${pageContext.request.contextPath}/customer/appointments"
+           class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition inline-flex items-center gap-2">
+          <i class="fa-solid fa-list-check"></i> Theo dõi Lịch hẹn
+        </a>
 
-        <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
-          <input type="hidden" name="bookingId" value="${booking.bookingId}" />
-          <input type="hidden" name="action" value="change_caregiver" />
-          <button type="submit" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition">
-            <i class="fa-solid fa-shuffle mr-1"></i> Đổi Caregiver khác
-          </button>
-        </form>
+        <c:if test="${booking.bookingStatus == 'SEARCHING_CAREGIVER'}">
+          <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
+            <input type="hidden" name="bookingId" value="${booking.bookingId}" />
+            <input type="hidden" name="action" value="rescan" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-sm font-semibold transition">
+              <i class="fa-solid fa-radar mr-1"></i> Quét lại ngay
+            </button>
+          </form>
+        </c:if>
+
+        <c:if test="${booking.bookingStatus == 'CONFIRMED'}">
+          <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
+            <input type="hidden" name="bookingId" value="${booking.bookingId}" />
+            <input type="hidden" name="action" value="change_caregiver" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition">
+              <i class="fa-solid fa-shuffle mr-1"></i> Đổi Điều dưỡng khác
+            </button>
+          </form>
+        </c:if>
+
+        <c:if test="${booking.bookingStatus == 'SEARCHING_CAREGIVER' || booking.bookingStatus == 'WAIT_CAREGIVER_ACCEPT' || booking.bookingStatus == 'CONFIRMED' || booking.bookingStatus == 'PENDING_PAYMENT'}">
+          <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
+                onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn ${booking.bookingCode}? Nếu đã thanh toán, hệ thống sẽ đánh dấu hoàn tiền thủ công ngoài hệ thống.');">
+            <input type="hidden" name="bookingId" value="${booking.bookingId}" />
+            <input type="hidden" name="from" value="appointments" />
+            <input type="hidden" name="action" value="cancel" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl border border-red-300 text-red-600 text-sm font-semibold hover:bg-red-50 transition">
+              Hủy đơn
+            </button>
+          </form>
+        </c:if>
 
         <a href="${pageContext.request.contextPath}/customer/booking"
            class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition inline-flex items-center gap-2">
-          <i class="fa-solid fa-arrow-left"></i> Quay lại
+          <i class="fa-solid fa-arrow-left"></i> Đặt đơn khác
         </a>
       </div>
     </div>
