@@ -68,6 +68,11 @@
         <i class="fa-solid fa-circle-exclamation mr-1.5"></i> Không thể xác nhận Check-in lúc này (có thể ca đã bắt đầu hoặc điều dưỡng đang vướng ca khác).
       </div>
     </c:if>
+    <c:if test="${param.checkinRejected == '1'}">
+      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium">
+        <i class="fa-solid fa-rotate-left mr-1.5"></i> Đã từ chối xác nhận từ xa. Đơn quay về trạng thái Đã xác nhận để bạn đổi điều dưỡng hoặc chờ điều dưỡng đến đúng địa chỉ.
+      </div>
+    </c:if>
 
     <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit">
       <button type="button" onclick="filterAppointments('ALL', this)" class="appt-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-brand-700 shadow-sm">Tất cả</button>
@@ -205,9 +210,18 @@
                   <c:if test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
                     <form action="${pageContext.request.contextPath}/customer/checkin-approve" method="POST">
                       <input type="hidden" name="bookingId" value="${b.bookingId}" />
+                      <input type="hidden" name="action" value="approve" />
                       <button type="submit"
                               class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
                         <i class="fa-solid fa-user-check mr-1"></i> Xác nhận Điều dưỡng đã đến
+                      </button>
+                    </form>
+                    <form action="${pageContext.request.contextPath}/customer/checkin-approve" method="POST">
+                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
+                      <input type="hidden" name="action" value="reject" />
+                      <button type="submit"
+                              class="px-3.5 py-2 rounded-xl border border-amber-300 text-amber-800 hover:bg-amber-50 text-xs font-semibold transition">
+                        <i class="fa-solid fa-xmark mr-1"></i> Chưa thấy đến
                       </button>
                     </form>
                   </c:if>

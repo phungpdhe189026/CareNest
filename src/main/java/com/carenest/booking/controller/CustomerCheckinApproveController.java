@@ -31,6 +31,12 @@ public class CustomerCheckinApproveController extends HttpServlet {
         }
         try {
             int bookingId = Integer.parseInt(request.getParameter("bookingId"));
+            String action = request.getParameter("action");
+            if ("reject".equals(action)) {
+                boolean ok = checkinService.rejectRemoteCheckinByCustomer(bookingId, user.getUserId());
+                response.sendRedirect(request.getContextPath() + "/customer/appointments?checkinRejected=" + (ok ? "1" : "0"));
+                return;
+            }
             boolean ok = checkinService.approveRemoteCheckinByCustomer(bookingId, user.getUserId());
             response.sendRedirect(request.getContextPath() + "/customer/appointments?checkinApproved=" + (ok ? "1" : "0"));
         } catch (NumberFormatException ex) {

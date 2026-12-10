@@ -91,6 +91,13 @@ public class CheckinService {
         return checkinDAO.approveRemoteCheckinByCustomer(bookingId, customerUserId);
     }
 
+    /**
+     * Rejects a pending remote check-in request and resets the booking back to {@code CONFIRMED}.
+     */
+    public boolean rejectRemoteCheckinByCustomer(int bookingId, int customerUserId) throws SQLException {
+        return checkinDAO.rejectRemoteCheckinByCustomer(bookingId, customerUserId);
+    }
+
     private CheckinResult handleGpsCheckin(CheckinDetailDTO detail, int caregiverId,
                                            Double lat, Double lng) throws SQLException {
         if (lat == null || lng == null) {
