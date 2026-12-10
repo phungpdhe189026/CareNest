@@ -141,10 +141,7 @@ public class ShiftDAO {
                 + "JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
                 + "JOIN Services s ON b.service_id = s.service_id "
                 + "WHERE b.caregiver_id = ? "
-                + "ORDER BY CASE "
-                + "  WHEN b.booking_status IN ('IN_PROGRESS', 'READY_TO_CHECKOUT', 'PENDING_FINAL_PAYMENT') THEN 0 "
-                + "  WHEN b.booking_status = 'CONFIRMED' THEN 1 "
-                + "  ELSE 2 END, b.start_time DESC";
+                + "ORDER BY b.start_time ASC";
         List<CaregiverShiftDTO> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -156,8 +153,9 @@ public class ShiftDAO {
                     list.add(dto);
                 }
             }
+            list.sort(Comparator.comparingDouble(CaregiverShiftDTO::getDistanceKm));
+            return list;
         }
-        return list;
     }
 
     /**
@@ -227,6 +225,7 @@ public class ShiftDAO {
             int bufferMin = getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", BookingDAO.DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN);
 
             String sql = openMarketBaseSelect()
+                    + "JOIN CaregiverServices cgs ON b.service_id = cgs.service_id AND cgs.caregiver_id = ? "
                     + "WHERE b.caregiver_id IS NULL "
                     + "  AND b.booking_status = 'WAIT_CAREGIVER_ACCEPT' "
                     + "  AND b.start_time > NOW() "
@@ -248,8 +247,9 @@ public class ShiftDAO {
                 ps.setInt(1, caregiverId);
                 ps.setInt(2, caregiverId);
                 ps.setInt(3, caregiverId);
-                ps.setInt(4, bufferMin);
+                ps.setInt(4, caregiverId);
                 ps.setInt(5, bufferMin);
+                ps.setInt(6, bufferMin);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         CaregiverShiftDTO dto = mapShiftDto(rs);

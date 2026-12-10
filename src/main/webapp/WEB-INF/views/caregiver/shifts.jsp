@@ -164,12 +164,12 @@
             </a>
             <button type="button" onclick="toggleCaregiverMap()" id="toggleMapBtn"
                     class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
-              Thu gọn bản đồ
+              Xem bản đồ
             </button>
           </div>
         </div>
 
-        <div id="caregiverMapPanel" class="space-y-2">
+        <div id="caregiverMapPanel" class="hidden space-y-2">
           <div id="caregiverLiveMap"
                class="carenest-map-frame w-full h-60 rounded-2xl border border-slate-200 overflow-hidden bg-slate-100"></div>
           <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-500">
@@ -337,7 +337,7 @@
                     </c:when>
 
                     <c:when test="${s.bookingStatus == 'PENDING_FINAL_PAYMENT'}">
-                      <div class="rounded-xl bg-orange-50 border border-orange-200 px-3 py-2.5 text-xs text-orange-800 font-semibold text-center">
+                      <div class="rounded-xl bg-orange-50 border border-orange-200 px-3 py-2 text-xs text-orange-800 font-semibold text-center">
                         <i class="fa-solid fa-hourglass-half mr-1"></i> Chờ khách thanh toán xong mới mở Check-out
                       </div>
                     </c:when>
@@ -352,6 +352,12 @@
                       </form>
                     </c:when>
                   </c:choose>
+                  <c:if test="${(s.bookingStatus == 'IN_PROGRESS' || s.bookingStatus == 'WAIT_REPORT' || s.bookingStatus == 'PENDING_FINAL_PAYMENT' || s.bookingStatus == 'READY_TO_CHECKOUT') && s.paymentStatus != 'PAID'}">
+                    <a href="${pageContext.request.contextPath}/payment/vnpay/create?bookingId=${s.bookingId}"
+                       class="w-full px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+                      <i class="fa-solid fa-credit-card"></i> Thanh toán
+                    </a>
+                  </c:if>
                 </div>
               </div>
             </c:forEach>

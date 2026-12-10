@@ -185,22 +185,7 @@
                     </a>
                   </c:if>
 
-                  <c:if test="${b.bookingStatus == 'PENDING_FINAL_PAYMENT'}">
-                    <form action="${pageContext.request.contextPath}/customer/booking/post-payment" method="POST">
-                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
-                      <input type="hidden" name="channel" value="CASH" />
-                      <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
-                        <i class="fa-solid fa-money-bill-wave mr-1"></i> Trả tiền mặt
-                      </button>
-                    </form>
-                    <form action="${pageContext.request.contextPath}/customer/booking/post-payment" method="POST">
-                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
-                      <input type="hidden" name="channel" value="VNPAY" />
-                      <button type="submit" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
-                        <i class="fa-solid fa-credit-card mr-1"></i> Trả qua VNPAY
-                      </button>
-                    </form>
-                  </c:if>
+                  <%-- Pay Later payment is opened by Caregiver on /caregiver/shifts after check-in --%>
 
                   <c:if test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
                     <form action="${pageContext.request.contextPath}/customer/checkin-approve" method="POST">
@@ -237,10 +222,10 @@
                     </form>
                   </c:if>
 
-                  <c:if test="${b.bookingStatus == 'COMPLETED' || b.bookingStatus == 'READY_TO_CHECKOUT' || b.bookingStatus == 'PENDING_FINAL_PAYMENT'}">
+                  <c:if test="${b.bookingStatus == 'COMPLETED'}">
                     <a href="${pageContext.request.contextPath}/customer/review?bookingId=${b.bookingId}"
                        class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition">
-                      <i class="fa-solid fa-file-medical mr-1"></i> Báo cáo &amp; Đánh giá
+                      <i class="fa-solid fa-file-medical mr-1"></i> Đánh giá
                     </a>
                   </c:if>
                 </div>
