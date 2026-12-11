@@ -79,10 +79,13 @@
       const fields = {
         caregiverId: data.id, fullName: data.fullname, gender: data.gender || 'FEMALE',
         age: data.age, phone: data.phone, email: data.email, password: '',
-        experienceYears: data.experience || '0', licenseNumber: data.license,
+        experienceYears: data.experience || '0',
         licenseExpiryDate: data.expiry, baseAddress: data.address
       };
-      Object.entries(fields).forEach(([name, value]) => { form.elements.namedItem(name).value = value || ''; });
+      Object.entries(fields).forEach(([name, value]) => {
+        const el = form.elements.namedItem(name);
+        if (el) el.value = value || '';
+      });
       const selectedIds = (data.serviceIds || '').split(',').map(id => id.trim()).filter(Boolean);
       form.querySelectorAll('input[name="serviceIds"]').forEach(checkbox => {
         checkbox.checked = selectedIds.includes(checkbox.value);

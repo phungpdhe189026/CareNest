@@ -126,7 +126,7 @@ public class CaregiverManagementDAO {
                 ? "UPDATE Users SET full_name = ?, phone = ?, email = ?, password_hash = ? WHERE user_id = ?"
                 : "UPDATE Users SET full_name = ?, phone = ?, email = ? WHERE user_id = ?";
         String updateCgSql = "UPDATE Caregivers SET gender = ?, age = ?, bio = ?, experience_years = ?, "
-                + "license_number = ?, license_file_url = COALESCE(?, license_file_url), license_expiry_date = ?, base_address = ? WHERE caregiver_id = ?";
+                + "license_number = ?, license_file_url = ?, license_expiry_date = ?, base_address = ? WHERE caregiver_id = ?";
         String deleteCsSql = "DELETE FROM CaregiverServices WHERE caregiver_id = ?";
         String insertCsSql = "INSERT INTO CaregiverServices (caregiver_id, service_id) VALUES (?, ?)";
 
@@ -218,7 +218,7 @@ public class CaregiverManagementDAO {
     }
 
     public List<Map<String, Object>> getAllCaregiversSummary() throws SQLException {
-        String sql = "SELECT u.user_id, u.full_name, u.phone, u.email, c.gender, c.age, c.bio, "
+        String sql = "SELECT u.user_id, u.full_name, u.phone, u.email, u.status AS account_status, c.gender, c.age, c.bio, "
                 + "c.experience_years, c.license_number, c.license_file_url, c.license_expiry_date, c.base_address, "
                 + "c.is_available, c.rating_avg, c.total_reviews, "
                 + "GROUP_CONCAT(s.service_name SEPARATOR ', ') AS services, "
@@ -228,7 +228,7 @@ public class CaregiverManagementDAO {
                 + "LEFT JOIN CaregiverServices cs ON c.caregiver_id = cs.caregiver_id "
                 + "LEFT JOIN Services s ON cs.service_id = s.service_id "
                 + "WHERE u.role = 'CAREGIVER' "
-                + "GROUP BY u.user_id, u.full_name, u.phone, u.email, c.gender, c.age, c.bio, "
+                + "GROUP BY u.user_id, u.full_name, u.phone, u.email, u.status, c.gender, c.age, c.bio, "
                 + "c.experience_years, c.license_number, c.license_file_url, c.license_expiry_date, c.base_address, "
                 + "c.is_available, c.rating_avg, c.total_reviews "
                 + "ORDER BY u.user_id DESC";
@@ -242,6 +242,7 @@ public class CaregiverManagementDAO {
                 row.put("fullName", rs.getString("full_name"));
                 row.put("phone", rs.getString("phone"));
                 row.put("email", rs.getString("email"));
+                row.put("accountStatus", rs.getString("account_status"));
                 row.put("gender", rs.getString("gender"));
                 row.put("age", rs.getObject("age"));
                 row.put("bio", rs.getString("bio"));
@@ -260,5 +261,15 @@ public class CaregiverManagementDAO {
             }
         }
         return list;
+    }
+
+    public void toggleCaregiverStatus(int caregiverId, String status) throws SQLException {
+        String sql = "UPDATE Users SET status = ? WHERE user_id = ? AND role = 'CAREGIVER'";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, status);
+            ps.setInt(2, caregiverId);
+            ps.executeUpdate();
+        }
     }
 }

@@ -64,6 +64,15 @@ public class ManagerCaregiverController extends HttpServlet {
                 return;
             }
 
+            if ("toggle_status".equals(action)) {
+                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                String targetStatus = request.getParameter("targetStatus");
+                String normalized = "BLOCKED".equalsIgnoreCase(targetStatus) ? "BLOCKED" : "ACTIVE";
+                caregiverDAO.toggleCaregiverStatus(caregiverId, normalized);
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&statusUpdated=1");
+                return;
+            }
+
             List<Integer> serviceIds = parseServiceIds(request.getParameterValues("serviceIds"));
 
             if ("update_services".equals(action)) {
@@ -93,7 +102,25 @@ public class ManagerCaregiverController extends HttpServlet {
             cg.setExperienceYears(Integer.parseInt(request.getParameter("experienceYears")));
             cg.setLicenseNumber(request.getParameter("licenseNumber"));
             String uploadedUrl = saveCertificateFile(request);
-            if (uploadedUrl != null) {
+            if ("update".equals(action)) {
+                List<String> combined = new ArrayList<>();
+                String[] kept = request.getParameterValues("keptLicenseFiles");
+                if (kept != null) {
+                    for (String k : kept) {
+                        if (k != null && !k.isBlank()) {
+                            combined.add(k.trim());
+                        }
+                    }
+                }
+                if (uploadedUrl != null && !uploadedUrl.isBlank()) {
+                    for (String u : uploadedUrl.split("\\|")) {
+                        if (!u.isBlank()) {
+                            combined.add(u.trim());
+                        }
+                    }
+                }
+                cg.setLicenseFileUrl(String.join("|", combined));
+            } else if (uploadedUrl != null) {
                 cg.setLicenseFileUrl(uploadedUrl);
             }
             cg.setLicenseExpiryDate(LocalDate.parse(request.getParameter("licenseExpiryDate")));
@@ -130,12 +157,6 @@ public class ManagerCaregiverController extends HttpServlet {
     }
 
     private String saveCertificateFile(HttpServletRequest request) throws IOException, ServletException {
-        Part filePart = request.getPart("licenseFile");
-        if (filePart == null || filePart.getSize() <= 0) {
-            return null;
-        }
-        String submitted = Paths.get(filePart.getSubmittedFileName()).getFileName().toString();
-        String safeName = System.currentTimeMillis() + "_" + submitted.replaceAll("[^a-zA-Z0-9._-]", "_");
         String uploadDir = request.getServletContext().getRealPath("/uploads/certificates");
         if (uploadDir == null) {
             return null;
@@ -144,7 +165,17 @@ public class ManagerCaregiverController extends HttpServlet {
         if (!dir.exists()) {
             dir.mkdirs();
         }
-        filePart.write(uploadDir + File.separator + safeName);
-        return "/uploads/certificates/" + safeName;
+        List<String> savedUrls = new ArrayList<>();
+        for (Part filePart : request.getParts()) {
+            String fieldName = filePart.getName();
+            if ((!"licenseFiles".equals(fieldName) && !"licenseFile".equals(fieldName)) || filePart.getSize() <= 0) {
+                continue;
+            }
+            String submitted = Paths.get(filePart.getSubmittedFileName()).getFileName().toString();
+            String safeName = System.currentTimeMillis() + "_" + savedUrls.size() + "_" + submitted.replaceAll("[^a-zA-Z0-9._-]", "_");
+            filePart.write(uploadDir + File.separator + safeName);
+            savedUrls.add("/uploads/certificates/" + safeName);
+        }
+        return savedUrls.isEmpty() ? null : String.join("|", savedUrls);
     }
 }
