@@ -11,8 +11,6 @@
         Nhận ca thành công. Đây là hồ sơ của người bệnh trong ca vừa được giao cho bạn.
       </div>
     </c:if>
-    <c:if test="${param.note == 'saved'}"><div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-emerald-800">Đã lưu ghi chú ca chăm sóc.</div></c:if>
-    <c:if test="${param.note == 'invalid'}"><div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-rose-800">Ghi chú không được để trống và tối đa 2.000 ký tự.</div></c:if>
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-2xl font-extrabold text-slate-900">Hồ sơ bệnh án</h1>
@@ -78,15 +76,6 @@
       </div>
     </section>
 
-    <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
-      <h2 class="text-lg font-bold text-slate-900">Ghi chú chăm sóc trong ca</h2>
-      <p class="text-sm text-slate-500 mt-1">Chỉ điều dưỡng được phân công mới ghi chú được. Quyền xem và sửa ghi chú kết thúc cùng ca chăm sóc.</p>
-      <form method="post" action="${pageContext.request.contextPath}/caregiver/health-profile" class="mt-4 space-y-3">
-        <input type="hidden" name="bookingId" value="${bookingId}">
-        <textarea name="caregiverNote" maxlength="2000" required rows="4" class="w-full rounded-xl border border-slate-300 px-3 py-2.5" placeholder="Ghi chú chăm sóc cần lưu trong ca"><c:out value="${caregiverNote}"/></textarea>
-        <div class="flex justify-end"><button class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold"><i class="fa-solid fa-floppy-disk mr-1"></i>Lưu ghi chú ca</button></div>
-      </form>
-    </section>
   </main>
 </body>
 </html>
