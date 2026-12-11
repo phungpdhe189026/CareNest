@@ -14,41 +14,18 @@
       <p class="text-sm text-slate-500">Manager tạo danh mục, tạo và chỉnh sửa dịch vụ (giá, thời gian làm, mô tả chi tiết).</p>
     </div>
 
-    <c:if test="${param.catSuccess == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
-        <i class="fa-solid fa-circle-check mr-1.5"></i> Tạo danh mục mới thành công!
-      </div>
-    </c:if>
-    <c:if test="${param.catUpdated == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
-        <i class="fa-solid fa-circle-check mr-1.5"></i> Cập nhật tên danh mục thành công!
-      </div>
-    </c:if>
-    <c:if test="${param.catDeleted == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
-        <i class="fa-solid fa-circle-check mr-1.5"></i> Đã xóa danh mục!
-      </div>
-    </c:if>
-    <c:if test="${param.catInUse == '1'}">
-      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium">
-        <i class="fa-solid fa-triangle-exclamation mr-1.5"></i> Không thể xóa danh mục đang có dịch vụ. Vui lòng chuyển hoặc xóa dịch vụ trước.
-      </div>
-    </c:if>
-    <c:if test="${param.success == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
-        <i class="fa-solid fa-circle-check mr-1.5"></i> Lưu dịch vụ thành công!
-      </div>
-    </c:if>
-    <c:if test="${param.deleted == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
-        <i class="fa-solid fa-circle-check mr-1.5"></i> Đã xóa dịch vụ thành công!
-      </div>
-    </c:if>
-    <c:if test="${param.deleteError == 'in_use'}">
-      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium">
-        <i class="fa-solid fa-triangle-exclamation mr-1.5"></i> Không thể xóa dịch vụ đang có đơn đặt hoặc đã gán cho Caregiver. Bạn có thể chuyển trạng thái sang "Tạm ngưng".
-      </div>
-    </c:if>
+    <%@ include file="/WEB-INF/views/manager/fragments/manager-toast.jspf" %>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        <c:if test="${param.catSuccess == '1'}">showManagerToast('Tạo danh mục mới thành công!', 'success');</c:if>
+        <c:if test="${param.catUpdated == '1'}">showManagerToast('Cập nhật tên danh mục thành công!', 'success');</c:if>
+        <c:if test="${param.catDeleted == '1'}">showManagerToast('Đã xóa danh mục!', 'success');</c:if>
+        <c:if test="${param.catInUse == '1'}">showManagerToast('Không thể xóa danh mục đang có dịch vụ. Vui lòng chuyển hoặc xóa dịch vụ trước.', 'warning');</c:if>
+        <c:if test="${param.success == '1'}">showManagerToast('Lưu dịch vụ thành công!', 'success');</c:if>
+        <c:if test="${param.deleted == '1'}">showManagerToast('Đã xóa dịch vụ thành công!', 'success');</c:if>
+        <c:if test="${param.deleteError == 'in_use'}">showManagerToast('Không thể xóa dịch vụ đang có đơn đặt hoặc đã gán cho Caregiver. Bạn có thể chuyển trạng thái sang "Tạm ngưng".', 'warning');</c:if>
+      });
+    </script>
 
     <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit">
       <button type="button" onclick="switchCatalogTab('categories', this)" class="cat-tab px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm">
@@ -63,6 +40,17 @@
     <!-- 1. Quản lý Danh mục -->
     <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
       <h2 class="text-lg font-bold text-slate-900">1. Danh mục dịch vụ</h2>
+      <form action="${pageContext.request.contextPath}/manager/services" method="POST" class="flex flex-wrap gap-3 items-end">
+        <input type="hidden" name="action" value="create_category" />
+        <div class="flex-1 min-w-[240px]">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tên danh mục mới</label>
+          <input type="text" name="categoryName" required placeholder="VD: Phục hồi chức năng"
+                 class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold">
+          <i class="fa-solid fa-folder-plus mr-1"></i> Tạo danh mục
+        </button>
+      </form>
       <div class="overflow-x-auto border border-slate-200 rounded-2xl">
         <table class="w-full text-sm text-left">
           <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
@@ -78,7 +66,7 @@
                   <form action="${pageContext.request.contextPath}/manager/services" method="POST" class="flex items-center gap-2">
                     <input type="hidden" name="action" value="rename_category" />
                     <input type="hidden" name="oldCategoryName" value="${cat}" />
-                    <input type="text" name="newCategoryName" value="${cat}" required
+                    <input type="text" name="newCategoryName" value="${cat.replace('_', ' ')}" required
                            class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-800 w-56" />
                     <button type="submit" class="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 hover:bg-brand-100 text-xs font-semibold">
                       <i class="fa-solid fa-pen mr-1"></i> Lưu
@@ -87,7 +75,7 @@
                 </td>
                 <td class="px-4 py-2.5 text-right">
                   <form action="${pageContext.request.contextPath}/manager/services" method="POST" class="inline"
-                        onsubmit="return confirm('Xóa danh mục ${cat}?');">
+                        onsubmit="return confirm('Xóa danh mục ${cat.replace('_', ' ')}?');">
                     <input type="hidden" name="action" value="delete_category" />
                     <input type="hidden" name="categoryName" value="${cat}" />
                     <button type="submit" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 text-xs font-semibold">
@@ -100,17 +88,6 @@
           </tbody>
         </table>
       </div>
-      <form action="${pageContext.request.contextPath}/manager/services" method="POST" class="flex flex-wrap gap-3 items-end">
-        <input type="hidden" name="action" value="create_category" />
-        <div class="flex-1 min-w-[240px]">
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Tên danh mục mới</label>
-          <input type="text" name="categoryName" required placeholder="VD: REHABILITATION"
-                 class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-        </div>
-        <button type="submit" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold">
-          <i class="fa-solid fa-folder-plus mr-1"></i> Tạo danh mục
-        </button>
-      </form>
     </div>
 
     </div>
@@ -134,7 +111,7 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">Danh mục</label>
           <select id="serviceTypeInput" name="serviceType" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
             <c:forEach var="cat" items="${categories}">
-              <option value="${cat}">${cat}</option>
+              <option value="${cat}">${cat.replace('_', ' ')}</option>
             </c:forEach>
           </select>
         </div>
@@ -194,7 +171,7 @@
           <c:forEach var="s" items="${services}">
             <tr>
               <td class="px-4 py-3">${s.serviceId}</td>
-              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-semibold">${s.serviceType}</span></td>
+              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-semibold">${s.serviceType.replace('_', ' ')}</span></td>
               <td class="px-4 py-3 font-semibold text-slate-900">${s.serviceName}</td>
               <td class="px-4 py-3 text-slate-600 max-w-xs truncate">${s.description}</td>
               <td class="px-4 py-3 font-medium">${s.basePrice} VNĐ</td>
@@ -258,7 +235,7 @@
             <label class="block text-xs font-semibold text-slate-600 mb-1">Danh mục</label>
             <select id="modalServiceType" name="serviceType" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
               <c:forEach var="cat" items="${categories}">
-                <option value="${cat}">${cat}</option>
+                <option value="${cat}">${cat.replace('_', ' ')}</option>
               </c:forEach>
             </select>
           </div>

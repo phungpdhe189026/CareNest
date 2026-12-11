@@ -153,7 +153,7 @@ public class ShiftDAO {
                     list.add(dto);
                 }
             }
-            list.sort(Comparator.comparingDouble(CaregiverShiftDTO::getDistanceKm));
+            list.sort(Comparator.comparing(CaregiverShiftDTO::getDistanceKm, Comparator.nullsLast(Comparator.naturalOrder())));
             return list;
         }
     }
@@ -207,7 +207,7 @@ public class ShiftDAO {
                     }
                 }
             }
-            list.sort(Comparator.comparingDouble(CaregiverShiftDTO::getDistanceKm));
+            list.sort(Comparator.comparing(CaregiverShiftDTO::getDistanceKm, Comparator.nullsLast(Comparator.naturalOrder())));
             return list;
         }
     }

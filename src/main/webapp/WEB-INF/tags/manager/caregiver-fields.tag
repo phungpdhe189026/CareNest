@@ -19,15 +19,40 @@
     <label for="${prefix}Experience" class="block text-sm font-semibold text-slate-600 mb-1">Số năm kinh nghiệm <span class="text-red-500">*</span></label>
     <input id="${prefix}Experience" type="number" name="experienceYears" min="0" value="${creating ? '1' : ''}" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
   </div>
-  <div>
-    <label for="${prefix}LicenseNumber" class="block text-sm font-semibold text-slate-600 mb-1">Mã số chứng chỉ hành nghề</label>
-    <input id="${prefix}LicenseNumber" type="text" name="licenseNumber" placeholder="CCHN-DD-2026-..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
-  </div>
-  <div class="sm:col-span-2">
-    <label for="${prefix}LicenseFile" class="block text-sm font-semibold text-slate-600 mb-1">Upload chứng chỉ hành nghề (PDF/Ảnh)</label>
-    <input id="${prefix}LicenseFile" type="file" name="licenseFile" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="${prefix}LicenseFileHint"
-           class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100" />
-    <p id="${prefix}LicenseFileHint" class="mt-1 text-xs text-slate-500">Tối đa 10 MB.${creating ? '' : ' Để trống nếu giữ chứng chỉ hiện tại.'}</p>
+  <div class="sm:col-span-2 space-y-2">
+    <c:if test="${not creating}">
+      <div class="space-y-1.5">
+        <span class="block text-sm font-semibold text-slate-600">Chứng chỉ hiện tại</span>
+        <div id="${prefix}ExistingCertsWrap" class="flex flex-wrap gap-2"></div>
+      </div>
+    </c:if>
+    <div class="flex items-center justify-between">
+      <label for="${prefix}LicenseFile" class="block text-sm font-semibold text-slate-600">Upload chứng chỉ hành nghề (PDF/Ảnh)</label>
+      <button type="button" onclick="addCertificateInput('${prefix}LicenseFilesWrap')"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 hover:bg-brand-100 text-xs font-semibold">
+        <i class="fa-solid fa-plus"></i> Thêm chứng chỉ
+      </button>
+    </div>
+    <div id="${prefix}LicenseFilesWrap" class="space-y-2">
+      <div class="flex items-center gap-2">
+        <input id="${prefix}LicenseFile" type="file" name="licenseFiles" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="${prefix}LicenseFileHint"
+               class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100" />
+      </div>
+    </div>
+    <p id="${prefix}LicenseFileHint" class="text-xs text-slate-500">Tối đa 10 MB/file.${creating ? '' : ' Bấm "Thêm chứng chỉ" để bổ sung thêm file mới.'}</p>
+    <script>
+      if (typeof window.addCertificateInput !== 'function') {
+        window.addCertificateInput = function (wrapId) {
+          const wrap = document.getElementById(wrapId);
+          if (!wrap) return;
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2';
+          row.innerHTML = '<input type="file" name="licenseFiles" accept=".pdf,.jpg,.jpeg,.png" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100" />'
+            + '<button type="button" onclick="this.parentElement.remove()" class="px-2.5 py-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-xs font-semibold shrink-0" title="Xóa"><i class="fa-solid fa-trash"></i></button>';
+          wrap.appendChild(row);
+        };
+      }
+    </script>
   </div>
   <div>
     <label for="${prefix}LicenseExpiry" class="block text-sm font-semibold text-slate-600 mb-1">Ngày hết hạn chứng chỉ <span class="text-red-500">*</span></label>
