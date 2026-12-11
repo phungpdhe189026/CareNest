@@ -20,6 +20,8 @@ public class HealthProfileDTO implements Serializable {
     private String homePhone;
     private String nearestHospitalName;
     private String nearestHospitalPhone;
+    private double lat = 10.762622;
+    private double lng = 106.660172;
     private HealthExaminationDTO examination = new HealthExaminationDTO();
 
     // Service dùng hàm này khi chuyển entity DAO trả về thành dữ liệu cho Controller/JSP.
@@ -36,6 +38,8 @@ public class HealthProfileDTO implements Serializable {
         dto.setHomePhone(entity.getHomePhone());
         dto.setNearestHospitalName(entity.getNearestHospitalName());
         dto.setNearestHospitalPhone(entity.getNearestHospitalPhone());
+        dto.setLat(entity.getLat());
+        dto.setLng(entity.getLng());
         // Đọc các mục khám chi tiết từ JSON lưu cùng hồ sơ; hỗ trợ hồ sơ cũ chưa có dữ liệu.
         if (entity.getMedicalExaminationJson() != null && !entity.getMedicalExaminationJson().isBlank()) {
             HealthExaminationDTO details = new Gson().fromJson(
@@ -59,6 +63,8 @@ public class HealthProfileDTO implements Serializable {
         entity.setHomePhone(homePhone);
         entity.setNearestHospitalName(nearestHospitalName);
         entity.setNearestHospitalPhone(nearestHospitalPhone);
+        entity.setLat(lat);
+        entity.setLng(lng);
         // Gom các trường khám chi tiết thành JSON để lưu trong cột medical_examination_json.
         entity.setMedicalExaminationJson(new Gson().toJson(examination));
         return entity;
@@ -86,6 +92,10 @@ public class HealthProfileDTO implements Serializable {
     public void setNearestHospitalName(String nearestHospitalName) { this.nearestHospitalName = nearestHospitalName; }
     public String getNearestHospitalPhone() { return nearestHospitalPhone; }
     public void setNearestHospitalPhone(String nearestHospitalPhone) { this.nearestHospitalPhone = nearestHospitalPhone; }
+    public double getLat() { return lat; }
+    public void setLat(double lat) { this.lat = lat; }
+    public double getLng() { return lng; }
+    public void setLng(double lng) { this.lng = lng; }
     public HealthExaminationDTO getExamination() { return examination; }
     public void setExamination(HealthExaminationDTO examination) {
         this.examination = examination == null ? new HealthExaminationDTO() : examination;

@@ -306,7 +306,7 @@
 
                 <!-- Cột phải: Xem bệnh án + Vòng đời Check-in -> Báo cáo sau ca -> (Chờ trả sau) -> Check-out -->
                 <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 lg:w-56 shrink-0 justify-end">
-                  <c:if test="${s.bookingStatus != 'CANCELLED' && s.bookingStatus != 'COMPLETED'}">
+                  <c:if test="${s.bookingStatus != 'CANCELLED' && s.bookingStatus != 'WAIT_REPORT' && s.bookingStatus != 'PENDING_FINAL_PAYMENT' && s.bookingStatus != 'READY_TO_CHECKOUT' && s.bookingStatus != 'COMPLETED'}">
                     <a href="${pageContext.request.contextPath}/caregiver/health-profile?bookingId=${s.bookingId}"
                        class="w-full px-4 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-sm font-bold transition flex items-center justify-center gap-2">
                       <i class="fa-solid fa-file-medical"></i> Xem hồ sơ bệnh án

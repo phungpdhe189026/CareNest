@@ -59,6 +59,8 @@
         <%-- Form gửi dữ liệu về Controller; Controller tạo HealthProfileDTO rồi gọi Service. --%>
         <form method="post" action="${pageContext.request.contextPath}/customer/health" class="space-y-5">
           <c:if test="${editing}"><input type="hidden" name="recipientId" value="${profile.recipientId}"></c:if>
+          <input type="hidden" name="lat" value="${profile.lat}">
+          <input type="hidden" name="lng" value="${profile.lng}">
           <div class="grid sm:grid-cols-2 gap-4">
             <label class="text-sm font-semibold text-slate-700">Họ và tên *
               <input name="fullName" maxlength="100" required value="<c:out value='${profile.fullName}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal" placeholder="Nguyễn Văn A">

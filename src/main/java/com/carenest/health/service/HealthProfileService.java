@@ -53,6 +53,52 @@ public class HealthProfileService {
         return recipient == null ? null : HealthProfileDTO.fromEntity(recipient);
     }
 
+    public List<HealthProfileDTO> findFamilyDependents(int familyUserId, String role) throws SQLException {
+        requireFamilyRole(role);
+        return profileDAO.findFamilyDependents(familyUserId).stream().map(HealthProfileDTO::fromEntity).toList();
+    }
+
+    public HealthProfileDTO findFamilyDependent(int recipientId, int familyUserId, String role) throws SQLException {
+        requireFamilyRole(role);
+        CareRecipient profile = profileDAO.findFamilyDependent(recipientId, familyUserId);
+        return profile == null ? null : HealthProfileDTO.fromEntity(profile);
+    }
+
+    public String saveFamilyDependent(HealthProfileDTO dto, int familyUserId, String role, boolean editing)
+            throws SQLException {
+        requireFamilyRole(role);
+        String error = validate(dto);
+        if (error != null) return error;
+        CareRecipient entity = dto.toEntity();
+        if (editing) {
+            CareRecipient existing = profileDAO.findFamilyDependent(entity.getRecipientId(), familyUserId);
+            if (existing == null) return "Không tìm thấy hồ sơ người phụ thuộc.";
+            entity.setMedicalExaminationJson(existing.getMedicalExaminationJson());
+            entity.setNearestHospitalName(existing.getNearestHospitalName());
+            entity.setNearestHospitalPhone(existing.getNearestHospitalPhone());
+            return profileDAO.updateFamilyDependent(entity, familyUserId)
+                    ? null : "Không thể cập nhật hồ sơ. Vui lòng tải lại trang.";
+        }
+        return profileDAO.create(entity, familyUserId, role) ? null : "Không thể thêm hồ sơ người phụ thuộc.";
+    }
+
+    public boolean deleteFamilyDependent(int recipientId, int familyUserId, String role) throws SQLException {
+        requireFamilyRole(role);
+        return recipientId > 0 && profileDAO.deleteFamilyDependent(recipientId, familyUserId);
+    }
+
+    public String findCaregiverNote(int bookingId, int caregiverUserId, String role) throws SQLException {
+        requireCaregiverRole(role);
+        return profileDAO.findCaregiverNote(bookingId, caregiverUserId);
+    }
+
+    public boolean saveCaregiverNote(int bookingId, int caregiverUserId, String note, String role)
+            throws SQLException {
+        requireCaregiverRole(role);
+        if (note == null || note.trim().isEmpty() || note.trim().length() > 2000) return false;
+        return profileDAO.saveCaregiverNote(bookingId, caregiverUserId, note.trim());
+    }
+
     /** Người cao tuổi chỉ tạo được hồ sơ nếu chưa có hồ sơ cá nhân. */
     public boolean canCreateProfile(int userId, String role) throws SQLException {
         requireCustomerRole(role);
@@ -98,6 +144,9 @@ public class HealthProfileService {
         if (length(profile.getHealthNotes()) > 4000) return "Ghi chú sức khỏe tối đa 4000 ký tự.";
         if (profile.getAddress().isBlank() || profile.getAddress().length() > 255)
             return "Địa chỉ là bắt buộc và tối đa 255 ký tự.";
+        if (!Double.isFinite(profile.getLat()) || profile.getLat() < -90 || profile.getLat() > 90
+                || !Double.isFinite(profile.getLng()) || profile.getLng() < -180 || profile.getLng() > 180)
+            return "Vĩ độ hoặc kinh độ không hợp lệ.";
         if (profile.getHomePhone() != null && !PHONE.matcher(profile.getHomePhone()).matches())
             return "Số điện thoại nhà phải có 10 hoặc 11 chữ số và bắt đầu bằng 0.";
         if (length(profile.getNearestHospitalName()) > 150) return "Tên cơ sở y tế tối đa 150 ký tự.";
@@ -145,6 +194,18 @@ public class HealthProfileService {
     private void requireCustomerRole(String role) {
         if (!"ELDERLY".equalsIgnoreCase(role) && !"FAMILY".equalsIgnoreCase(role)) {
             throw new IllegalArgumentException("Health profiles are only available to FAMILY and ELDERLY users.");
+        }
+    }
+
+    private void requireFamilyRole(String role) {
+        if (!"FAMILY".equalsIgnoreCase(role)) {
+            throw new IllegalArgumentException("Only family accounts may manage dependent profiles.");
+        }
+    }
+
+    private void requireCaregiverRole(String role) {
+        if (!"CAREGIVER".equalsIgnoreCase(role)) {
+            throw new IllegalArgumentException("Only caregivers may access shift notes.");
         }
     }
 
