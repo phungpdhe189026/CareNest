@@ -47,7 +47,7 @@
           </div>
           <div class="flex items-center gap-2.5">
             <i class="fa-solid fa-circle-check text-teal-200"></i>
-            <span>Đăng nhập nhanh bằng Email &amp; mã OTP không cần nhớ mật khẩu</span>
+            <span>Đăng nhập nhanh bằng SĐT / Email &amp; mã OTP không cần nhớ mật khẩu</span>
           </div>
           <div class="flex items-center gap-2.5">
             <i class="fa-solid fa-circle-check text-teal-200"></i>
@@ -164,7 +164,7 @@
         <c:if test="${authMode == 'login-otp'}">
           <div>
             <h2 class="text-xl font-bold text-slate-900 mb-1">Đăng nhập nhanh không cần mật khẩu</h2>
-            <p class="text-xs text-slate-500 mb-4">Dành cho Người cao tuổi &amp; Người thân: nhập <strong>Email</strong> đã đăng ký để nhận mã xác nhận 6 số qua Gmail.</p>
+            <p class="text-xs text-slate-500 mb-4">Dành cho Người cao tuổi &amp; Người thân: nhập <strong>Số điện thoại</strong> để nhận tin nhắn SMS hoặc nhập <strong>Email</strong> để nhận mã 6 số qua Gmail.</p>
 
             <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-5">
               <a href="${pageContext.request.contextPath}/login"
@@ -180,10 +180,10 @@
             <form action="${pageContext.request.contextPath}/login-otp" method="POST" class="space-y-4">
               <input type="hidden" name="action" value="send" />
               <div>
-                <label for="otpIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Email nhận mã OTP (Gmail)</label>
-                <input id="otpIdentifier" name="identifier" type="email" required autofocus
+                <label for="otpIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại (SMS) hoặc Email (Gmail)</label>
+                <input id="otpIdentifier" name="identifier" type="text" required autofocus
                        value="<c:out value='${requestScope.prefillIdentifier}' />"
-                       placeholder="VD: elderly@antamcare.vn hoặc ten@gmail.com"
+                       placeholder="VD: 0901000005 hoặc elderly@antamcare.vn"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-brand-600" />
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition shadow-sm">
@@ -233,7 +233,7 @@
                 <input type="hidden" name="identifier" value="<c:out value='${sessionScope.otpLoginTarget}' />" />
                 <button type="submit" class="text-brand-700 font-semibold hover:underline">Gửi lại mã mới (sau 60 giây)</button>
               </form>
-              <a href="${pageContext.request.contextPath}/login-otp" class="text-slate-500 hover:underline">Đổi Email khác</a>
+              <a href="${pageContext.request.contextPath}/login-otp" class="text-slate-500 hover:underline">Đổi SĐT / Email khác</a>
             </div>
           </div>
         </c:if>
@@ -311,13 +311,13 @@
         <c:if test="${authMode == 'forgot'}">
           <div>
             <h2 class="text-xl font-bold text-slate-900 mb-1">Khôi phục mật khẩu (Bước 1/3)</h2>
-            <p class="text-xs text-slate-500 mb-4">Nhập địa chỉ <strong>Email</strong> đã đăng ký tài khoản để nhận mã OTP khôi phục mật khẩu qua Gmail.</p>
+            <p class="text-xs text-slate-500 mb-4">Nhập <strong>Số điện thoại</strong> để nhận tin nhắn SMS hoặc nhập <strong>Email</strong> đã đăng ký để nhận mã OTP qua Gmail.</p>
             <form action="${pageContext.request.contextPath}/forgot-password" method="POST" class="space-y-4">
               <div>
-                <label for="forgotIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Email đã đăng ký (nhận Gmail OTP)</label>
-                <input id="forgotIdentifier" name="identifier" type="email" required autofocus
+                <label for="forgotIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại (SMS) hoặc Email (Gmail)</label>
+                <input id="forgotIdentifier" name="identifier" type="text" required autofocus
                        value="<c:out value='${requestScope.prefillIdentifier}' />"
-                       placeholder="VD: elderly@antamcare.vn hoặc minhanh@gmail.com"
+                       placeholder="VD: 0901000005 hoặc elderly@antamcare.vn"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-brand-600" />
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition shadow-sm">
@@ -363,7 +363,7 @@
                 <input type="hidden" name="identifier" value="<c:out value='${sessionScope.resetTargetIdentifier}' />" />
                 <button type="submit" class="text-brand-700 font-semibold hover:underline">Gửi lại mã mới (sau 60 giây)</button>
               </form>
-              <a href="${pageContext.request.contextPath}/forgot-password" class="text-slate-500 hover:underline">Nhập Email khác</a>
+              <a href="${pageContext.request.contextPath}/forgot-password" class="text-slate-500 hover:underline">Nhập SĐT / Email khác</a>
             </div>
           </div>
         </c:if>

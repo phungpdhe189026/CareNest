@@ -15,11 +15,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Properties;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Real SMS OTP delivery utility supporting Twilio REST API and TextBee Android SMS Gateway.
+ * Real SMS OTP delivery utility supporting eSMS.vn REST API, TextBee Android SMS Gateway, and Twilio REST API.
  * Reads provider and credentials dynamically from {@code src/main/resources/sms.properties}.
  */
 public final class SmsUtil {
@@ -39,7 +40,7 @@ public final class SmsUtil {
         if (props == null) {
             return false;
         }
-        String provider = trimOrDefault(props.getProperty("sms.provider"), "twilio").toLowerCase();
+        String provider = trimOrDefault(props.getProperty("sms.provider"), "esms").toLowerCase();
         if ("twilio".equals(provider)) {
             String sid = trimOrEmpty(props.getProperty("sms.twilio.accountSid"));
             String token = trimOrEmpty(props.getProperty("sms.twilio.authToken"));
@@ -48,6 +49,12 @@ public final class SmsUtil {
             boolean hasSender = (!from.isEmpty() && !from.startsWith(PLACEHOLDER_PREFIX))
                     || (!msgSid.isEmpty() && !msgSid.startsWith(PLACEHOLDER_PREFIX));
             return isRealValue(sid) && isRealValue(token) && hasSender;
+        }
+        if ("esms".equals(provider)) {
+            String baseUrl = trimOrDefault(props.getProperty("sms.esms.baseUrl"), "https://rest.esms.vn");
+            String apiKey = trimOrEmpty(props.getProperty("sms.esms.apiKey"));
+            String secretKey = trimOrEmpty(props.getProperty("sms.esms.secretKey"));
+            return !baseUrl.isEmpty() && isRealValue(apiKey) && isRealValue(secretKey);
         }
         String baseUrl = trimOrEmpty(props.getProperty("sms.textbee.baseUrl"));
         String apiKey = trimOrEmpty(props.getProperty("sms.textbee.apiKey"));
@@ -78,7 +85,27 @@ public final class SmsUtil {
     }
 
     /**
-     * Sends a 6-digit OTP SMS through the configured provider (Twilio or TextBee).
+     * Converts a Vietnamese phone number (+84..., 84..., 0...) to standard 0-prefixed local format (e.g. 0901234567).
+     */
+    public static String toLocalVietnamPhone(String phone) {
+        if (phone == null) {
+            return "";
+        }
+        String cleaned = phone.replaceAll("[\\s\\-.()]+", "");
+        if (cleaned.startsWith("+84") && cleaned.length() >= 12) {
+            return "0" + cleaned.substring(3);
+        }
+        if (cleaned.startsWith("0084") && cleaned.length() >= 13) {
+            return "0" + cleaned.substring(4);
+        }
+        if (cleaned.startsWith("84") && cleaned.length() >= 11) {
+            return "0" + cleaned.substring(2);
+        }
+        return cleaned;
+    }
+
+    /**
+     * Sends a 6-digit OTP SMS through the configured provider (eSMS, TextBee, or Twilio).
      */
     public static void sendOtpSms(String phone, String otpCode, String purpose) throws OtpDeliveryException {
         String recipient = toE164Vietnam(phone);
@@ -97,11 +124,16 @@ public final class SmsUtil {
         String smsText = "[AnTamCare] Ma OTP " + actionLabel + " cua ban la: " + otpCode
                 + " (hieu luc 5 phut). Khong chia se ma nay cho bat ky ai.";
 
-        String provider = trimOrDefault(cfg.getProperty("sms.provider"), "twilio").toLowerCase();
-        if ("twilio".equals(provider)) {
+        String provider = trimOrDefault(cfg.getProperty("sms.provider"), "esms").toLowerCase();
+        if ("esms".equals(provider)) {
+            sendViaEsms(cfg, toLocalVietnamPhone(phone), otpCode, actionLabel, smsText, purpose);
+        } else if ("twilio".equals(provider)) {
             sendViaTwilio(cfg, recipient, smsText, purpose);
-        } else {
+        } else if ("textbee".equals(provider)) {
             sendViaTextBee(cfg, recipient, smsText, purpose);
+        } else {
+            throw new OtpDeliveryException(
+                    "Nhà cung cấp SMS không hợp lệ trong sms.properties: " + provider);
         }
     }
 
@@ -193,7 +225,7 @@ public final class SmsUtil {
                     "Hệ thống chưa cấu hình TextBee API Key trong src/main/resources/sms.properties.");
         }
 
-        String endpoint = deviceId.isEmpty()
+        String endpoint = !isRealValue(deviceId)
                 ? baseUrl + "/api/v1/gateway/send-sms"
                 : baseUrl + "/api/v1/gateway/devices/" + URLEncoder.encode(deviceId, StandardCharsets.UTF_8) + "/send-sms";
 
@@ -236,6 +268,14 @@ public final class SmsUtil {
                 throw new OtpDeliveryException(
                         "Không tìm thấy thiết bị Android trên TextBee (kiểm tra deviceId hoặc app TextBee đang bật trên điện thoại).");
             }
+            if (status == 429) {
+                throw new OtpDeliveryException(
+                        "Tài khoản TextBee đã vượt giới hạn gửi tin nhắn trong ngày/tháng. Vui lòng thử lại sau hoặc dùng Email OTP.");
+            }
+            if (status == 400) {
+                throw new OtpDeliveryException(
+                        "TextBee từ chối yêu cầu gửi SMS (kiểm tra SĐT nhận +84..., SIM trên máy, hoặc deviceId trong sms.properties).");
+            }
             throw new OtpDeliveryException(
                     "Cổng SMS TextBee trả về lỗi (" + status + "). Vui lòng kiểm tra điện thoại Android đã kết nối mạng và bật app TextBee.");
         } catch (InterruptedException e) {
@@ -245,6 +285,124 @@ public final class SmsUtil {
             LOGGER.log(Level.SEVERE, "Network error calling TextBee API at " + endpoint, e);
             throw new OtpDeliveryException(
                     "Không kết nối được tới máy chủ TextBee. Vui lòng kiểm tra mạng Internet và thử lại.", e);
+        }
+    }
+
+    private static void sendViaEsms(Properties cfg, String localPhone, String otpCode, String actionLabel,
+                                    String defaultSmsText, String purpose)
+            throws OtpDeliveryException {
+        String baseUrl = stripTrailingSlash(trimOrDefault(cfg.getProperty("sms.esms.baseUrl"), "https://rest.esms.vn"));
+        String apiKey = trimOrEmpty(cfg.getProperty("sms.esms.apiKey"));
+        String secretKey = trimOrEmpty(cfg.getProperty("sms.esms.secretKey"));
+        String smsType = trimOrDefault(cfg.getProperty("sms.esms.smsType"), "2");
+        String brandname = trimOrEmpty(cfg.getProperty("sms.esms.brandname"));
+        String isUnicode = trimOrDefault(cfg.getProperty("sms.esms.isUnicode"), "0");
+        String sandbox = trimOrDefault(cfg.getProperty("sms.esms.sandbox"), "0");
+        String contentTemplate = trimOrEmpty(cfg.getProperty("sms.esms.contentTemplate"));
+
+        if (!isRealValue(apiKey) || !isRealValue(secretKey)) {
+            throw new OtpDeliveryException(
+                    "Hệ thống chưa cấu hình eSMS ApiKey / SecretKey trong src/main/resources/sms.properties.");
+        }
+
+        String content = isRealValue(contentTemplate)
+                ? contentTemplate
+                        .replace("{OTP}", otpCode)
+                        .replace("{P}", otpCode)
+                        .replace("{ACTION}", actionLabel)
+                : defaultSmsText;
+
+        JsonObject payload = new JsonObject();
+        payload.addProperty("ApiKey", apiKey);
+        payload.addProperty("SecretKey", secretKey);
+        payload.addProperty("Phone", localPhone);
+        payload.addProperty("Content", content);
+        payload.addProperty("SmsType", smsType);
+        payload.addProperty("IsUnicode", isUnicode);
+        payload.addProperty("RequestId", UUID.randomUUID().toString());
+        if (isRealValue(brandname)) {
+            payload.addProperty("Brandname", brandname);
+        }
+        if ("1".equals(sandbox)) {
+            payload.addProperty("Sandbox", "1");
+        }
+
+        String endpoint = baseUrl + "/MainService.svc/json/SendMultipleMessage_V4_post_json/";
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(endpoint))
+                .timeout(Duration.ofSeconds(15))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .POST(HttpRequest.BodyPublishers.ofString(payload.toString(), StandardCharsets.UTF_8))
+                .build();
+
+        try {
+            HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            int status = response.statusCode();
+            String body = response.body();
+            if (status < 200 || status >= 300) {
+                LOGGER.log(Level.SEVERE, "eSMS HTTP error: status={0}, body={1}", new Object[]{status, body});
+                throw new OtpDeliveryException("Cổng eSMS trả về lỗi HTTP " + status + ". Vui lòng thử lại sau.");
+            }
+
+            JsonObject json = parseJsonObject(body);
+            String codeResult = extractJsonString(json, "CodeResult");
+            String errorMsg = extractJsonString(json, "ErrorMessage");
+            String smsId = extractJsonString(json, "SMSID");
+
+            if ("100".equals(codeResult)) {
+                LOGGER.log(Level.INFO, "[AnTamCare SMS] Sent OTP SMS ({0}) via eSMS to {1} (SMSID={2})",
+                        new Object[]{purpose, localPhone, smsId != null ? smsId : "-"});
+                return;
+            }
+
+            LOGGER.log(Level.SEVERE, "eSMS API failed: CodeResult={0}, body={1}", new Object[]{codeResult, body});
+            if ("101".equals(codeResult)) {
+                throw new OtpDeliveryException(
+                        "Xác thực eSMS thất bại (sai ApiKey hoặc SecretKey trong sms.properties).");
+            }
+            if ("102".equals(codeResult)) {
+                throw new OtpDeliveryException("Tài khoản eSMS hiện đang bị khóa.");
+            }
+            if ("103".equals(codeResult)) {
+                throw new OtpDeliveryException("Tài khoản eSMS không đủ số dư để gửi tin nhắn.");
+            }
+            if ("104".equals(codeResult)) {
+                throw new OtpDeliveryException(
+                        "Brandname hoặc SmsType trên eSMS chưa đúng/chưa được duyệt (kiểm tra sms.esms.brandname và sms.esms.smsType).");
+            }
+            String detail = (errorMsg != null && !errorMsg.isBlank()) ? (" - " + errorMsg) : "";
+            throw new OtpDeliveryException(
+                    "Gửi SMS qua eSMS thất bại (CodeResult=" + (codeResult != null ? codeResult : "unknown")
+                            + detail + "). Kiểm tra SmsType, Brandname và Content Template trong sms.properties.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new OtpDeliveryException("Quá trình gửi SMS OTP qua eSMS bị gián đoạn.", e);
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Network error calling eSMS API at " + endpoint, e);
+            throw new OtpDeliveryException(
+                    "Không kết nối được tới máy chủ eSMS (rest.esms.vn). Vui lòng kiểm tra kết nối Internet.", e);
+        }
+    }
+
+    private static JsonObject parseJsonObject(String body) {
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        try {
+            return JsonParser.parseString(body).getAsJsonObject();
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static String extractJsonString(JsonObject obj, String memberName) {
+        if (obj == null || !obj.has(memberName) || obj.get(memberName).isJsonNull()) {
+            return null;
+        }
+        try {
+            return obj.get(memberName).getAsString();
+        } catch (Exception ignored) {
+            return null;
         }
     }
 

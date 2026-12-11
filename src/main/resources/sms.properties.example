@@ -1,17 +1,27 @@
-# Chon nha cung cap SMS: twilio hoac textbee
-sms.provider=twilio
+# Chon nha cung cap SMS: esms, textbee hoac twilio
+sms.provider=esms
 
-# === 1. CAU HINH TWILIO (Khuyen dung khi khong dung may Android) ===
-# Lay tai: https://console.twilio.com -> muc Account Info
-sms.twilio.accountSid=nhap_twilio_account_sid_ACxxxx
-sms.twilio.authToken=nhap_twilio_auth_token
-# Bam "Get a Twilio phone number" tren Console de lay so gui (vi du +15551234567)
-sms.twilio.fromNumber=nhap_so_twilio_cua_ban
-# Tuy chon: dien Messaging Service SID neu ban dung Messaging Service thay cho fromNumber
-sms.twilio.messagingServiceSid=
+# === 1. CAU HINH eSMS.vn (https://esms.vn) ===
+sms.esms.baseUrl=https://rest.esms.vn
+sms.esms.apiKey=nhap_esms_api_key_cua_ban
+sms.esms.secretKey=nhap_esms_secret_key_cua_ban
+# Dien dung SmsType da test tren Postman (vi du: 2 cho Brandname test Baotrixemay, hoac 8 cho dau so co dinh)
+sms.esms.smsType=2
+# Dien Brandname neu dung SmsType=2 (vi du: Baotrixemay), de trong neu khong dung Brandname
+sms.esms.brandname=Baotrixemay
+sms.esms.isUnicode=0
+sms.esms.sandbox=0
+# Mau tin nhan OTP khop voi Template da dang ky/test tren eSMS ({OTP} hoac {P} se duoc thay bang ma 6 so)
+sms.esms.contentTemplate={OTP} la ma xac minh dang ky Baotrixemay cua ban
 
 # === 2. CAU HINH TEXTBEE (Neu dung SIM dien thoai Android) ===
 sms.textbee.baseUrl=https://api.textbee.dev
 sms.textbee.apiKey=nhap_textbee_api_key_cua_ban
 sms.textbee.deviceId=
 sms.textbee.simSlotIndex=
+
+# === 3. CAU HINH TWILIO (Du phong neu dung Twilio) ===
+sms.twilio.accountSid=nhap_twilio_account_sid_ACxxxx
+sms.twilio.authToken=nhap_twilio_auth_token
+sms.twilio.fromNumber=nhap_so_twilio_cua_ban
+sms.twilio.messagingServiceSid=
