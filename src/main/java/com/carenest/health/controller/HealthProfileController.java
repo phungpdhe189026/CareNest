@@ -80,11 +80,7 @@ public class HealthProfileController extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        if ("/caregiver/health-profile".equals(request.getServletPath())) {
-            saveCaregiverNote(request, response);
-            return;
-        }
-        if ("/family/recipients".equals(request.getServletPath())) {
+if ("/family/recipients".equals(request.getServletPath())) {
             saveFamilyRecipient(request, response);
             return;
         }
@@ -140,35 +136,11 @@ public class HealthProfileController extends HttpServlet {
             }
             request.setAttribute("profile", profile);
             request.setAttribute("bookingId", bookingId);
-            request.setAttribute("caregiverNote", profileService.findCaregiverNote(
-                    bookingId, user.getUserId(), user.getRole()));
-            request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forward(request, response);
+request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forward(request, response);
         } catch (NumberFormatException e) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
         } catch (SQLException e) {
             throw new ServletException("Unable to load assigned care health profile", e);
-        }
-    }
-
-    private void saveCaregiverNote(HttpServletRequest request, HttpServletResponse response)
-            throws IOException, ServletException {
-        UserSessionDTO user = sessionUser(request, response);
-        if (user == null) return;
-        if (!"CAREGIVER".equalsIgnoreCase(user.getRole())) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return;
-        }
-        request.setCharacterEncoding("UTF-8");
-        try {
-            int bookingId = parseId(request.getParameter("bookingId"));
-            boolean saved = profileService.saveCaregiverNote(bookingId, user.getUserId(),
-                    request.getParameter("caregiverNote"), user.getRole());
-            response.sendRedirect(request.getContextPath() + "/caregiver/health-profile?bookingId="
-                    + bookingId + "&note=" + (saved ? "saved" : "invalid"));
-        } catch (NumberFormatException e) {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
-        } catch (SQLException | IllegalArgumentException e) {
-            throw new ServletException("Unable to save caregiver shift note", e);
         }
     }
 

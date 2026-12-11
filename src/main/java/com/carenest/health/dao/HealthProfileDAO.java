@@ -53,44 +53,17 @@ public class HealthProfileDAO {
         }
     }
 
-    public String findCaregiverNote(int bookingId, int caregiverUserId) throws SQLException {
-        ensureCaregiverNoteSchema();
-        String sql = "SELECT n.note_text FROM CaregiverShiftNotes n JOIN Bookings b ON b.booking_id = n.booking_id "
-                + "WHERE n.booking_id = ? AND n.caregiver_id = ? AND b.caregiver_id = ? "
-                + "AND b.booking_status IN ('CONFIRMED', 'IN_PROGRESS', 'CHECKIN_PENDING_OVERRIDE')";
+    /** Caregiver chỉ đọc hồ sơ của ca còn trong giai đoạn được chăm sóc. */
+    public CareRecipient findForAssignedCaregiver(int bookingId, int caregiverUserId) throws SQLException {
+        String sql = "SELECT r.* FROM Bookings b JOIN CareRecipients r ON r.recipient_id = b.recipient_id "
+                + "WHERE b.booking_id = ? AND b.caregiver_id = ? "
+                + "AND b.booking_status IN ('CONFIRMED', 'PENDING_PAYMENT', 'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS')";
         try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, bookingId);
             ps.setInt(2, caregiverUserId);
-            ps.setInt(3, caregiverUserId);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getString("note_text") : null;
+                return rs.next() ? mapRow(rs) : null;
             }
-        }
-    }
-
-    public boolean saveCaregiverNote(int bookingId, int caregiverUserId, String note) throws SQLException {
-        ensureCaregiverNoteSchema();
-        String sql = "INSERT INTO CaregiverShiftNotes (booking_id, caregiver_id, note_text) "
-                + "SELECT b.booking_id, b.caregiver_id, ? FROM Bookings b WHERE b.booking_id = ? "
-                + "AND b.caregiver_id = ? AND b.booking_status IN ('CONFIRMED', 'IN_PROGRESS', 'CHECKIN_PENDING_OVERRIDE') "
-                + "ON DUPLICATE KEY UPDATE note_text = VALUES(note_text), updated_at = CURRENT_TIMESTAMP";
-        try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, note);
-            ps.setInt(2, bookingId);
-            ps.setInt(3, caregiverUserId);
-            return ps.executeUpdate() > 0;
-        }
-    }
-
-    private void ensureCaregiverNoteSchema() throws SQLException {
-        String sql = "CREATE TABLE IF NOT EXISTS CaregiverShiftNotes ("
-                + "booking_id INT PRIMARY KEY, caregiver_id INT NOT NULL, note_text VARCHAR(2000) NOT NULL, "
-                + "updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, "
-                + "CONSTRAINT fk_caregiver_shift_note_booking FOREIGN KEY (booking_id) REFERENCES Bookings(booking_id) ON DELETE CASCADE, "
-                + "CONSTRAINT fk_caregiver_shift_note_caregiver FOREIGN KEY (caregiver_id) REFERENCES Caregivers(caregiver_id) ON DELETE CASCADE"
-                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
-        try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.executeUpdate();
         }
     }
 
@@ -132,20 +105,6 @@ public class HealthProfileDAO {
         }
     }
 
-    // Dieu duong chi doc ho so neu booking do chinh tai khoan do phu trach va chua bi huy.
-    public CareRecipient findForAssignedCaregiver(int bookingId, int caregiverUserId) throws SQLException {
-        String sql = "SELECT r.* FROM Bookings b JOIN CareRecipients r ON r.recipient_id = b.recipient_id "
-                + "WHERE b.booking_id = ? AND b.caregiver_id = ? "
-                + "AND b.booking_status IN ('CONFIRMED', 'IN_PROGRESS', 'CHECKIN_PENDING_OVERRIDE')";
-        try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, bookingId);
-            ps.setInt(2, caregiverUserId);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? mapRow(rs) : null;
-            }
-        }
-    }
-
     // Tạo hồ sơ mới và gắn trực tiếp với FAMILY hoặc ELDERLY đang đăng nhập.
     public boolean create(CareRecipient r, int userId, String role) throws SQLException {
         String owner = ownerColumn(role);
@@ -164,8 +123,8 @@ public class HealthProfileDAO {
     // Cập nhật hồ sơ chỉ khi recipient_id và cột chủ sở hữu cùng khớp.
     public boolean update(CareRecipient r, int userId, String role) throws SQLException {
         String sql = "UPDATE CareRecipients SET full_name = ?, dob = ?, gender = ?, chronic_conditions = ?, "
-                + "allergies = ?, health_notes = ?, medical_examination_json = ?, address = ?, lat = ?, lng = ?, home_phone = ?, "
-                + "nearest_hospital_name = ?, nearest_hospital_phone = ? WHERE recipient_id = ? AND "
+                + "allergies = ?, health_notes = ?, medical_examination_json = ?, address = ?, lat = ?, lng = ?, "
+                + "home_phone = ?, nearest_hospital_name = ?, nearest_hospital_phone = ? WHERE recipient_id = ? AND "
                 + ownerColumn(role) + " = ?";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {

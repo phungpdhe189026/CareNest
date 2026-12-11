@@ -42,17 +42,6 @@ public class HealthProfileService {
         return profile == null ? null : HealthProfileDTO.fromEntity(profile);
     }
 
-    /** Dieu duong chi doc ho so day du cua nguoi duoc cham soc trong booking duoc phan cong. */
-    public HealthProfileDTO findForAssignedCaregiver(int bookingId, int caregiverUserId, String role)
-            throws SQLException {
-        if (!"CAREGIVER".equalsIgnoreCase(role)) {
-            throw new IllegalArgumentException("Only caregivers may use the assigned-care health view.");
-        }
-        if (bookingId < 1 || caregiverUserId < 1) return null;
-        CareRecipient recipient = profileDAO.findForAssignedCaregiver(bookingId, caregiverUserId);
-        return recipient == null ? null : HealthProfileDTO.fromEntity(recipient);
-    }
-
     public List<HealthProfileDTO> findFamilyDependents(int familyUserId, String role) throws SQLException {
         requireFamilyRole(role);
         return profileDAO.findFamilyDependents(familyUserId).stream().map(HealthProfileDTO::fromEntity).toList();
@@ -72,14 +61,18 @@ public class HealthProfileService {
         CareRecipient entity = dto.toEntity();
         if (editing) {
             CareRecipient existing = profileDAO.findFamilyDependent(entity.getRecipientId(), familyUserId);
-            if (existing == null) return "Không tìm thấy hồ sơ người phụ thuộc.";
+            if (existing == null) {
+                return "Không tìm thấy hồ sơ người phụ thuộc.";
+            }
+            // Form quản lý người phụ thuộc chỉ sửa thông tin cơ bản/toạ độ; giữ nguyên bệnh án chi tiết đã lưu.
             entity.setMedicalExaminationJson(existing.getMedicalExaminationJson());
             entity.setNearestHospitalName(existing.getNearestHospitalName());
             entity.setNearestHospitalPhone(existing.getNearestHospitalPhone());
             return profileDAO.updateFamilyDependent(entity, familyUserId)
                     ? null : "Không thể cập nhật hồ sơ. Vui lòng tải lại trang.";
         }
-        return profileDAO.create(entity, familyUserId, role) ? null : "Không thể thêm hồ sơ người phụ thuộc.";
+        return profileDAO.create(entity, familyUserId, role)
+                ? null : "Không thể thêm hồ sơ người phụ thuộc.";
     }
 
     public boolean deleteFamilyDependent(int recipientId, int familyUserId, String role) throws SQLException {
@@ -87,16 +80,13 @@ public class HealthProfileService {
         return recipientId > 0 && profileDAO.deleteFamilyDependent(recipientId, familyUserId);
     }
 
-    public String findCaregiverNote(int bookingId, int caregiverUserId, String role) throws SQLException {
-        requireCaregiverRole(role);
-        return profileDAO.findCaregiverNote(bookingId, caregiverUserId);
-    }
-
-    public boolean saveCaregiverNote(int bookingId, int caregiverUserId, String note, String role)
+    public HealthProfileDTO findForAssignedCaregiver(int bookingId, int caregiverUserId, String role)
             throws SQLException {
-        requireCaregiverRole(role);
-        if (note == null || note.trim().isEmpty() || note.trim().length() > 2000) return false;
-        return profileDAO.saveCaregiverNote(bookingId, caregiverUserId, note.trim());
+        if (!"CAREGIVER".equalsIgnoreCase(role)) {
+            throw new IllegalArgumentException("Only caregivers may view assigned-care health profiles.");
+        }
+        CareRecipient profile = profileDAO.findForAssignedCaregiver(bookingId, caregiverUserId);
+        return profile == null ? null : HealthProfileDTO.fromEntity(profile);
     }
 
     /** Người cao tuổi chỉ tạo được hồ sơ nếu chưa có hồ sơ cá nhân. */
@@ -200,12 +190,6 @@ public class HealthProfileService {
     private void requireFamilyRole(String role) {
         if (!"FAMILY".equalsIgnoreCase(role)) {
             throw new IllegalArgumentException("Only family accounts may manage dependent profiles.");
-        }
-    }
-
-    private void requireCaregiverRole(String role) {
-        if (!"CAREGIVER".equalsIgnoreCase(role)) {
-            throw new IllegalArgumentException("Only caregivers may access shift notes.");
         }
     }
 
