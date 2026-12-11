@@ -1,7 +1,7 @@
 -- ============================================================================
 -- CareNest - Smart Elderly Home Care Platform (Be-style On-Demand & Scheduled)
 -- MySQL 8.0 / 8.4 LTS Schema (UTF-8 / InnoDB)
--- Total Tables: 20
+-- Total Tables: 21
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS carenest
@@ -17,6 +17,7 @@ DROP TABLE IF EXISTS SupportTickets;
 DROP TABLE IF EXISTS SOSAlerts;
 DROP TABLE IF EXISTS DeviceTelemetry;
 DROP TABLE IF EXISTS Reviews;
+DROP TABLE IF EXISTS CaregiverShiftNotes;
 DROP TABLE IF EXISTS PostShiftReports;
 DROP TABLE IF EXISTS BookingChecklistResults;
 DROP TABLE IF EXISTS Payments;
@@ -415,6 +416,20 @@ CREATE TABLE PostShiftReports (
     CONSTRAINT fk_report_caregiver
         FOREIGN KEY (caregiver_id) REFERENCES Caregivers(caregiver_id)
         ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE CaregiverShiftNotes (
+    booking_id   INT           PRIMARY KEY,
+    caregiver_id INT           NOT NULL,
+    note_text    VARCHAR(2000) NOT NULL,
+    updated_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_caregiver_shift_note_booking
+        FOREIGN KEY (booking_id) REFERENCES Bookings(booking_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_caregiver_shift_note_caregiver
+        FOREIGN KEY (caregiver_id) REFERENCES Caregivers(caregiver_id)
+        ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE Reviews (

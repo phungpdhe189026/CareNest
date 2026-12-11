@@ -57,7 +57,8 @@ public class CaregiverShiftController extends HttpServlet {
             if ("accept".equals(action) || "claim".equals(action)) {
                 String result = shiftDAO.acceptMarketBooking(bookingId, user.getUserId());
                 if ("OK".equals(result)) {
-                    response.sendRedirect(baseRedirect + "?accepted=1");
+                    response.sendRedirect(request.getContextPath() + "/caregiver/health-profile?bookingId="
+                            + bookingId + "&claimed=1");
                 } else {
                     response.sendRedirect(baseRedirect + "?acceptError=" + result);
                 }

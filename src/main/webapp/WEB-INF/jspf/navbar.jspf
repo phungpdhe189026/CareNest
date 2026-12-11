@@ -49,6 +49,10 @@
             </a>
           </c:if>
           <c:if test="${sessionScope.currentUser.role == 'FAMILY'}">
+            <a href="${pageContext.request.contextPath}/family/recipients"
+               class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
+              <i class="fa-solid fa-people-roof mr-1"></i> Hồ sơ người phụ thuộc
+            </a>
             <a href="${pageContext.request.contextPath}/family/links"
                class="px-3 py-2 rounded-xl hover:bg-brand-50 hover:text-brand-700 transition">
               <i class="fa-solid fa-user-group mr-1"></i> Kết nối người thân

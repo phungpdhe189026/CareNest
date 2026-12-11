@@ -16,7 +16,9 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /** Nhận request UC-05, chuyển dữ liệu qua DTO và gọi Service xử lý nghiệp vụ. */
-@WebServlet(name = "HealthProfileController", urlPatterns = {"/customer/health", "/caregiver/health-profile"})
+@WebServlet(name = "HealthProfileController", urlPatterns = {
+    "/customer/health", "/caregiver/health-profile", "/family/recipients"
+})
 public class HealthProfileController extends HttpServlet {
 
     // JSP hiển thị danh sách hồ sơ và form thêm/sửa.
@@ -31,6 +33,10 @@ public class HealthProfileController extends HttpServlet {
             throws ServletException, IOException {
         if ("/caregiver/health-profile".equals(request.getServletPath())) {
             showAssignedCaregiverProfile(request, response);
+            return;
+        }
+        if ("/family/recipients".equals(request.getServletPath())) {
+            showFamilyRecipients(request, response);
             return;
         }
         UserSessionDTO user = currentUser(request, response);
@@ -75,7 +81,11 @@ public class HealthProfileController extends HttpServlet {
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         if ("/caregiver/health-profile".equals(request.getServletPath())) {
-            response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+            saveCaregiverNote(request, response);
+            return;
+        }
+        if ("/family/recipients".equals(request.getServletPath())) {
+            saveFamilyRecipient(request, response);
             return;
         }
         UserSessionDTO user = currentUser(request, response);
@@ -130,12 +140,122 @@ public class HealthProfileController extends HttpServlet {
             }
             request.setAttribute("profile", profile);
             request.setAttribute("bookingId", bookingId);
+            request.setAttribute("caregiverNote", profileService.findCaregiverNote(
+                    bookingId, user.getUserId(), user.getRole()));
             request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forward(request, response);
         } catch (NumberFormatException e) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
         } catch (SQLException e) {
             throw new ServletException("Unable to load assigned care health profile", e);
         }
+    }
+
+    private void saveCaregiverNote(HttpServletRequest request, HttpServletResponse response)
+            throws IOException, ServletException {
+        UserSessionDTO user = sessionUser(request, response);
+        if (user == null) return;
+        if (!"CAREGIVER".equalsIgnoreCase(user.getRole())) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        request.setCharacterEncoding("UTF-8");
+        try {
+            int bookingId = parseId(request.getParameter("bookingId"));
+            boolean saved = profileService.saveCaregiverNote(bookingId, user.getUserId(),
+                    request.getParameter("caregiverNote"), user.getRole());
+            response.sendRedirect(request.getContextPath() + "/caregiver/health-profile?bookingId="
+                    + bookingId + "&note=" + (saved ? "saved" : "invalid"));
+        } catch (NumberFormatException e) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+        } catch (SQLException | IllegalArgumentException e) {
+            throw new ServletException("Unable to save caregiver shift note", e);
+        }
+    }
+
+    private void showFamilyRecipients(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        UserSessionDTO user = sessionUser(request, response);
+        if (user == null) return;
+        if (!"FAMILY".equalsIgnoreCase(user.getRole())) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        try {
+            request.setAttribute("recipientProfiles", profileService.findFamilyDependents(
+                    user.getUserId(), user.getRole()));
+            if ("new".equals(request.getParameter("action"))) {
+                request.setAttribute("recipientProfile", new HealthProfileDTO());
+            } else if ("edit".equals(request.getParameter("action"))) {
+                HealthProfileDTO profile = profileService.findFamilyDependent(parseId(request.getParameter("id")),
+                        user.getUserId(), user.getRole());
+                if (profile == null) {
+                    response.sendRedirect(request.getContextPath() + "/family/recipients?result=notFound");
+                    return;
+                }
+                request.setAttribute("recipientProfile", profile);
+            }
+            request.getRequestDispatcher("/WEB-INF/views/family/recipients.jsp").forward(request, response);
+        } catch (NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/family/recipients?result=notFound");
+        } catch (SQLException e) {
+            throw new ServletException("Unable to load dependent profiles", e);
+        }
+    }
+
+    private void saveFamilyRecipient(HttpServletRequest request, HttpServletResponse response)
+            throws IOException, ServletException {
+        UserSessionDTO user = sessionUser(request, response);
+        if (user == null) return;
+        if (!"FAMILY".equalsIgnoreCase(user.getRole())) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        request.setCharacterEncoding("UTF-8");
+        try {
+            if ("delete".equals(request.getParameter("action"))) {
+                int recipientId = parseId(request.getParameter("recipientId"));
+                boolean deleted = profileService.deleteFamilyDependent(recipientId, user.getUserId(), user.getRole());
+                response.sendRedirect(request.getContextPath() + "/family/recipients?result="
+                        + (deleted ? "deleted" : "inUse"));
+                return;
+            }
+            boolean editing = "update".equals(request.getParameter("action"));
+            HealthProfileDTO profile = readFamilyRecipient(request, editing);
+            String error = profileService.saveFamilyDependent(profile, user.getUserId(), user.getRole(), editing);
+            response.sendRedirect(request.getContextPath() + "/family/recipients?result="
+                    + (error == null ? (editing ? "updated" : "created") : "invalid"));
+        } catch (DateTimeParseException | NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/family/recipients?result=invalid");
+        } catch (SQLException | IllegalArgumentException e) {
+            throw new ServletException("Unable to save dependent profile", e);
+        }
+    }
+
+    private HealthProfileDTO readFamilyRecipient(HttpServletRequest request, boolean editing) {
+        HealthProfileDTO profile = new HealthProfileDTO();
+        if (editing) profile.setRecipientId(parseId(request.getParameter("recipientId")));
+        profile.setFullName(trim(request.getParameter("fullName")));
+        String dob = trim(request.getParameter("dob"));
+        profile.setDob(dob.isEmpty() ? null : LocalDate.parse(dob));
+        profile.setGender(trimToNull(request.getParameter("gender")));
+        profile.setHomePhone(trimToNull(request.getParameter("homePhone")));
+        profile.setAddress(trim(request.getParameter("address")));
+        profile.setChronicConditions(trimToNull(request.getParameter("chronicConditions")));
+        profile.setAllergies(trimToNull(request.getParameter("allergies")));
+        profile.setHealthNotes(trimToNull(request.getParameter("healthNotes")));
+        profile.setLat(Double.parseDouble(request.getParameter("lat")));
+        profile.setLng(Double.parseDouble(request.getParameter("lng")));
+        return profile;
+    }
+
+    private UserSessionDTO sessionUser(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        UserSessionDTO user = request.getSession(false) == null ? null
+                : (UserSessionDTO) request.getSession(false).getAttribute("currentUser");
+        if (user == null) {
+            response.sendRedirect(request.getContextPath() + "/login");
+            return null;
+        }
+        return user;
     }
 
     // Lấy người dùng từ session và giới hạn quyền UC-05 cho FAMILY/ELDERLY.
@@ -165,6 +285,8 @@ public class HealthProfileController extends HttpServlet {
         r.setAllergies(trimToNull(request.getParameter("allergies")));
         r.setHealthNotes(trimToNull(request.getParameter("healthNotes")));
         r.setAddress(trim(request.getParameter("address")));
+        r.setLat(parseCoordinate(request.getParameter("lat"), 10.762622));
+        r.setLng(parseCoordinate(request.getParameter("lng"), 106.660172));
         r.setHomePhone(trimToNull(request.getParameter("homePhone")));
         r.setNearestHospitalName(trimToNull(request.getParameter("nearestHospitalName")));
         r.setNearestHospitalPhone(trimToNull(request.getParameter("nearestHospitalPhone")));
@@ -218,6 +340,9 @@ public class HealthProfileController extends HttpServlet {
     }
 
     private int parseId(String value) { return Integer.parseInt(value); }
+    private double parseCoordinate(String value, double fallback) {
+        return value == null || value.isBlank() ? fallback : Double.parseDouble(value);
+    }
     private String trim(String value) { return value == null ? "" : value.trim(); }
     private String trimToNull(String value) { String v = trim(value); return v.isEmpty() ? null : v; }
 }
