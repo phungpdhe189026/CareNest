@@ -17,7 +17,9 @@ import javax.crypto.spec.SecretKeySpec;
 public final class RememberMeUtil {
 
     public static final int MAX_AGE_SECONDS = 7 * 24 * 60 * 60; // 7 days
+    public static final int PREF_MAX_AGE_SECONDS = 30 * 24 * 60 * 60; // 30 days
     private static final String COOKIE_NAME = "CARENEST_REMEMBER";
+    private static final String PREF_COOKIE_NAME = "CARENEST_REMEMBER_PREF";
     private static final String SECRET = System.getenv("CARENEST_REMEMBER_SECRET") != null
             ? System.getenv("CARENEST_REMEMBER_SECRET")
             : "CareNest_Dev_RememberMe_Secret_2026";
@@ -37,6 +39,20 @@ public final class RememberMeUtil {
 
     public static void clearCookie(HttpServletRequest req, HttpServletResponse res) {
         res.addCookie(buildCookie(req, "", 0));
+    }
+
+    /**
+     * Saves the user's explicit Remember-Me checkbox preference across logouts and revisits.
+     */
+    public static void setRememberPreference(HttpServletRequest req, HttpServletResponse res, boolean remember) {
+        res.addCookie(buildCookie(req, PREF_COOKIE_NAME, remember ? "1" : "0", PREF_MAX_AGE_SECONDS));
+    }
+
+    /**
+     * Returns whether the last explicit login choice opted in to Remember-Me.
+     */
+    public static boolean readRememberPreference(HttpServletRequest req) {
+        return "1".equals(findCookieValue(req, PREF_COOKIE_NAME));
     }
 
     public static boolean hasCookie(HttpServletRequest req) {
@@ -103,7 +119,11 @@ public final class RememberMeUtil {
     }
 
     private static Cookie buildCookie(HttpServletRequest req, String value, int maxAgeSeconds) {
-        Cookie cookie = new Cookie(COOKIE_NAME, value);
+        return buildCookie(req, COOKIE_NAME, value, maxAgeSeconds);
+    }
+
+    private static Cookie buildCookie(HttpServletRequest req, String cookieName, String value, int maxAgeSeconds) {
+        Cookie cookie = new Cookie(cookieName, value);
         cookie.setHttpOnly(true);
         cookie.setMaxAge(maxAgeSeconds);
         cookie.setAttribute("SameSite", "Lax");
@@ -116,12 +136,16 @@ public final class RememberMeUtil {
     }
 
     private static String findCookieValue(HttpServletRequest req) {
+        return findCookieValue(req, COOKIE_NAME);
+    }
+
+    private static String findCookieValue(HttpServletRequest req, String cookieName) {
         Cookie[] cookies = req.getCookies();
         if (cookies == null) {
             return null;
         }
         for (Cookie c : cookies) {
-            if (COOKIE_NAME.equals(c.getName()) && c.getValue() != null && !c.getValue().isEmpty()) {
+            if (cookieName.equals(c.getName()) && c.getValue() != null && !c.getValue().isEmpty()) {
                 return c.getValue();
             }
         }

@@ -1,7 +1,9 @@
 package com.carenest.health.dao;
 
+import com.carenest.health.dto.EffectiveVitalThresholdsDTO;
 import com.carenest.health.dto.SosAlertViewDTO;
 import com.carenest.health.dto.TelemetryReadingDTO;
+import com.carenest.health.service.VitalThresholdPolicy;
 import com.carenest.management.dto.HealthMonitoringConfigDTO;
 import java.sql.Timestamp;
 import java.util.ArrayDeque;
@@ -46,38 +48,46 @@ public final class TelemetryLiveCache {
     }
 
     public static boolean isAbnormalVital(int heartRate, Integer spo2, HealthMonitoringConfigDTO rules) {
-        boolean lowSpo2 = spo2 != null && spo2 > 0 && spo2 < 90;
-        boolean abnormalHr = heartRate > 0 && rules != null
-                && (heartRate < rules.minHeartRate() || heartRate > rules.maxHeartRate());
-        return lowSpo2 || abnormalHr;
+        return isAbnormalVital(heartRate, spo2, VitalThresholdPolicy.fromSystemRules(rules));
+    }
+
+    public static boolean isAbnormalVital(int heartRate, Integer spo2, EffectiveVitalThresholdsDTO thresholds) {
+        EffectiveVitalThresholdsDTO t = thresholds != null
+                ? thresholds : VitalThresholdPolicy.fromSystemRules(null);
+        boolean critical = isCriticalVital(heartRate, spo2);
+        boolean lowSpo2 = spo2 != null && spo2 > 0 && spo2 < t.getMinSpo2();
+        boolean abnormalHr = heartRate > 0
+                && (heartRate < t.getMinHeartRate() || heartRate > t.getEffectiveMaxHeartRate());
+        return critical || lowSpo2 || abnormalHr;
     }
 
     public static boolean isCriticalVital(int heartRate, Integer spo2) {
-        boolean criticalSpo2 = spo2 != null && spo2 > 0 && spo2 < 85;
-        boolean criticalHr = heartRate > 0 && (heartRate < 40 || heartRate > 140);
+        boolean criticalSpo2 = spo2 != null && spo2 > 0 && spo2 < VitalThresholdPolicy.CRITICAL_MIN_SPO2;
+        boolean criticalHr = heartRate > 0
+                && (heartRate < VitalThresholdPolicy.CRITICAL_MIN_HR || heartRate > VitalThresholdPolicy.CRITICAL_MAX_HR);
         return criticalSpo2 || criticalHr;
     }
 
     public static int safeRecoveryMinHr(HealthMonitoringConfigDTO rules) {
-        int min = rules != null ? rules.minHeartRate() : 50;
-        int max = rules != null ? rules.maxHeartRate() : 110;
-        int margin = Math.max(0, Math.min(5, (max - min) / 4));
-        return min + margin;
+        return VitalThresholdPolicy.fromSystemRules(rules).getSafeRecoveryMinHr();
     }
 
     public static int safeRecoveryMaxHr(HealthMonitoringConfigDTO rules) {
-        int min = rules != null ? rules.minHeartRate() : 50;
-        int max = rules != null ? rules.maxHeartRate() : 110;
-        int margin = Math.max(0, Math.min(5, (max - min) / 4));
-        return max - margin;
+        return VitalThresholdPolicy.fromSystemRules(rules).getSafeRecoveryMaxHr();
     }
 
     public static boolean isSafeRecoveryVital(int heartRate, Integer spo2, HealthMonitoringConfigDTO rules) {
+        return isSafeRecoveryVital(heartRate, spo2, VitalThresholdPolicy.fromSystemRules(rules));
+    }
+
+    public static boolean isSafeRecoveryVital(int heartRate, Integer spo2, EffectiveVitalThresholdsDTO thresholds) {
         if (heartRate <= 0) {
             return false;
         }
-        boolean hrSafe = heartRate >= safeRecoveryMinHr(rules) && heartRate <= safeRecoveryMaxHr(rules);
-        boolean spo2Safe = spo2 == null || spo2 <= 0 || spo2 >= 94;
+        EffectiveVitalThresholdsDTO t = thresholds != null
+                ? thresholds : VitalThresholdPolicy.fromSystemRules(null);
+        boolean hrSafe = heartRate >= t.getSafeRecoveryMinHr() && heartRate <= t.getSafeRecoveryMaxHr();
+        boolean spo2Safe = spo2 == null || spo2 <= 0 || spo2 >= t.getSafeRecoveryMinSpo2();
         return hrSafe && spo2Safe;
     }
 

@@ -12,6 +12,8 @@ public class SosAlertViewDTO {
     private String recipientName;
     private String homePhone;
     private String address;
+    private String nearestHospitalName;
+    private String nearestHospitalPhone;
     private Integer bookingId;
     private String activeBookingCode;
     private String alertSource;
@@ -25,6 +27,8 @@ public class SosAlertViewDTO {
     private Integer latestHeartRate;
     private Integer latestSpo2;
     private long secondsRemaining;
+    private String chronicConditions;
+    private EffectiveVitalThresholdsDTO thresholds;
 
     public int getAlertId() {
         return alertId;
@@ -64,6 +68,22 @@ public class SosAlertViewDTO {
 
     public void setAddress(String address) {
         this.address = address;
+    }
+
+    public String getNearestHospitalName() {
+        return nearestHospitalName;
+    }
+
+    public void setNearestHospitalName(String nearestHospitalName) {
+        this.nearestHospitalName = nearestHospitalName;
+    }
+
+    public String getNearestHospitalPhone() {
+        return nearestHospitalPhone;
+    }
+
+    public void setNearestHospitalPhone(String nearestHospitalPhone) {
+        this.nearestHospitalPhone = nearestHospitalPhone;
     }
 
     public Integer getBookingId() {
@@ -168,6 +188,22 @@ public class SosAlertViewDTO {
 
     public void setSecondsRemaining(long secondsRemaining) {
         this.secondsRemaining = secondsRemaining;
+    }
+
+    public String getChronicConditions() {
+        return chronicConditions;
+    }
+
+    public void setChronicConditions(String chronicConditions) {
+        this.chronicConditions = chronicConditions;
+    }
+
+    public EffectiveVitalThresholdsDTO getThresholds() {
+        return thresholds;
+    }
+
+    public void setThresholds(EffectiveVitalThresholdsDTO thresholds) {
+        this.thresholds = thresholds;
     }
 
     public String getSourceDisplay() {

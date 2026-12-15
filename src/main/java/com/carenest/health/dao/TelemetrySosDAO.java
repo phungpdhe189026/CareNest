@@ -4,10 +4,12 @@ import com.carenest.common.DbContext;
 import com.carenest.common.entity.CareRecipient;
 import com.carenest.common.entity.Notification;
 import com.carenest.common.util.GeoUtil;
+import com.carenest.health.dto.EffectiveVitalThresholdsDTO;
 import com.carenest.health.dto.SmartwatchOverviewDTO;
 import com.carenest.health.dto.SosAlertViewDTO;
 import com.carenest.health.dto.TelemetryIngestResultDTO;
 import com.carenest.health.dto.TelemetryReadingDTO;
+import com.carenest.health.service.VitalThresholdPolicy;
 import com.carenest.management.dto.HealthMonitoringConfigDTO;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -26,6 +28,17 @@ import java.util.List;
 public class TelemetrySosDAO {
 
     private static final String ACTIVE_SOS_STATUSES = "('WAITING_ELDERLY', 'ESCALATED_FAMILY', 'ESCALATED_STAFF')";
+    private static final String SOS_ALERT_SELECT_FROM = "SELECT sa.*, cr.full_name AS recipient_name, cr.home_phone, cr.address, "
+            + "cr.nearest_hospital_name, cr.nearest_hospital_phone, "
+            + "cr.chronic_conditions, cr.guardian_user_id, cr.is_dependent, cr.active_mode, "
+            + "cr.vital_profile, cr.custom_min_hr, cr.custom_max_hr, cr.custom_min_spo2, "
+            + "TIMESTAMPDIFF(SECOND, NOW(), sa.next_escalate_at) AS seconds_remaining, "
+            + "b.booking_code, "
+            + "(SELECT dt.heart_rate FROM DeviceTelemetry dt WHERE dt.recipient_id = cr.recipient_id ORDER BY dt.recorded_at DESC, dt.telemetry_id DESC LIMIT 1) AS latest_hr, "
+            + "(SELECT dt.spo2 FROM DeviceTelemetry dt WHERE dt.recipient_id = cr.recipient_id ORDER BY dt.recorded_at DESC, dt.telemetry_id DESC LIMIT 1) AS latest_spo2 "
+            + "FROM SOSAlerts sa "
+            + "JOIN CareRecipients cr ON cr.recipient_id = sa.recipient_id "
+            + "LEFT JOIN Bookings b ON b.booking_id = sa.booking_id ";
 
     public CareRecipient getRecipientForElderly(int elderlyUserId) throws SQLException {
         try (Connection conn = DbContext.getConnection()) {
@@ -132,12 +145,88 @@ public class TelemetrySosDAO {
                                                       boolean activeMode) throws SQLException {
         String sql = "UPDATE CareRecipients SET safety_monitoring_enabled = ?, active_mode = ? "
                 + "WHERE elderly_user_id = ?";
-        try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setBoolean(1, safetyMonitoringEnabled);
-            ps.setBoolean(2, activeMode);
-            ps.setInt(3, elderlyUserId);
-            return ps.executeUpdate() > 0;
+        try (Connection conn = DbContext.getConnection()) {
+            CareRecipient existing = findRecipientByElderlyUser(conn, elderlyUserId);
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setBoolean(1, safetyMonitoringEnabled);
+                ps.setBoolean(2, activeMode);
+                ps.setInt(3, elderlyUserId);
+                boolean updated = ps.executeUpdate() > 0;
+                if (updated && existing != null) {
+                    TelemetryLiveCache.resetAlertStreaks(existing.getRecipientId());
+                }
+                return updated;
+            }
+        }
+    }
+
+    public String updateVitalThresholdsForElderly(int elderlyUserId, VitalThresholdPolicy.SelectionResult selection)
+            throws SQLException {
+        if (selection == null || !selection.ok()) {
+            return selection != null ? selection.errorCode() : "invalid_profile";
+        }
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                CareRecipient recipient = ensureRecipientForElderly(conn, elderlyUserId);
+                if (recipient == null) {
+                    conn.rollback();
+                    return "not_found";
+                }
+                CareRecipient locked = lockRecipientById(conn, recipient.getRecipientId());
+                if (locked == null) {
+                    conn.rollback();
+                    return "not_found";
+                }
+                if (locked.getGuardianUserId() != null || locked.isDependent()) {
+                    conn.rollback();
+                    return "locked_by_family";
+                }
+                updateVitalThresholdColumns(conn, locked.getRecipientId(), selection);
+                conn.commit();
+                TelemetryLiveCache.resetAlertStreaks(locked.getRecipientId());
+                return "ok";
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    public String updateVitalThresholdsForFamily(int recipientId, int guardianUserId,
+                                                 VitalThresholdPolicy.SelectionResult selection,
+                                                 boolean safetyMonitoringEnabled, boolean activeMode)
+            throws SQLException {
+        if (selection == null || !selection.ok()) {
+            return selection != null ? selection.errorCode() : "invalid_profile";
+        }
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                CareRecipient locked = lockRecipientForGuardian(conn, recipientId, guardianUserId);
+                if (locked == null) {
+                    conn.rollback();
+                    return "not_found";
+                }
+                updateVitalThresholdColumns(conn, locked.getRecipientId(), selection);
+                String flagSql = "UPDATE CareRecipients SET safety_monitoring_enabled = ?, active_mode = ? WHERE recipient_id = ?";
+                try (PreparedStatement ps = conn.prepareStatement(flagSql)) {
+                    ps.setBoolean(1, safetyMonitoringEnabled);
+                    ps.setBoolean(2, activeMode);
+                    ps.setInt(3, locked.getRecipientId());
+                    ps.executeUpdate();
+                }
+                conn.commit();
+                TelemetryLiveCache.resetAlertStreaks(locked.getRecipientId());
+                return "ok";
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
         }
     }
 
@@ -145,20 +234,17 @@ public class TelemetrySosDAO {
                                                     boolean manualSos, Double lat, Double lng,
                                                     HealthMonitoringConfigDTO rules) throws SQLException {
         TelemetryIngestResultDTO out = new TelemetryIngestResultDTO();
-        out.setMinHeartRate(rules.minHeartRate());
-        out.setMaxHeartRate(rules.maxHeartRate());
         out.setHeartRate(heartRate);
         out.setSpo2(spo2);
-
-        boolean abnormal = TelemetryLiveCache.isAbnormalVital(heartRate, spo2, rules);
-        boolean critical = TelemetryLiveCache.isCriticalVital(heartRate, spo2);
-        boolean safeRecovery = TelemetryLiveCache.isSafeRecoveryVital(heartRate, spo2, rules);
-        out.setAbnormal(abnormal);
 
         long nowMs = System.currentTimeMillis();
         try (Connection conn = DbContext.getConnection()) {
             CareRecipient precheck = findRecipientByDeviceCode(conn, deviceCode);
             if (precheck == null) {
+                EffectiveVitalThresholdsDTO fallback = VitalThresholdPolicy.fromSystemRules(rules);
+                out.setMinHeartRate(fallback.getMinHeartRate());
+                out.setMaxHeartRate(fallback.getEffectiveMaxHeartRate());
+                out.setMinSpo2(fallback.getMinSpo2());
                 out.setOk(false);
                 out.setHttpStatus(404);
                 out.setMessage("Thiet bi chua duoc gan voi ho so nguoi cao tuoi nao.");
@@ -166,7 +252,17 @@ public class TelemetrySosDAO {
                 return out;
             }
 
-            SosAlertViewDTO existingAlert = findActiveAlert(conn, precheck.getRecipientId());
+            EffectiveVitalThresholdsDTO thresholds = VitalThresholdPolicy.resolve(precheck, rules);
+            out.setMinHeartRate(thresholds.getMinHeartRate());
+            out.setMaxHeartRate(thresholds.getEffectiveMaxHeartRate());
+            out.setMinSpo2(thresholds.getMinSpo2());
+
+            boolean abnormal = TelemetryLiveCache.isAbnormalVital(heartRate, spo2, thresholds);
+            boolean critical = TelemetryLiveCache.isCriticalVital(heartRate, spo2);
+            boolean safeRecovery = TelemetryLiveCache.isSafeRecoveryVital(heartRate, spo2, thresholds);
+            out.setAbnormal(abnormal);
+
+            SosAlertViewDTO existingAlert = findActiveAlert(conn, precheck.getRecipientId(), rules);
             int requiredTriggerSamples = critical
                     ? TelemetryLiveCache.CRITICAL_ABNORMAL_TRIGGER_SAMPLES
                     : TelemetryLiveCache.MODERATE_ABNORMAL_TRIGGER_SAMPLES;
@@ -219,12 +315,21 @@ public class TelemetrySosDAO {
                     return out;
                 }
 
+                EffectiveVitalThresholdsDTO lockedThresholds = VitalThresholdPolicy.resolve(recipient, rules);
+                out.setMinHeartRate(lockedThresholds.getMinHeartRate());
+                out.setMaxHeartRate(lockedThresholds.getEffectiveMaxHeartRate());
+                out.setMinSpo2(lockedThresholds.getMinSpo2());
+                abnormal = TelemetryLiveCache.isAbnormalVital(heartRate, spo2, lockedThresholds);
+                safeRecovery = TelemetryLiveCache.isSafeRecoveryVital(heartRate, spo2, lockedThresholds);
+                out.setAbnormal(abnormal);
+                nextAbnormalStreak = TelemetryLiveCache.previewAbnormalStreak(recipient.getRecipientId(), abnormal, nowMs);
+
                 int insertedTelemetryId = 0;
                 if (heartRate > 0) {
                     insertedTelemetryId = insertTelemetrySample(conn, recipient.getRecipientId(), deviceCode, heartRate, spo2);
                 }
 
-                SosAlertViewDTO activeAlert = findActiveAlert(conn, recipient.getRecipientId());
+                SosAlertViewDTO activeAlert = findActiveAlert(conn, recipient.getRecipientId(), rules);
                 boolean alertCreatedNow = false;
                 boolean alertAutoResolvedNow = false;
                 Integer resolvedAlertId = null;
@@ -299,6 +404,7 @@ public class TelemetrySosDAO {
         try (Connection conn = DbContext.getConnection()) {
             CareRecipient recipient = findRecipientByElderlyUser(conn, elderlyUserId);
             dto.setRecipient(recipient);
+            dto.setThresholds(VitalThresholdPolicy.resolve(recipient, rules));
             if (recipient == null) {
                 dto.setRecentTelemetry(List.of());
                 dto.setAlertHistory(List.of());
@@ -345,7 +451,7 @@ public class TelemetrySosDAO {
                     conn.rollback();
                     return null;
                 }
-                SosAlertViewDTO existing = findActiveAlert(conn, recipient.getRecipientId());
+                SosAlertViewDTO existing = findActiveAlert(conn, recipient.getRecipientId(), rules);
                 if (existing != null) {
                     conn.commit();
                     return existing;
@@ -381,7 +487,7 @@ public class TelemetrySosDAO {
                     conn.rollback();
                     return null;
                 }
-                SosAlertViewDTO existing = findActiveAlert(conn, recipient.getRecipientId());
+                SosAlertViewDTO existing = findActiveAlert(conn, recipient.getRecipientId(), rules);
                 if (existing != null) {
                     conn.commit();
                     return existing;
@@ -530,7 +636,7 @@ public class TelemetrySosDAO {
         }
     }
 
-    public String respondByFamily(int alertId, int familyUserId, boolean escalateToStaff, String note)
+    public boolean resolveAlertByFamily(int alertId, int familyUserId, String note)
             throws SQLException {
         try (Connection conn = DbContext.getConnection()) {
             conn.setAutoCommit(false);
@@ -550,7 +656,7 @@ public class TelemetrySosDAO {
                     try (ResultSet rs = ps.executeQuery()) {
                         if (!rs.next()) {
                             conn.rollback();
-                            return "not_found";
+                            return false;
                         }
                         prevStatus = rs.getString("status");
                         recipientId = rs.getInt("recipient_id");
@@ -563,28 +669,6 @@ public class TelemetrySosDAO {
                 }
 
                 String cleanNote = sanitizeResolutionNote(note);
-
-                if (escalateToStaff) {
-                    if ("ESCALATED_STAFF".equals(prevStatus)) {
-                        conn.rollback();
-                        return "not_found";
-                    }
-                    String up = "UPDATE SOSAlerts SET status = 'ESCALATED_STAFF', next_escalate_at = NULL, "
-                            + "resolution_note = COALESCE(?, resolution_note) WHERE alert_id = ?";
-                    try (PreparedStatement ps = conn.prepareStatement(up)) {
-                        ps.setString(1, cleanNote);
-                        ps.setInt(2, alertId);
-                        ps.executeUpdate();
-                    }
-                    notifyActiveStaff(conn, bookingId,
-                            "KHẨN CẤP SOS Tầng 3: " + recipientName,
-                            "Người thân yêu cầu Staff hỗ trợ khẩn cấp cho " + recipientName
-                                    + (cleanNote != null ? (" — Ghi chú: " + cleanNote) : ""),
-                            "/staff/sos");
-                    conn.commit();
-                    return "escalated_staff";
-                }
-
                 String resolvedNote = cleanNote != null ? cleanNote : "Người thân xác nhận đã kiểm tra & an toàn";
                 markAlertResolvedInTx(conn, alertId, resolvedNote);
                 if (elderlyUserId != null) {
@@ -600,7 +684,7 @@ public class TelemetrySosDAO {
                 }
                 conn.commit();
                 TelemetryLiveCache.resetAlertStreaks(recipientId);
-                return "resolved";
+                return true;
             } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;
@@ -774,32 +858,26 @@ public class TelemetrySosDAO {
         return escalatedCount;
     }
 
-    public List<SosAlertViewDTO> loadFamilyAlertHistory(int familyUserId, int limit) throws SQLException {
+    public List<SosAlertViewDTO> loadFamilyAlertHistory(int familyUserId, int limit, HealthMonitoringConfigDTO rules)
+            throws SQLException {
         return loadAlertsWithFilter(
                 "WHERE cr.guardian_user_id = ? "
                 + "ORDER BY FIELD(sa.status, 'ESCALATED_FAMILY', 'WAITING_ELDERLY', 'ESCALATED_STAFF', 'RESOLVED'), sa.created_at DESC "
                 + "LIMIT ?",
-                familyUserId, limit);
+                familyUserId, limit, rules);
     }
 
-    public List<SosAlertViewDTO> loadStaffSosAlerts(int limit) throws SQLException {
+    public List<SosAlertViewDTO> loadStaffSosAlerts(int limit, HealthMonitoringConfigDTO rules) throws SQLException {
         return loadAlertsWithFilter(
                 "ORDER BY FIELD(sa.status, 'ESCALATED_STAFF', 'ESCALATED_FAMILY', 'WAITING_ELDERLY', 'RESOLVED'), sa.created_at DESC "
                 + "LIMIT ?",
-                null, limit);
+                null, limit, rules);
     }
 
-    private List<SosAlertViewDTO> loadAlertsWithFilter(String filterAndOrderClause, Integer paramOne, int limit)
+    private List<SosAlertViewDTO> loadAlertsWithFilter(String filterAndOrderClause, Integer paramOne, int limit,
+                                                       HealthMonitoringConfigDTO rules)
             throws SQLException {
-        String sql = "SELECT sa.*, cr.full_name AS recipient_name, cr.home_phone, cr.address, "
-                + "TIMESTAMPDIFF(SECOND, NOW(), sa.next_escalate_at) AS seconds_remaining, "
-                + "b.booking_code, "
-                + "(SELECT dt.heart_rate FROM DeviceTelemetry dt WHERE dt.recipient_id = cr.recipient_id ORDER BY dt.recorded_at DESC, dt.telemetry_id DESC LIMIT 1) AS latest_hr, "
-                + "(SELECT dt.spo2 FROM DeviceTelemetry dt WHERE dt.recipient_id = cr.recipient_id ORDER BY dt.recorded_at DESC, dt.telemetry_id DESC LIMIT 1) AS latest_spo2 "
-                + "FROM SOSAlerts sa "
-                + "JOIN CareRecipients cr ON cr.recipient_id = sa.recipient_id "
-                + "LEFT JOIN Bookings b ON b.booking_id = sa.booking_id "
-                + filterAndOrderClause;
+        String sql = SOS_ALERT_SELECT_FROM + filterAndOrderClause;
         List<SosAlertViewDTO> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -810,7 +888,7 @@ public class TelemetrySosDAO {
             ps.setInt(idx, limit);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    SosAlertViewDTO alert = mapAlertView(rs);
+                    SosAlertViewDTO alert = mapAlertView(rs, rules);
                     if (!"RESOLVED".equals(alert.getStatus())) {
                         applyLiveTelemetry(alert);
                     }
@@ -910,6 +988,7 @@ public class TelemetrySosDAO {
 
     private void populateRecipientDashboard(Connection conn, SmartwatchOverviewDTO dto, CareRecipient recipient)
             throws SQLException {
+        dto.setThresholds(VitalThresholdPolicy.resolve(recipient, dto.getRules()));
         List<TelemetryReadingDTO> dbRecent = loadRecentTelemetry(
                 conn, recipient.getRecipientId(), TelemetryLiveCache.MAX_RECENT_SAMPLES);
         List<TelemetryReadingDTO> merged = TelemetryLiveCache.mergeRecent(
@@ -922,8 +1001,8 @@ public class TelemetrySosDAO {
                     || (latest.getTelemetryId() > 0 && isTelemetryRecent(conn, latest.getTelemetryId()));
             dto.setDeviceOnline(online);
         }
-        dto.setActiveAlert(findActiveAlert(conn, recipient.getRecipientId()));
-        dto.setAlertHistory(loadAlertHistoryForRecipient(conn, recipient.getRecipientId(), 10));
+        dto.setActiveAlert(findActiveAlert(conn, recipient.getRecipientId(), dto.getRules()));
+        dto.setAlertHistory(loadAlertHistoryForRecipient(conn, recipient.getRecipientId(), 10, dto.getRules()));
     }
 
     public int deleteExpiredTelemetry(int retentionDays, int batchLimit) throws SQLException {
@@ -1002,7 +1081,7 @@ public class TelemetrySosDAO {
                 alertId = keys.getInt(1);
             }
         }
-        return findAlertById(conn, alertId);
+        return findAlertById(conn, alertId, null);
     }
 
     private Integer findActiveBookingId(Connection conn, int recipientId) throws SQLException {
@@ -1063,15 +1142,9 @@ public class TelemetrySosDAO {
         return items.isEmpty() ? null : items.get(0);
     }
 
-    private SosAlertViewDTO findActiveAlert(Connection conn, int recipientId) throws SQLException {
-        String sql = "SELECT sa.*, cr.full_name AS recipient_name, cr.home_phone, cr.address, "
-                + "TIMESTAMPDIFF(SECOND, NOW(), sa.next_escalate_at) AS seconds_remaining, "
-                + "b.booking_code, "
-                + "(SELECT dt.heart_rate FROM DeviceTelemetry dt WHERE dt.recipient_id = cr.recipient_id ORDER BY dt.recorded_at DESC, dt.telemetry_id DESC LIMIT 1) AS latest_hr, "
-                + "(SELECT dt.spo2 FROM DeviceTelemetry dt WHERE dt.recipient_id = cr.recipient_id ORDER BY dt.recorded_at DESC, dt.telemetry_id DESC LIMIT 1) AS latest_spo2 "
-                + "FROM SOSAlerts sa "
-                + "JOIN CareRecipients cr ON cr.recipient_id = sa.recipient_id "
-                + "LEFT JOIN Bookings b ON b.booking_id = sa.booking_id "
+    private SosAlertViewDTO findActiveAlert(Connection conn, int recipientId, HealthMonitoringConfigDTO rules)
+            throws SQLException {
+        String sql = SOS_ALERT_SELECT_FROM
                 + "WHERE sa.recipient_id = ? AND sa.status IN " + ACTIVE_SOS_STATUSES + " "
                 + "ORDER BY sa.created_at DESC, sa.alert_id DESC LIMIT 1";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -1080,16 +1153,20 @@ public class TelemetrySosDAO {
                 if (!rs.next()) {
                     return null;
                 }
-                SosAlertViewDTO alert = mapAlertView(rs);
+                SosAlertViewDTO alert = mapAlertView(rs, rules);
                 applyLiveTelemetry(alert);
                 return alert;
             }
         }
     }
 
-    private List<SosAlertViewDTO> loadAlertHistoryForRecipient(Connection conn, int recipientId, int limit)
+    private List<SosAlertViewDTO> loadAlertHistoryForRecipient(Connection conn, int recipientId, int limit,
+                                                               HealthMonitoringConfigDTO rules)
             throws SQLException {
         String sql = "SELECT sa.*, cr.full_name AS recipient_name, cr.home_phone, cr.address, "
+                + "cr.nearest_hospital_name, cr.nearest_hospital_phone, "
+                + "cr.chronic_conditions, cr.guardian_user_id, cr.is_dependent, cr.active_mode, "
+                + "cr.vital_profile, cr.custom_min_hr, cr.custom_max_hr, cr.custom_min_spo2, "
                 + "TIMESTAMPDIFF(SECOND, NOW(), sa.next_escalate_at) AS seconds_remaining, "
                 + "b.booking_code, NULL AS latest_hr, NULL AS latest_spo2 "
                 + "FROM SOSAlerts sa "
@@ -1102,7 +1179,7 @@ public class TelemetrySosDAO {
             ps.setInt(2, limit);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    list.add(mapAlertView(rs));
+                    list.add(mapAlertView(rs, rules));
                 }
             }
         }
@@ -1111,24 +1188,17 @@ public class TelemetrySosDAO {
 
     private SosAlertViewDTO findAlertById(int alertId) throws SQLException {
         try (Connection conn = DbContext.getConnection()) {
-            return findAlertById(conn, alertId);
+            return findAlertById(conn, alertId, null);
         }
     }
 
-    private SosAlertViewDTO findAlertById(Connection conn, int alertId) throws SQLException {
-        String sql = "SELECT sa.*, cr.full_name AS recipient_name, cr.home_phone, cr.address, "
-                + "TIMESTAMPDIFF(SECOND, NOW(), sa.next_escalate_at) AS seconds_remaining, "
-                + "b.booking_code, "
-                + "(SELECT dt.heart_rate FROM DeviceTelemetry dt WHERE dt.recipient_id = cr.recipient_id ORDER BY dt.recorded_at DESC, dt.telemetry_id DESC LIMIT 1) AS latest_hr, "
-                + "(SELECT dt.spo2 FROM DeviceTelemetry dt WHERE dt.recipient_id = cr.recipient_id ORDER BY dt.recorded_at DESC, dt.telemetry_id DESC LIMIT 1) AS latest_spo2 "
-                + "FROM SOSAlerts sa "
-                + "JOIN CareRecipients cr ON cr.recipient_id = sa.recipient_id "
-                + "LEFT JOIN Bookings b ON b.booking_id = sa.booking_id "
-                + "WHERE sa.alert_id = ? LIMIT 1";
+    private SosAlertViewDTO findAlertById(Connection conn, int alertId, HealthMonitoringConfigDTO rules)
+            throws SQLException {
+        String sql = SOS_ALERT_SELECT_FROM + "WHERE sa.alert_id = ? LIMIT 1";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, alertId);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? mapAlertView(rs) : null;
+                return rs.next() ? mapAlertView(rs, rules) : null;
             }
         }
     }
@@ -1181,6 +1251,16 @@ public class TelemetrySosDAO {
         }
     }
 
+    private CareRecipient lockRecipientById(Connection conn, int recipientId) throws SQLException {
+        String sql = "SELECT * FROM CareRecipients WHERE recipient_id = ? AND is_blocked = 0 FOR UPDATE";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, recipientId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRecipient(rs) : null;
+            }
+        }
+    }
+
     private CareRecipient lockRecipientForGuardian(Connection conn, int recipientId, int guardianUserId)
             throws SQLException {
         String sql = "SELECT * FROM CareRecipients WHERE recipient_id = ? AND guardian_user_id = ? "
@@ -1202,6 +1282,20 @@ public class TelemetrySosDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
             }
+        }
+    }
+
+    private void updateVitalThresholdColumns(Connection conn, int recipientId,
+                                             VitalThresholdPolicy.SelectionResult sel) throws SQLException {
+        String sql = "UPDATE CareRecipients SET vital_profile = ?, custom_min_hr = ?, custom_max_hr = ?, "
+                + "custom_min_spo2 = ? WHERE recipient_id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, sel.profileCode());
+            setNullableInt(ps, 2, sel.customMinHr());
+            setNullableInt(ps, 3, sel.customMaxHr());
+            setNullableInt(ps, 4, sel.customMinSpo2());
+            ps.setInt(5, recipientId);
+            ps.executeUpdate();
         }
     }
 
@@ -1277,21 +1371,29 @@ public class TelemetrySosDAO {
         r.setHomePhone(rs.getString("home_phone"));
         r.setNearestHospitalName(rs.getString("nearest_hospital_name"));
         r.setNearestHospitalPhone(rs.getString("nearest_hospital_phone"));
+        r.setChronicConditions(rs.getString("chronic_conditions"));
         r.setSmartwatchDeviceCode(rs.getString("smartwatch_device_code"));
         r.setSafetyMonitoringEnabled(rs.getBoolean("safety_monitoring_enabled"));
         r.setActiveMode(rs.getBoolean("active_mode"));
+        r.setVitalProfile(rs.getString("vital_profile"));
+        r.setCustomMinHr(getNullableInt(rs, "custom_min_hr"));
+        r.setCustomMaxHr(getNullableInt(rs, "custom_max_hr"));
+        r.setCustomMinSpo2(getNullableInt(rs, "custom_min_spo2"));
         Timestamp lastSafe = rs.getTimestamp("last_safety_confirmed_at");
         r.setLastSafetyConfirmedAt(lastSafe != null ? lastSafe.toLocalDateTime() : null);
         return r;
     }
 
-    private SosAlertViewDTO mapAlertView(ResultSet rs) throws SQLException {
+    private SosAlertViewDTO mapAlertView(ResultSet rs, HealthMonitoringConfigDTO rules) throws SQLException {
         SosAlertViewDTO dto = new SosAlertViewDTO();
         dto.setAlertId(rs.getInt("alert_id"));
         dto.setRecipientId(rs.getInt("recipient_id"));
         dto.setRecipientName(rs.getString("recipient_name"));
         dto.setHomePhone(rs.getString("home_phone"));
         dto.setAddress(rs.getString("address"));
+        dto.setNearestHospitalName(rs.getString("nearest_hospital_name"));
+        dto.setNearestHospitalPhone(rs.getString("nearest_hospital_phone"));
+        dto.setChronicConditions(rs.getString("chronic_conditions"));
         int bId = rs.getInt("booking_id");
         dto.setBookingId(rs.wasNull() ? null : bId);
         dto.setActiveBookingCode(rs.getString("booking_code"));
@@ -1311,7 +1413,30 @@ public class TelemetrySosDAO {
         dto.setLatestSpo2(spo2Obj != null ? ((Number) spo2Obj).intValue() : null);
         long rem = rs.getLong("seconds_remaining");
         dto.setSecondsRemaining(rs.wasNull() ? 0 : Math.max(0, rem));
+
+        CareRecipient thresholdOwner = new CareRecipient();
+        thresholdOwner.setGuardianUserId(getNullableInt(rs, "guardian_user_id"));
+        thresholdOwner.setDependent(rs.getBoolean("is_dependent"));
+        thresholdOwner.setActiveMode(rs.getBoolean("active_mode"));
+        thresholdOwner.setVitalProfile(rs.getString("vital_profile"));
+        thresholdOwner.setCustomMinHr(getNullableInt(rs, "custom_min_hr"));
+        thresholdOwner.setCustomMaxHr(getNullableInt(rs, "custom_max_hr"));
+        thresholdOwner.setCustomMinSpo2(getNullableInt(rs, "custom_min_spo2"));
+        dto.setThresholds(VitalThresholdPolicy.resolve(thresholdOwner, rules));
         return dto;
+    }
+
+    private static Integer getNullableInt(ResultSet rs, String column) throws SQLException {
+        int val = rs.getInt(column);
+        return rs.wasNull() ? null : val;
+    }
+
+    private static void setNullableInt(PreparedStatement ps, int index, Integer value) throws SQLException {
+        if (value != null) {
+            ps.setInt(index, value);
+        } else {
+            ps.setNull(index, Types.INTEGER);
+        }
     }
 
     private void autoResolveSmartwatchAlert(Connection conn, CareRecipient recipient, SosAlertViewDTO activeAlert)

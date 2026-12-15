@@ -41,6 +41,10 @@ public class CareRecipient implements Serializable {
     private String smartwatchDeviceCode;
     private boolean safetyMonitoringEnabled;
     private boolean activeMode;
+    private String vitalProfile = "DEFAULT";
+    private Integer customMinHr;
+    private Integer customMaxHr;
+    private Integer customMinSpo2;
     private LocalTime quietHoursStart;
     private LocalTime quietHoursEnd;
     private LocalDateTime lastSafetyConfirmedAt;
@@ -227,6 +231,38 @@ public class CareRecipient implements Serializable {
 
     public void setActiveMode(boolean activeMode) {
         this.activeMode = activeMode;
+    }
+
+    public String getVitalProfile() {
+        return vitalProfile;
+    }
+
+    public void setVitalProfile(String vitalProfile) {
+        this.vitalProfile = vitalProfile != null && !vitalProfile.isBlank() ? vitalProfile : "DEFAULT";
+    }
+
+    public Integer getCustomMinHr() {
+        return customMinHr;
+    }
+
+    public void setCustomMinHr(Integer customMinHr) {
+        this.customMinHr = customMinHr;
+    }
+
+    public Integer getCustomMaxHr() {
+        return customMaxHr;
+    }
+
+    public void setCustomMaxHr(Integer customMaxHr) {
+        this.customMaxHr = customMaxHr;
+    }
+
+    public Integer getCustomMinSpo2() {
+        return customMinSpo2;
+    }
+
+    public void setCustomMinSpo2(Integer customMinSpo2) {
+        this.customMinSpo2 = customMinSpo2;
     }
 
     public LocalTime getQuietHoursStart() {
