@@ -347,13 +347,6 @@
           card.style.display = (s === 'CANCELLED' || s === 'CHECKIN_PENDING_OVERRIDE') ? '' : 'none';
         });
       }
-      document.querySelectorAll('#apptToastContainer > div').forEach(toast => {
-        toast.classList.add('pointer-events-auto', 'shadow-lg', 'transition-opacity', 'duration-500');
-        setTimeout(() => {
-          toast.classList.add('opacity-0');
-          setTimeout(() => toast.remove(), 500);
-        }, 4000);
-      });
     });
   </script>
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>

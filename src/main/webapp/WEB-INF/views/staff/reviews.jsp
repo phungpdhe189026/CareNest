@@ -18,13 +18,13 @@
 
     <!-- Thông báo -->
     <c:if test="${param.replied == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800 flex items-center gap-2">
         <i class="fa-solid fa-reply"></i>
         <span>Đã đăng phản hồi của nhân viên CSKH cho đánh giá.</span>
       </div>
     </c:if>
     <c:if test="${param.visibility == '1'}">
-      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-medium text-amber-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-medium text-amber-800 flex items-center gap-2">
         <i class="fa-solid fa-eye-slash"></i>
         <span>Đã cập nhật trạng thái hiển thị đánh giá.</span>
       </div>

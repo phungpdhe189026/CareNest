@@ -12,7 +12,7 @@
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8 space-y-6">
     <!-- Feedback banners -->
     <c:if test="${not empty param.msg}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-800 flex items-center gap-2">
         <i class="fa-solid fa-circle-check"></i>
         <span>
           <c:choose>
@@ -23,18 +23,24 @@
             <c:when test="${param.msg == 'safe_confirmed'}">Đã xác nhận Tôi ổn — cảnh báo SOS đã được đóng an toàn.</c:when>
             <c:when test="${param.msg == 'escalated_family'}">Đã gửi cảnh báo khẩn cấp ngay tới Người thân giám hộ!</c:when>
             <c:when test="${param.msg == 'escalated_staff'}">Đã chuyển cảnh báo trực tiếp tới đội ngũ CSKH (Staff) vì chưa có người thân liên kết.</c:when>
+            <c:when test="${param.msg == 'thresholds_saved'}">Đã lưu cấu hình ngưỡng cảnh báo nhịp tim &amp; SpO2 cá nhân!</c:when>
             <c:otherwise>Thao tác thành công.</c:otherwise>
           </c:choose>
         </span>
       </div>
     </c:if>
     <c:if test="${not empty param.err}">
-      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-800 flex items-center gap-2">
         <i class="fa-solid fa-triangle-exclamation"></i>
         <span>
           <c:choose>
             <c:when test="${param.err == 'invalid_code'}">Mã thiết bị không hợp lệ (cần 4–50 ký tự chữ in hoa, số, dấu gạch ngang hoặc gạch dưới).</c:when>
             <c:when test="${param.err == 'duplicate_device'}">Mã thiết bị này đang được gắn cho một hồ sơ khác. Vui lòng kiểm tra lại mã trên đồng hồ.</c:when>
+            <c:when test="${param.err == 'locked_by_family'}">Ngưỡng cảnh báo của bạn hiện đang được Người thân giám hộ quản lý.</c:when>
+            <c:when test="${param.err == 'invalid_profile'}">Chế độ ngưỡng sức khỏe không hợp lệ.</c:when>
+            <c:when test="${param.err == 'invalid_threshold_range'}">Ngưỡng nhịp tim phải nằm trong biên an toàn (Min: 40–80 bpm, Max: 85–140 bpm).</c:when>
+            <c:when test="${param.err == 'threshold_too_narrow'}">Khoảng nhịp tim Min–Max phải cách nhau ít nhất 15 bpm để tránh báo giả.</c:when>
+            <c:when test="${param.err == 'invalid_spo2_threshold'}">Ngưỡng cảnh báo SpO2 phải nằm trong khoảng 86%–94%.</c:when>
             <c:otherwise>Không tìm thấy yêu cầu hoặc trạng thái cảnh báo đã thay đổi.</c:otherwise>
           </c:choose>
         </span>
@@ -46,7 +52,7 @@
       <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Smartwatch &amp; An toàn (ESP32 IoT)</h1>
         <p class="text-sm text-slate-500 mt-1">
-          Theo dõi nhịp tim, SpO2 thời gian thực và cảnh báo SOS đa tầng (Ngưỡng chuẩn: ${overview.rules.minHeartRate}–${overview.rules.maxHeartRate} bpm).
+          Theo dõi nhịp tim, SpO2 thời gian thực và cảnh báo SOS đa tầng (<span id="headerThresholdSummary"><c:out value="${overview.thresholds.summaryText}" /></span>).
         </p>
       </div>
       <form id="manualSosForm" method="POST" action="${pageContext.request.contextPath}/elderly/smartwatch">
@@ -86,7 +92,7 @@
             </c:choose>
           </p>
           <c:set var="latestPre" value="${overview.latestTelemetry}" />
-          <c:set var="isVitalStabilized" value="${not empty active && active.alertSource == 'SMARTWATCH_HR' && latestPre != null && latestPre.heartRate ge overview.rules.minHeartRate && latestPre.heartRate le overview.rules.maxHeartRate && (latestPre.spo2 == null || latestPre.spo2 ge 94)}" />
+          <c:set var="isVitalStabilized" value="${not empty active && active.alertSource == 'SMARTWATCH_HR' && latestPre != null && latestPre.heartRate ge overview.thresholds.minHeartRate && latestPre.heartRate le overview.thresholds.effectiveMaxHeartRate && (latestPre.spo2 == null || latestPre.spo2 ge overview.thresholds.safeRecoveryMinSpo2)}" />
           <div id="activeSosRecoveryHint"
                class="${isVitalStabilized ? '' : 'hidden'} mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-semibold border border-emerald-300">
             <i class="fa-solid fa-heart-circle-check text-emerald-700"></i>
@@ -142,10 +148,10 @@
         <div id="liveHrBadge" class="text-xs font-semibold mt-2 text-slate-500">
           <c:choose>
             <c:when test="${latest == null}">Chưa có dữ liệu đo</c:when>
-            <c:when test="${latest.heartRate lt overview.rules.minHeartRate || latest.heartRate gt overview.rules.maxHeartRate}">
-              <span class="text-rose-600">Ngoài ngưỡng an toàn (${overview.rules.minHeartRate}–${overview.rules.maxHeartRate} bpm)</span>
+            <c:when test="${latest.heartRate lt overview.thresholds.minHeartRate || latest.heartRate gt overview.thresholds.effectiveMaxHeartRate}">
+              <span class="text-rose-600">Ngoài ngưỡng an toàn (${overview.thresholds.minHeartRate}–${overview.thresholds.effectiveMaxHeartRate} bpm)</span>
             </c:when>
-            <c:otherwise><span class="text-emerald-700">Trong ngưỡng an toàn (${overview.rules.minHeartRate}–${overview.rules.maxHeartRate} bpm)</span></c:otherwise>
+            <c:otherwise><span class="text-emerald-700">Trong ngưỡng an toàn (${overview.thresholds.minHeartRate}–${overview.thresholds.effectiveMaxHeartRate} bpm)</span></c:otherwise>
           </c:choose>
         </div>
       </div>
@@ -162,8 +168,8 @@
         <div id="liveSpo2Badge" class="text-xs font-semibold mt-2 text-slate-500">
           <c:choose>
             <c:when test="${latest == null || latest.spo2 == null}">Chưa có dữ liệu SpO2</c:when>
-            <c:when test="${latest.spo2 lt 90}"><span class="text-rose-600">Cảnh báo SpO2 thấp (&lt; 90%)</span></c:when>
-            <c:when test="${latest.spo2 lt 95}"><span class="text-amber-600">Cần theo dõi thêm</span></c:when>
+            <c:when test="${latest.spo2 lt overview.thresholds.minSpo2}"><span class="text-rose-600">Cảnh báo SpO2 thấp (&lt; ${overview.thresholds.minSpo2}%)</span></c:when>
+            <c:when test="${latest.spo2 lt 95}"><span class="text-amber-600">Cần theo dõi thêm (≥ ${overview.thresholds.minSpo2}%)</span></c:when>
             <c:otherwise><span class="text-emerald-700">Bình thường (95–100%)</span></c:otherwise>
           </c:choose>
         </div>
@@ -212,7 +218,7 @@
                    class="mt-1 w-4 h-4 accent-brand-600 rounded" />
             <span class="text-xs text-slate-700">
               <strong class="block text-sm text-slate-900">Bật giám sát cảnh báo tự động</strong>
-              Tự động tạo cảnh báo SOS Tầng 1 nếu nhịp tim ngoài khoảng ${overview.rules.minHeartRate}–${overview.rules.maxHeartRate} bpm hoặc SpO2 &lt; 90%.
+              Tự động tạo cảnh báo SOS Tầng 1 nếu nhịp tim ngoài khoảng ${overview.thresholds.minHeartRate}–${overview.thresholds.effectiveMaxHeartRate} bpm hoặc SpO2 &lt; ${overview.thresholds.minSpo2}%.
             </span>
           </label>
 
@@ -222,7 +228,7 @@
                    class="mt-1 w-4 h-4 accent-brand-600 rounded" />
             <span class="text-xs text-slate-700">
               <strong class="block text-sm text-slate-900">Chế độ vận động (Active Mode)</strong>
-              Đánh dấu đang sinh hoạt năng động khi theo dõi xu hướng sinh tồn.
+              Tạm nới trần nhịp tim thêm +20 bpm (tối đa 140 bpm) khi đi bộ, tập dưỡng sinh để giảm báo giả.
             </span>
           </label>
 
@@ -243,6 +249,53 @@
             </button>
           </form>
         </c:if>
+
+        <!-- Per-recipient Personalized Vital Thresholds -->
+        <div class="pt-4 border-t border-slate-100 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-900">Ngưỡng cảnh báo cá nhân</h3>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${overview.thresholds.personalized ? 'bg-indigo-50 text-indigo-700' : 'bg-teal-50 text-teal-700'}">
+              <c:out value="${overview.thresholds.profileLabel}" />
+            </span>
+          </div>
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-1">
+            <div>Nhịp tim an toàn: <strong class="text-slate-900">${overview.thresholds.minHeartRate}–${overview.thresholds.effectiveMaxHeartRate} bpm</strong>
+              <c:if test="${overview.thresholds.activeMode}">
+                <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Vận động +20</span>
+              </c:if>
+            </div>
+            <div>Ngưỡng báo SpO2 thấp: <strong class="text-slate-900">&lt; ${overview.thresholds.minSpo2}%</strong></div>
+          </div>
+
+          <c:choose>
+            <c:when test="${overview.thresholds.editableByElderly}">
+              <form method="POST" action="${pageContext.request.contextPath}/elderly/smartwatch" class="space-y-3">
+                <input type="hidden" name="action" value="update_thresholds" />
+                <c:set var="vtThresholds" value="${overview.thresholds}" />
+                <c:set var="vtRules" value="${overview.rules}" />
+                <%@ include file="/WEB-INF/jspf/vital-threshold-fields.jspf" %>
+                <div class="flex flex-wrap gap-2">
+                  <button type="submit" name="thresholdMode" value="save"
+                          class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                    <i class="fa-solid fa-sliders mr-1"></i> Lưu ngưỡng cá nhân
+                  </button>
+                  <c:if test="${overview.thresholds.personalized}">
+                    <button type="submit" name="thresholdMode" value="reset_default"
+                            class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                      Khôi phục mặc định
+                    </button>
+                  </c:if>
+                </div>
+              </form>
+            </c:when>
+            <c:otherwise>
+              <div class="rounded-2xl bg-sky-50 border border-sky-200 p-3 text-xs text-sky-900 leading-relaxed">
+                <i class="fa-solid fa-user-shield mr-1"></i>
+                Ngưỡng nhịp tim &amp; SpO2 cá nhân hiện do <strong>Người thân giám hộ</strong> quản lý theo hồ sơ sức khỏe của bạn. Bạn vẫn có thể bật/tắt <strong>Chế độ vận động</strong> ở trên khi tập thể dục.
+              </div>
+            </c:otherwise>
+          </c:choose>
+        </div>
 
         <div class="rounded-2xl bg-slate-900 text-slate-100 p-4 text-xs space-y-1.5">
           <div class="font-bold text-teal-300"><i class="fa-solid fa-code mr-1"></i> Endpoint nhận dữ liệu từ ESP32</div>
@@ -287,8 +340,8 @@
                     <tr class="hover:bg-slate-50">
                       <td class="px-4 py-2 text-xs text-slate-600"><fmt:formatDate value="${t.recordedAt}" pattern="HH:mm:ss dd/MM" /></td>
                       <td class="px-4 py-2 font-mono text-xs text-slate-700"><c:out value="${t.deviceCode}" /></td>
-                      <td class="px-4 py-2 font-bold ${t.heartRate lt overview.rules.minHeartRate || t.heartRate gt overview.rules.maxHeartRate ? 'text-rose-600' : 'text-slate-900'}">${t.heartRate} bpm</td>
-                      <td class="px-4 py-2 font-semibold text-brand-700">${t.spo2 != null ? t.spo2 : '--'}%</td>
+                      <td class="px-4 py-2 font-bold ${t.heartRate lt overview.thresholds.minHeartRate || t.heartRate gt overview.thresholds.effectiveMaxHeartRate ? 'text-rose-600' : 'text-slate-900'}">${t.heartRate} bpm</td>
+                      <td class="px-4 py-2 font-semibold ${t.spo2 != null && t.spo2 lt overview.thresholds.minSpo2 ? 'text-rose-600' : 'text-brand-700'}">${t.spo2 != null ? t.spo2 : '--'}%</td>
                     </tr>
                   </c:forEach>
                 </c:otherwise>
@@ -339,8 +392,10 @@
   </main>
 
   <script>
-    const MIN_HR = ${overview.rules.minHeartRate};
-    const MAX_HR = ${overview.rules.maxHeartRate};
+    let MIN_HR = ${overview.thresholds.minHeartRate};
+    let MAX_HR = ${overview.thresholds.effectiveMaxHeartRate};
+    let MIN_SPO2 = ${overview.thresholds.minSpo2};
+    let REC_SPO2 = ${overview.thresholds.safeRecoveryMinSpo2};
     const POLL_URL = '${pageContext.request.contextPath}/elderly/smartwatch?format=json';
 
     function submitManualSos() {
@@ -400,6 +455,16 @@
         .then(r => r.ok ? r.json() : null)
         .then(data => {
           if (!data) return;
+          if (data.thresholds) {
+            MIN_HR = data.thresholds.minHeartRate;
+            MAX_HR = data.thresholds.effectiveMaxHeartRate;
+            MIN_SPO2 = data.thresholds.minSpo2;
+            REC_SPO2 = data.thresholds.safeRecoveryMinSpo2;
+            const hdrSum = document.getElementById('headerThresholdSummary');
+            if (hdrSum && data.thresholds.summaryText) {
+              hdrSum.textContent = data.thresholds.summaryText;
+            }
+          }
           const latest = data.latestTelemetry;
           const hrEl = document.getElementById('liveHrValue');
           const spo2El = document.getElementById('liveSpo2Value');
@@ -421,10 +486,10 @@
             if (spo2Badge) {
               if (latest.spo2 == null) {
                 spo2Badge.textContent = 'Chưa có dữ liệu SpO2';
-              } else if (latest.spo2 < 90) {
-                spo2Badge.innerHTML = '<span class="text-rose-600">Cảnh báo SpO2 thấp (&lt; 90%)</span>';
+              } else if (latest.spo2 < MIN_SPO2) {
+                spo2Badge.innerHTML = '<span class="text-rose-600">Cảnh báo SpO2 thấp (&lt; ' + MIN_SPO2 + '%)</span>';
               } else if (latest.spo2 < 95) {
-                spo2Badge.innerHTML = '<span class="text-amber-600">Cần theo dõi thêm</span>';
+                spo2Badge.innerHTML = '<span class="text-amber-600">Cần theo dõi thêm (≥ ' + MIN_SPO2 + '%)</span>';
               } else {
                 spo2Badge.innerHTML = '<span class="text-emerald-700">Bình thường (95–100%)</span>';
               }
@@ -433,7 +498,7 @@
             if (recHint && data.activeAlert) {
               const vitalOk = data.activeAlert.alertSource === 'SMARTWATCH_HR'
                 && latest.heartRate >= MIN_HR && latest.heartRate <= MAX_HR
-                && (latest.spo2 == null || latest.spo2 >= 94);
+                && (latest.spo2 == null || latest.spo2 >= REC_SPO2);
               recHint.classList.toggle('hidden', !vitalOk);
             }
           }
@@ -463,7 +528,7 @@
                 + '<td class="px-4 py-2 text-xs text-slate-600">' + escapeText(t.recordedAt || '--') + '</td>'
                 + '<td class="px-4 py-2 font-mono text-xs text-slate-700">' + escapeText(t.deviceCode) + '</td>'
                 + '<td class="px-4 py-2 font-bold ' + (bad ? 'text-rose-600' : 'text-slate-900') + '">' + t.heartRate + ' bpm</td>'
-                + '<td class="px-4 py-2 font-semibold text-brand-700">' + (t.spo2 != null ? t.spo2 : '--') + '%</td>'
+                + '<td class="px-4 py-2 font-semibold ' + (t.spo2 != null && t.spo2 < MIN_SPO2 ? 'text-rose-600' : 'text-brand-700') + '">' + (t.spo2 != null ? t.spo2 : '--') + '%</td>'
                 + '</tr>';
             }).join('');
           }

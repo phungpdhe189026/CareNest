@@ -29,7 +29,7 @@
         </c:if>
 
         <c:if test="${not empty requestScope.profileError}">
-          <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+          <div data-auto-dismiss="5000" class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
             <c:out value="${requestScope.profileError}" />
           </div>
         </c:if>
@@ -82,10 +82,10 @@
             <c:otherwise>
               <c:set var="health" value="${personalHealthProfile}" />
               <c:if test="${param.healthIdentitySaved == '1'}">
-                <div class="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">Đã lưu thông tin hành chính.</div>
+                <div data-auto-dismiss="5000" class="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">Đã lưu thông tin hành chính.</div>
               </c:if>
               <c:if test="${not empty healthIdentityError}">
-                <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm"><c:out value="${healthIdentityError}" /></div>
+                <div data-auto-dismiss="5000" class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm"><c:out value="${healthIdentityError}" /></div>
               </c:if>
               <form action="${pageContext.request.contextPath}/profile" method="post" class="space-y-4">
                 <input type="hidden" name="action" value="updateHealthIdentity">
@@ -157,7 +157,7 @@
         </h2>
 
         <c:if test="${not empty requestScope.passwordError}">
-          <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+          <div data-auto-dismiss="5000" class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
             <c:out value="${requestScope.passwordError}" />
           </div>
         </c:if>

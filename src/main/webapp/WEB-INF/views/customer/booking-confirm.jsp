@@ -18,7 +18,7 @@
     </div>
 
     <c:if test="${not empty error}">
-      <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
         ${error}
       </div>
     </c:if>

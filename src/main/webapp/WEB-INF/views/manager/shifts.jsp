@@ -33,7 +33,7 @@
 
     <!-- Thông báo -->
     <c:if test="${param.toggled == '1'}">
-      <div class="rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3 text-sm text-brand-800 font-medium flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3 text-sm text-brand-800 font-medium flex items-center gap-2">
         <i class="fa-solid fa-sliders"></i>
         <span>Đã cập nhật trạng thái sẵn sàng nhận ca của nhân viên.</span>
       </div>

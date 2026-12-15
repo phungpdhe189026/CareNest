@@ -15,7 +15,7 @@
     </div>
 
     <c:if test="${param.resolved == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
         <i class="fa-solid fa-circle-check mr-1.5"></i> Đã đánh dấu xử lý sự cố thành công!
       </div>
     </c:if>

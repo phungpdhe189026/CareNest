@@ -16,22 +16,22 @@
     </div>
 
     <c:if test="${not empty error}">
-      <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
         <i class="fa-solid fa-circle-exclamation mr-1.5"></i> ${error}
       </div>
     </c:if>
     <c:if test="${param.cancelled == '1'}">
-      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium">
         Đã hủy yêu cầu đặt lịch.
       </div>
     </c:if>
     <c:if test="${param.confirmed == '1' || param.payment == 'success'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
         <i class="fa-solid fa-circle-check mr-1.5"></i> Đặt lịch thành công!
       </div>
     </c:if>
     <c:if test="${param.payment == 'failed'}">
-      <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
         Thanh toán VNPAY thất bại. Vui lòng thử lại hoặc chọn Thanh toán sau.
       </div>
     </c:if>
