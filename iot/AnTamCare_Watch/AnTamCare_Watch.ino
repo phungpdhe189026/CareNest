@@ -6,10 +6,10 @@
 #include "MAX30105.h"
 
 // ================= CAU HINH WIFI & CARENEST SERVER =================
-const char* WIFI_SSID   = "Tro Nhi Mui 3";
-const char* WIFI_PASS   = "66668888";
+const char* WIFI_SSID   = "phùng có ip4splus";
+const char* WIFI_PASS   = "27012004";
 // Thay bang IPv4 cua may tinh dang chay Tomcat neu doi mang Wi-Fi (lenh: ipconfig)
-const char* SERVER_URL  = "http://192.168.0.130:9999/CareNest/api/iot-telemetry";
+const char* SERVER_URL  = "http://172.20.10.10:9999/CareNest/api/iot-telemetry";
 const char* DEVICE_CODE = "ANTAM-ESP32-01";
 // ===================================================================
 
@@ -100,6 +100,7 @@ void connectWifiBrief() {
 
 void postTelemetryToCareNest(int hr, int spo2, bool sos) {
   static unsigned long lastReconnectAttempt = 0;
+  static byte consecutiveHttpFails = 0;
   if (WiFi.status() != WL_CONNECTED) {
     if (millis() - lastReconnectAttempt >= 10000) {
       lastReconnectAttempt = millis();
@@ -108,7 +109,7 @@ void postTelemetryToCareNest(int hr, int spo2, bool sos) {
     return;
   }
   HTTPClient http;
-  http.setConnectTimeout(3000);
+  http.setConnectTimeout(5000);
   http.setTimeout(5000);
   http.setReuse(false);
   if (!http.begin(SERVER_URL)) {
@@ -128,6 +129,7 @@ void postTelemetryToCareNest(int hr, int spo2, bool sos) {
 
   int code = http.POST(payload);
   if (code > 0) {
+    consecutiveHttpFails = 0;
     String resp = http.getString();
     Serial.printf("[HTTP %d] %s\n", code, resp.c_str());
     bool prevAlert = serverAlertActive;
@@ -136,7 +138,14 @@ void postTelemetryToCareNest(int hr, int spo2, bool sos) {
       beepAlertPattern();
     }
   } else {
-    Serial.printf("[HTTP LOI] %s\n", http.errorToString(code).c_str());
+    consecutiveHttpFails++;
+    Serial.printf("[HTTP LOI] %s (%d/3)\n", http.errorToString(code).c_str(), consecutiveHttpFails);
+    if (consecutiveHttpFails >= 3) {
+      consecutiveHttpFails = 0;
+      Serial.println("[WiFi] Thu ket noi lai WiFi sau 3 lan HTTP loi lien tiep...");
+      WiFi.disconnect(false);
+      WiFi.reconnect();
+    }
   }
   http.end();
   particleSensor.clearFIFO(); // Xoa mau cu bi don khi doi HTTP
@@ -276,7 +285,8 @@ void loop() {
     sosLatchSent = false;
   }
 
-  if (beatAvg > 0 && millis() - lastSendTime >= SEND_INTERVAL_MS) {
+  // Chi gui tu dong sau khi da bat du >= 3 nhip on dinh de loc nhieu luc moi cham tay
+  if (beatAvg > 0 && rateCount >= 3 && millis() - lastSendTime >= SEND_INTERVAL_MS) {
     postTelemetryToCareNest(beatAvg, spo2Value, false);
     lastSendTime = millis();
   }

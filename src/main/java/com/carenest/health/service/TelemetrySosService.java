@@ -158,6 +158,15 @@ public class TelemetrySosService {
         return dao.respondByFamily(alertId, familyUserId, escalateToStaff, note);
     }
 
+    public List<SosAlertViewDTO> loadStaffSosAlerts() throws SQLException {
+        dao.processSosEscalationTick(loadHealthRules());
+        return dao.loadStaffSosAlerts(50);
+    }
+
+    public boolean resolveAlertByStaff(int alertId, int staffUserId, String note) throws SQLException {
+        return dao.resolveAlertByStaff(alertId, staffUserId, note);
+    }
+
     public int runEscalationTick() throws SQLException {
         return dao.processSosEscalationTick(loadHealthRules());
     }

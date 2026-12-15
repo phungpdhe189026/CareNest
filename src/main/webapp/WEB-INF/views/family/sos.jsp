@@ -102,6 +102,11 @@
                   <div class="text-xs font-semibold text-slate-700 pt-1">
                     Sinh tồn mới nhất: <span class="text-rose-700 font-bold">${a.latestHeartRate} bpm</span>
                     <c:if test="${a.latestSpo2 != null}"> • SpO2: <span class="text-brand-700 font-bold">${a.latestSpo2}%</span></c:if>
+                    <c:if test="${a.alertSource == 'SMARTWATCH_HR' && a.latestHeartRate ge rules.minHeartRate && a.latestHeartRate le rules.maxHeartRate && (a.latestSpo2 == null || a.latestSpo2 ge 94)}">
+                      <span class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                        <i class="fa-solid fa-heart-circle-check"></i> Đã về ngưỡng an toàn
+                      </span>
+                    </c:if>
                   </div>
                 </c:if>
                 <c:if test="${a.status == 'ESCALATED_FAMILY' || a.status == 'WAITING_ELDERLY'}">
@@ -112,7 +117,7 @@
               </div>
             </div>
 
-            <c:if test="${a.status == 'WAITING_ELDERLY' || a.status == 'ESCALATED_FAMILY'}">
+            <c:if test="${a.status != 'RESOLVED'}">
               <form method="POST" action="${pageContext.request.contextPath}/family/sos" class="grid sm:grid-cols-12 gap-3 pt-2 border-t border-black/10">
                 <input type="hidden" name="alertId" value="${a.alertId}" />
                 <div class="sm:col-span-6">
@@ -125,10 +130,12 @@
                           class="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
                     <i class="fa-solid fa-shield-check mr-1"></i> Đã kiểm tra — An toàn
                   </button>
-                  <button type="submit" name="action" value="escalate_staff"
-                          class="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
-                    <i class="fa-solid fa-headset mr-1"></i> Đẩy lên Staff khẩn
-                  </button>
+                  <c:if test="${a.status != 'ESCALATED_STAFF'}">
+                    <button type="submit" name="action" value="escalate_staff"
+                            class="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                      <i class="fa-solid fa-headset mr-1"></i> Đẩy lên Staff khẩn
+                    </button>
+                  </c:if>
                 </div>
               </form>
             </c:if>

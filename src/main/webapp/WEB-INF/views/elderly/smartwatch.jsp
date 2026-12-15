@@ -81,30 +81,49 @@
                 Cảnh báo đã được chuyển lên tầng Gia đình. Nếu người thân không phản hồi trong <strong id="sosCountdownText">${active.secondsRemaining}</strong> giây, hệ thống sẽ đẩy lên CSKH (Staff).
               </c:when>
               <c:otherwise>
-                Cảnh báo đã được đẩy lên Tầng 3 — Đội ngũ CSKH (Staff) đang tiếp nhận hỗ trợ bạn.
+                Cảnh báo đã được đẩy lên Tầng 3 — Đội ngũ CSKH (Staff) đang tiếp nhận hỗ trợ bạn. Nếu bạn đã ổn, hãy bấm nút bên dưới để đóng cảnh báo.
               </c:otherwise>
             </c:choose>
           </p>
+          <c:set var="latestPre" value="${overview.latestTelemetry}" />
+          <c:set var="isVitalStabilized" value="${not empty active && active.alertSource == 'SMARTWATCH_HR' && latestPre != null && latestPre.heartRate ge overview.rules.minHeartRate && latestPre.heartRate le overview.rules.maxHeartRate && (latestPre.spo2 == null || latestPre.spo2 ge 94)}" />
+          <div id="activeSosRecoveryHint"
+               class="${isVitalStabilized ? '' : 'hidden'} mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-semibold border border-emerald-300">
+            <i class="fa-solid fa-heart-circle-check text-emerald-700"></i>
+            <span id="activeSosRecoveryText">
+              <c:choose>
+                <c:when test="${active.status == 'ESCALATED_STAFF'}">
+                  Chỉ số đo gần nhất đã về ngưỡng an toàn — bạn có thể bấm Tôi đã an toàn để đóng cảnh báo.
+                </c:when>
+                <c:otherwise>
+                  Chỉ số đo gần nhất đã về ngưỡng an toàn — giữ ổn định 6 mẫu liên tiếp (~15–18 giây) hệ thống sẽ tự động đóng, hoặc bấm Tôi ổn ngay.
+                </c:otherwise>
+              </c:choose>
+            </span>
+          </div>
         </div>
       </div>
 
-      <div id="waitingElderlyActions" class="${active.status == 'WAITING_ELDERLY' ? 'flex' : 'hidden'} flex-wrap gap-3">
+      <div id="waitingElderlyActions" class="${not empty active ? 'flex' : 'hidden'} flex-wrap gap-3">
         <form method="POST" action="${pageContext.request.contextPath}/elderly/smartwatch">
           <input type="hidden" name="action" value="iam_okay" />
           <input type="hidden" name="alertId" id="okayAlertId" value="${active.alertId}" />
           <button type="submit"
                   class="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base shadow-sm transition inline-flex items-center gap-2">
-            <i class="fa-solid fa-heart-circle-check"></i> TÔI ỔN (Hủy cảnh báo)
+            <i class="fa-solid fa-heart-circle-check"></i>
+            <span>${active.status == 'WAITING_ELDERLY' ? 'TÔI ỔN (Hủy cảnh báo)' : 'TÔI ĐÃ AN TOÀN (Đóng cảnh báo)'}</span>
           </button>
         </form>
-        <form method="POST" action="${pageContext.request.contextPath}/elderly/smartwatch">
-          <input type="hidden" name="action" value="escalate_family" />
-          <input type="hidden" name="alertId" id="escalateAlertId" value="${active.alertId}" />
-          <button type="submit"
-                  class="px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-sm transition inline-flex items-center gap-2">
-            <i class="fa-solid fa-phone-volume"></i> Báo ngay cho Người thân
-          </button>
-        </form>
+        <c:if test="${active.status == 'WAITING_ELDERLY'}">
+          <form method="POST" action="${pageContext.request.contextPath}/elderly/smartwatch">
+            <input type="hidden" name="action" value="escalate_family" />
+            <input type="hidden" name="alertId" id="escalateAlertId" value="${active.alertId}" />
+            <button type="submit"
+                    class="px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-sm transition inline-flex items-center gap-2">
+              <i class="fa-solid fa-phone-volume"></i> Báo ngay cho Người thân
+            </button>
+          </form>
+        </c:if>
       </div>
     </div>
 
@@ -397,6 +416,25 @@
               hrBadge.innerHTML = bad
                 ? '<span class="text-rose-600">Ngoài ngưỡng an toàn (' + MIN_HR + '–' + MAX_HR + ' bpm)</span>'
                 : '<span class="text-emerald-700">Trong ngưỡng an toàn (' + MIN_HR + '–' + MAX_HR + ' bpm)</span>';
+            }
+            const spo2Badge = document.getElementById('liveSpo2Badge');
+            if (spo2Badge) {
+              if (latest.spo2 == null) {
+                spo2Badge.textContent = 'Chưa có dữ liệu SpO2';
+              } else if (latest.spo2 < 90) {
+                spo2Badge.innerHTML = '<span class="text-rose-600">Cảnh báo SpO2 thấp (&lt; 90%)</span>';
+              } else if (latest.spo2 < 95) {
+                spo2Badge.innerHTML = '<span class="text-amber-600">Cần theo dõi thêm</span>';
+              } else {
+                spo2Badge.innerHTML = '<span class="text-emerald-700">Bình thường (95–100%)</span>';
+              }
+            }
+            const recHint = document.getElementById('activeSosRecoveryHint');
+            if (recHint && data.activeAlert) {
+              const vitalOk = data.activeAlert.alertSource === 'SMARTWATCH_HR'
+                && latest.heartRate >= MIN_HR && latest.heartRate <= MAX_HR
+                && (latest.spo2 == null || latest.spo2 >= 94);
+              recHint.classList.toggle('hidden', !vitalOk);
             }
           }
           if (devStatus && data.recipient) {

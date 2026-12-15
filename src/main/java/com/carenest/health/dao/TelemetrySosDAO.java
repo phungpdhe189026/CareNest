@@ -150,10 +150,9 @@ public class TelemetrySosDAO {
         out.setHeartRate(heartRate);
         out.setSpo2(spo2);
 
-        boolean lowSpo2 = spo2 != null && spo2 > 0 && spo2 < 90;
-        boolean abnormalHr = heartRate > 0
-                && (heartRate < rules.minHeartRate() || heartRate > rules.maxHeartRate());
-        boolean abnormal = abnormalHr || lowSpo2;
+        boolean abnormal = TelemetryLiveCache.isAbnormalVital(heartRate, spo2, rules);
+        boolean critical = TelemetryLiveCache.isCriticalVital(heartRate, spo2);
+        boolean safeRecovery = TelemetryLiveCache.isSafeRecoveryVital(heartRate, spo2, rules);
         out.setAbnormal(abnormal);
 
         long nowMs = System.currentTimeMillis();
@@ -167,25 +166,44 @@ public class TelemetrySosDAO {
                 return out;
             }
 
-            boolean triggerAlertNeeded = manualSos || (precheck.isSafetyMonitoringEnabled() && abnormal);
-            boolean shouldPersistDb = triggerAlertNeeded || abnormal
+            SosAlertViewDTO existingAlert = findActiveAlert(conn, precheck.getRecipientId());
+            int requiredTriggerSamples = critical
+                    ? TelemetryLiveCache.CRITICAL_ABNORMAL_TRIGGER_SAMPLES
+                    : TelemetryLiveCache.MODERATE_ABNORMAL_TRIGGER_SAMPLES;
+            int nextAbnormalStreak = TelemetryLiveCache.previewAbnormalStreak(
+                    precheck.getRecipientId(), abnormal, nowMs);
+            boolean triggerAlertNeeded = existingAlert == null
+                    && (manualSos || (precheck.isSafetyMonitoringEnabled()
+                    && abnormal && nextAbnormalStreak >= requiredTriggerSamples));
+
+            int nextRecoveryStreak = TelemetryLiveCache.previewRecoveryStreak(
+                    precheck.getRecipientId(), existingAlert, safeRecovery, nowMs);
+            boolean autoResolveNeeded = !manualSos
+                    && nextRecoveryStreak >= TelemetryLiveCache.RECOVERY_SAFE_SAMPLES;
+
+            boolean shouldPersistDb = triggerAlertNeeded || autoResolveNeeded || abnormal
                     || (heartRate > 0 && TelemetryLiveCache.shouldPersistPeriodicSample(precheck.getRecipientId(), nowMs));
 
             if (!shouldPersistDb) {
-                SosAlertViewDTO activeAlert = findActiveAlert(conn, precheck.getRecipientId());
                 if (heartRate > 0) {
-                    TelemetryLiveCache.recordSample(precheck.getRecipientId(), deviceCode, heartRate, spo2, nowMs, 0, false);
+                    TelemetryLiveCache.recordSample(precheck.getRecipientId(), deviceCode, heartRate, spo2,
+                            nowMs, 0, false, abnormal, existingAlert, safeRecovery);
                 }
                 out.setOk(true);
                 out.setHttpStatus(200);
                 out.setRecipientId(precheck.getRecipientId());
                 out.setPersistedToDb(false);
-                out.setAlertActive(activeAlert != null);
-                out.setAlertId(activeAlert != null ? activeAlert.getAlertId() : null);
-                out.setAlertStatus(activeAlert != null ? activeAlert.getStatus() : "NONE");
-                out.setMessage(activeAlert != null
-                        ? "Da cap nhat chi so live (canh bao SOS van dang mo)."
-                        : "Da cap nhat chi so live (bo dem RAM).");
+                out.setAlertActive(existingAlert != null);
+                out.setAlertId(existingAlert != null ? existingAlert.getAlertId() : null);
+                out.setAlertStatus(existingAlert != null ? existingAlert.getStatus() : "NONE");
+                if (existingAlert != null && TelemetryLiveCache.isEligibleForAutoResolve(existingAlert) && safeRecovery) {
+                    out.setMessage("Da cap nhat chi so live (on dinh " + nextRecoveryStreak + "/"
+                            + TelemetryLiveCache.RECOVERY_SAFE_SAMPLES + " mau).");
+                } else if (existingAlert != null) {
+                    out.setMessage("Da cap nhat chi so live (canh bao SOS van dang mo).");
+                } else {
+                    out.setMessage("Da cap nhat chi so live (bo dem RAM).");
+                }
                 return out;
             }
 
@@ -207,29 +225,63 @@ public class TelemetrySosDAO {
                 }
 
                 SosAlertViewDTO activeAlert = findActiveAlert(conn, recipient.getRecipientId());
-                if (activeAlert == null && (manualSos || (recipient.isSafetyMonitoringEnabled() && abnormal))) {
+                boolean alertCreatedNow = false;
+                boolean alertAutoResolvedNow = false;
+                Integer resolvedAlertId = null;
+
+                if (activeAlert == null && (manualSos || (recipient.isSafetyMonitoringEnabled()
+                        && abnormal && nextAbnormalStreak >= requiredTriggerSamples))) {
                     String source = manualSos ? "MANUAL_ELDERLY" : "SMARTWATCH_HR";
                     Double alertLat = GeoUtil.isValidCoordinates(lat, lng) ? lat : recipient.getLat();
                     Double alertLng = GeoUtil.isValidCoordinates(lat, lng) ? lng : recipient.getLng();
                     activeAlert = createAlertWithNotification(conn, recipient, recipient.getElderlyUserId(),
                             source, alertLat, alertLng, rules, heartRate, spo2);
+                    alertCreatedNow = true;
+                } else if (!manualSos && activeAlert != null
+                        && TelemetryLiveCache.isEligibleForAutoResolve(activeAlert)
+                        && TelemetryLiveCache.previewRecoveryStreak(
+                                recipient.getRecipientId(), activeAlert, safeRecovery, nowMs)
+                        >= TelemetryLiveCache.RECOVERY_SAFE_SAMPLES) {
+                    resolvedAlertId = activeAlert.getAlertId();
+                    autoResolveSmartwatchAlert(conn, recipient, activeAlert);
+                    activeAlert = null;
+                    alertAutoResolvedNow = true;
                 }
 
                 conn.commit();
 
                 if (heartRate > 0) {
-                    TelemetryLiveCache.recordSample(
-                            recipient.getRecipientId(), deviceCode, heartRate, spo2, nowMs, insertedTelemetryId, true);
+                    TelemetryLiveCache.recordSample(recipient.getRecipientId(), deviceCode, heartRate, spo2,
+                            nowMs, insertedTelemetryId, insertedTelemetryId > 0, abnormal, activeAlert, safeRecovery);
+                } else if (alertCreatedNow || alertAutoResolvedNow) {
+                    TelemetryLiveCache.resetAlertStreaks(recipient.getRecipientId());
                 }
 
                 out.setOk(true);
                 out.setHttpStatus(200);
                 out.setRecipientId(recipient.getRecipientId());
                 out.setPersistedToDb(insertedTelemetryId > 0);
-                out.setAlertActive(activeAlert != null);
-                out.setAlertId(activeAlert != null ? activeAlert.getAlertId() : null);
-                out.setAlertStatus(activeAlert != null ? activeAlert.getStatus() : "NONE");
-                out.setMessage(activeAlert != null ? "Da ghi nhan & kich hoat canh bao SOS." : "Da ghi nhan du lieu sinh ton.");
+                if (alertAutoResolvedNow) {
+                    out.setAlertActive(false);
+                    out.setAlertId(resolvedAlertId);
+                    out.setAlertStatus("RESOLVED");
+                    out.setMessage("Chi so sinh ton da on dinh tro lai — canh bao tu dong dong.");
+                } else if (activeAlert != null) {
+                    out.setAlertActive(true);
+                    out.setAlertId(activeAlert.getAlertId());
+                    out.setAlertStatus(activeAlert.getStatus());
+                    out.setMessage(alertCreatedNow
+                            ? "Da ghi nhan & kich hoat canh bao SOS."
+                            : "Da cap nhat chi so (canh bao SOS van dang mo).");
+                } else {
+                    out.setAlertActive(false);
+                    out.setAlertId(null);
+                    out.setAlertStatus("NONE");
+                    out.setMessage(abnormal && recipient.isSafetyMonitoringEnabled()
+                            ? "Chi so bat thuong (" + nextAbnormalStreak + "/" + requiredTriggerSamples
+                                    + " mau) — dang theo doi xac nhan."
+                            : "Da ghi nhan du lieu sinh ton.");
+                }
                 return out;
             } catch (SQLException ex) {
                 conn.rollback();
@@ -362,20 +414,50 @@ public class TelemetrySosDAO {
         try (Connection conn = DbContext.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                String sql = "UPDATE SOSAlerts sa "
-                        + "JOIN CareRecipients cr ON cr.recipient_id = sa.recipient_id "
-                        + "SET sa.status = 'RESOLVED', sa.next_escalate_at = NULL, sa.resolved_at = NOW(), "
-                        + "    sa.resolution_note = 'Người cao tuổi xác nhận Tôi ổn', "
-                        + "    cr.last_safety_confirmed_at = NOW() "
-                        + "WHERE sa.alert_id = ? AND cr.elderly_user_id = ? AND sa.status = 'WAITING_ELDERLY'";
-                int rows;
-                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                String lockSql = "SELECT sa.alert_id, sa.booking_id, sa.status, cr.recipient_id, cr.full_name, cr.guardian_user_id "
+                        + "FROM SOSAlerts sa JOIN CareRecipients cr ON cr.recipient_id = sa.recipient_id "
+                        + "WHERE sa.alert_id = ? AND cr.elderly_user_id = ? AND sa.status IN " + ACTIVE_SOS_STATUSES + " FOR UPDATE";
+                String prevStatus;
+                int recipientId;
+                Integer bookingId;
+                Integer guardianId;
+                String recipientName;
+                try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
                     ps.setInt(1, alertId);
                     ps.setInt(2, elderlyUserId);
-                    rows = ps.executeUpdate();
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            conn.rollback();
+                            return false;
+                        }
+                        prevStatus = rs.getString("status");
+                        recipientId = rs.getInt("recipient_id");
+                        int bId = rs.getInt("booking_id");
+                        bookingId = rs.wasNull() ? null : bId;
+                        int gId = rs.getInt("guardian_user_id");
+                        guardianId = rs.wasNull() ? null : gId;
+                        recipientName = rs.getString("full_name");
+                    }
+                }
+
+                String note = "ESCALATED_STAFF".equals(prevStatus)
+                        ? "Người cao tuổi tự xác nhận Tôi đã an toàn (đóng cảnh báo Tầng 3)"
+                        : "Người cao tuổi xác nhận Tôi ổn";
+                markAlertResolvedInTx(conn, alertId, note);
+
+                if (("ESCALATED_FAMILY".equals(prevStatus) || "ESCALATED_STAFF".equals(prevStatus)) && guardianId != null) {
+                    insertNotification(conn, guardianId, bookingId, "SOS_RESOLVED",
+                            "SOS đã đóng: " + recipientName + " xác nhận an toàn", note, "/family/sos");
+                }
+                if ("ESCALATED_STAFF".equals(prevStatus)) {
+                    notifyActiveStaff(conn, bookingId,
+                            "SOS Tầng 3 đã đóng: " + recipientName,
+                            recipientName + " đã tự xác nhận an toàn trên ứng dụng.",
+                            "/staff/sos");
                 }
                 conn.commit();
-                return rows > 0;
+                TelemetryLiveCache.resetAlertStreaks(recipientId);
+                return true;
             } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;
@@ -453,12 +535,14 @@ public class TelemetrySosDAO {
         try (Connection conn = DbContext.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                String lockSql = "SELECT sa.alert_id, sa.booking_id, cr.recipient_id, cr.full_name, cr.elderly_user_id "
+                String lockSql = "SELECT sa.alert_id, sa.booking_id, sa.status, cr.recipient_id, cr.full_name, cr.elderly_user_id "
                         + "FROM SOSAlerts sa JOIN CareRecipients cr ON cr.recipient_id = sa.recipient_id "
                         + "WHERE sa.alert_id = ? AND cr.guardian_user_id = ? "
-                        + "AND sa.status IN ('WAITING_ELDERLY', 'ESCALATED_FAMILY') FOR UPDATE";
+                        + "AND sa.status IN " + ACTIVE_SOS_STATUSES + " FOR UPDATE";
+                int recipientId;
                 Integer bookingId = null;
                 Integer elderlyUserId = null;
+                String prevStatus;
                 String recipientName = null;
                 try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
                     ps.setInt(1, alertId);
@@ -468,6 +552,8 @@ public class TelemetrySosDAO {
                             conn.rollback();
                             return "not_found";
                         }
+                        prevStatus = rs.getString("status");
+                        recipientId = rs.getInt("recipient_id");
                         int bId = rs.getInt("booking_id");
                         bookingId = rs.wasNull() ? null : bId;
                         int eId = rs.getInt("elderly_user_id");
@@ -476,12 +562,13 @@ public class TelemetrySosDAO {
                     }
                 }
 
-                String cleanNote = (note != null && !note.isBlank()) ? note.trim() : null;
-                if (cleanNote != null && cleanNote.length() > 450) {
-                    cleanNote = cleanNote.substring(0, 450);
-                }
+                String cleanNote = sanitizeResolutionNote(note);
 
                 if (escalateToStaff) {
+                    if ("ESCALATED_STAFF".equals(prevStatus)) {
+                        conn.rollback();
+                        return "not_found";
+                    }
                     String up = "UPDATE SOSAlerts SET status = 'ESCALATED_STAFF', next_escalate_at = NULL, "
                             + "resolution_note = COALESCE(?, resolution_note) WHERE alert_id = ?";
                     try (PreparedStatement ps = conn.prepareStatement(up)) {
@@ -499,23 +586,80 @@ public class TelemetrySosDAO {
                 }
 
                 String resolvedNote = cleanNote != null ? cleanNote : "Người thân xác nhận đã kiểm tra & an toàn";
-                String resolveSql = "UPDATE SOSAlerts sa "
-                        + "JOIN CareRecipients cr ON cr.recipient_id = sa.recipient_id "
-                        + "SET sa.status = 'RESOLVED', sa.next_escalate_at = NULL, sa.resolved_at = NOW(), "
-                        + "    sa.resolution_note = ?, cr.last_safety_confirmed_at = NOW() "
-                        + "WHERE sa.alert_id = ?";
-                try (PreparedStatement ps = conn.prepareStatement(resolveSql)) {
-                    ps.setString(1, resolvedNote);
-                    ps.setInt(2, alertId);
-                    ps.executeUpdate();
-                }
+                markAlertResolvedInTx(conn, alertId, resolvedNote);
                 if (elderlyUserId != null) {
                     insertNotification(conn, elderlyUserId, bookingId, "SOS_RESOLVED",
                             "Cảnh báo SOS đã được người thân xác nhận an toàn",
                             resolvedNote, "/elderly/smartwatch");
                 }
+                if ("ESCALATED_STAFF".equals(prevStatus)) {
+                    notifyActiveStaff(conn, bookingId,
+                            "SOS Tầng 3 đã đóng: " + recipientName,
+                            "Gia đình xác nhận đã kiểm tra & an toàn — " + resolvedNote,
+                            "/staff/sos");
+                }
                 conn.commit();
+                TelemetryLiveCache.resetAlertStreaks(recipientId);
                 return "resolved";
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    public boolean resolveAlertByStaff(int alertId, int staffUserId, String note) throws SQLException {
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String lockSql = "SELECT sa.alert_id, sa.booking_id, cr.recipient_id, cr.full_name, "
+                        + "cr.elderly_user_id, cr.guardian_user_id "
+                        + "FROM SOSAlerts sa JOIN CareRecipients cr ON cr.recipient_id = sa.recipient_id "
+                        + "WHERE sa.alert_id = ? AND sa.status IN " + ACTIVE_SOS_STATUSES + " FOR UPDATE";
+                int recipientId;
+                Integer bookingId;
+                Integer elderlyUserId;
+                Integer guardianUserId;
+                String recipientName;
+                try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
+                    ps.setInt(1, alertId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            conn.rollback();
+                            return false;
+                        }
+                        recipientId = rs.getInt("recipient_id");
+                        int bId = rs.getInt("booking_id");
+                        bookingId = rs.wasNull() ? null : bId;
+                        int eId = rs.getInt("elderly_user_id");
+                        elderlyUserId = rs.wasNull() ? null : eId;
+                        int gId = rs.getInt("guardian_user_id");
+                        guardianUserId = rs.wasNull() ? null : gId;
+                        recipientName = rs.getString("full_name");
+                    }
+                }
+
+                String cleanNote = sanitizeResolutionNote(note);
+                String resolvedNote = cleanNote != null
+                        ? cleanNote
+                        : "CSKH (Staff #" + staffUserId + ") đã liên hệ xác minh và xử lý xong";
+                markAlertResolvedInTx(conn, alertId, resolvedNote);
+
+                if (elderlyUserId != null) {
+                    insertNotification(conn, elderlyUserId, bookingId, "SOS_RESOLVED",
+                            "Cảnh báo SOS đã được CSKH xử lý an toàn",
+                            resolvedNote, "/elderly/smartwatch");
+                }
+                if (guardianUserId != null) {
+                    insertNotification(conn, guardianUserId, bookingId, "SOS_RESOLVED",
+                            "SOS của " + recipientName + " đã được CSKH xử lý",
+                            resolvedNote, "/family/sos");
+                }
+                conn.commit();
+                TelemetryLiveCache.resetAlertStreaks(recipientId);
+                return true;
             } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;
@@ -631,6 +775,22 @@ public class TelemetrySosDAO {
     }
 
     public List<SosAlertViewDTO> loadFamilyAlertHistory(int familyUserId, int limit) throws SQLException {
+        return loadAlertsWithFilter(
+                "WHERE cr.guardian_user_id = ? "
+                + "ORDER BY FIELD(sa.status, 'ESCALATED_FAMILY', 'WAITING_ELDERLY', 'ESCALATED_STAFF', 'RESOLVED'), sa.created_at DESC "
+                + "LIMIT ?",
+                familyUserId, limit);
+    }
+
+    public List<SosAlertViewDTO> loadStaffSosAlerts(int limit) throws SQLException {
+        return loadAlertsWithFilter(
+                "ORDER BY FIELD(sa.status, 'ESCALATED_STAFF', 'ESCALATED_FAMILY', 'WAITING_ELDERLY', 'RESOLVED'), sa.created_at DESC "
+                + "LIMIT ?",
+                null, limit);
+    }
+
+    private List<SosAlertViewDTO> loadAlertsWithFilter(String filterAndOrderClause, Integer paramOne, int limit)
+            throws SQLException {
         String sql = "SELECT sa.*, cr.full_name AS recipient_name, cr.home_phone, cr.address, "
                 + "TIMESTAMPDIFF(SECOND, NOW(), sa.next_escalate_at) AS seconds_remaining, "
                 + "b.booking_code, "
@@ -639,17 +799,22 @@ public class TelemetrySosDAO {
                 + "FROM SOSAlerts sa "
                 + "JOIN CareRecipients cr ON cr.recipient_id = sa.recipient_id "
                 + "LEFT JOIN Bookings b ON b.booking_id = sa.booking_id "
-                + "WHERE cr.guardian_user_id = ? "
-                + "ORDER BY FIELD(sa.status, 'ESCALATED_FAMILY', 'WAITING_ELDERLY', 'ESCALATED_STAFF', 'RESOLVED'), sa.created_at DESC "
-                + "LIMIT ?";
+                + filterAndOrderClause;
         List<SosAlertViewDTO> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, familyUserId);
-            ps.setInt(2, limit);
+            int idx = 1;
+            if (paramOne != null) {
+                ps.setInt(idx++, paramOne);
+            }
+            ps.setInt(idx, limit);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    list.add(mapAlertView(rs));
+                    SosAlertViewDTO alert = mapAlertView(rs);
+                    if (!"RESOLVED".equals(alert.getStatus())) {
+                        applyLiveTelemetry(alert);
+                    }
+                    list.add(alert);
                 }
             }
         }
@@ -916,13 +1081,7 @@ public class TelemetrySosDAO {
                     return null;
                 }
                 SosAlertViewDTO alert = mapAlertView(rs);
-                TelemetryReadingDTO live = TelemetryLiveCache.getLatestSample(recipientId);
-                if (live != null) {
-                    alert.setLatestHeartRate(live.getHeartRate());
-                    if (live.getSpo2() != null) {
-                        alert.setLatestSpo2(live.getSpo2());
-                    }
-                }
+                applyLiveTelemetry(alert);
                 return alert;
             }
         }
@@ -1153,6 +1312,52 @@ public class TelemetrySosDAO {
         long rem = rs.getLong("seconds_remaining");
         dto.setSecondsRemaining(rs.wasNull() ? 0 : Math.max(0, rem));
         return dto;
+    }
+
+    private void autoResolveSmartwatchAlert(Connection conn, CareRecipient recipient, SosAlertViewDTO activeAlert)
+            throws SQLException {
+        String note = "Hệ thống tự động đóng: chỉ số sinh tồn đã ổn định trở lại ("
+                + TelemetryLiveCache.RECOVERY_SAFE_SAMPLES + " mẫu liên tiếp an toàn)";
+        markAlertResolvedInTx(conn, activeAlert.getAlertId(), note);
+        if (recipient.getElderlyUserId() != null) {
+            insertNotification(conn, recipient.getElderlyUserId(), activeAlert.getBookingId(), "SOS_RESOLVED",
+                    "Cảnh báo Smartwatch đã tự động đóng", note, "/elderly/smartwatch");
+        }
+        if ("ESCALATED_FAMILY".equals(activeAlert.getStatus()) && recipient.getGuardianUserId() != null) {
+            insertNotification(conn, recipient.getGuardianUserId(), activeAlert.getBookingId(), "SOS_RESOLVED",
+                    "SOS của " + recipient.getFullName() + " đã tự động đóng", note, "/family/sos");
+        }
+    }
+
+    private void markAlertResolvedInTx(Connection conn, int alertId, String resolutionNote) throws SQLException {
+        String sql = "UPDATE SOSAlerts sa "
+                + "JOIN CareRecipients cr ON cr.recipient_id = sa.recipient_id "
+                + "SET sa.status = 'RESOLVED', sa.next_escalate_at = NULL, sa.resolved_at = NOW(), "
+                + "    sa.resolution_note = ?, cr.last_safety_confirmed_at = NOW() "
+                + "WHERE sa.alert_id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, resolutionNote);
+            ps.setInt(2, alertId);
+            ps.executeUpdate();
+        }
+    }
+
+    private String sanitizeResolutionNote(String note) {
+        if (note == null || note.isBlank()) {
+            return null;
+        }
+        String trimmed = note.trim();
+        return trimmed.length() > 450 ? trimmed.substring(0, 450) : trimmed;
+    }
+
+    private void applyLiveTelemetry(SosAlertViewDTO alert) {
+        TelemetryReadingDTO live = TelemetryLiveCache.getLatestSample(alert.getRecipientId());
+        if (live != null) {
+            alert.setLatestHeartRate(live.getHeartRate());
+            if (live.getSpo2() != null) {
+                alert.setLatestSpo2(live.getSpo2());
+            }
+        }
     }
 
     private static String truncate(String s, int maxLen) {
