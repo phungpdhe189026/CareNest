@@ -115,16 +115,11 @@
         </a>
 
         <c:if test="${booking.bookingStatus == 'SEARCHING_CAREGIVER' || booking.bookingStatus == 'WAIT_CAREGIVER_ACCEPT' || booking.bookingStatus == 'CONFIRMED' || booking.bookingStatus == 'PENDING_PAYMENT'}">
-          <%-- Gửi yêu cầu hủy đơn (action=cancel) lên BookingController qua POST /customer/booking --%>
-          <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
-                onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn ${booking.bookingCode}? Nếu đã thanh toán, hệ thống sẽ đánh dấu hoàn tiền thủ công ngoài hệ thống.');">
-            <input type="hidden" name="bookingId" value="${booking.bookingId}" />
-            <input type="hidden" name="from" value="appointments" />
-            <input type="hidden" name="action" value="cancel" />
-            <button type="submit" class="px-4 py-2.5 rounded-xl border border-red-300 text-red-600 text-sm font-semibold hover:bg-red-50 transition">
-              Hủy đơn
-            </button>
-          </form>
+          <%-- Gửi yêu cầu hủy đơn (action=cancel) qua popup chọn lý do tới BookingController (/customer/booking) --%>
+          <button type="button" onclick="openCancelModal('${booking.bookingId}', '${booking.bookingCode}')"
+                  class="px-4 py-2.5 rounded-xl border border-red-300 text-red-600 text-sm font-semibold hover:bg-red-50 transition">
+            Hủy đơn
+          </button>
         </c:if>
         <a href="${pageContext.request.contextPath}/customer/booking"
            class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition inline-flex items-center gap-2">
@@ -134,6 +129,87 @@
     </div>
   </main>
 
+  <div id="cancelBookingModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900">Xác nhận hủy đơn <span id="cancelModalCode" class="text-brand-600"></span></h3>
+        <button type="button" onclick="closeCancelModal()" class="text-slate-400 hover:text-slate-700 text-lg">&times;</button>
+      </div>
+      <form action="${pageContext.request.contextPath}/customer/booking" method="POST" onsubmit="return submitCancelModal(event)" class="space-y-4">
+        <input type="hidden" name="action" value="cancel" />
+        <input type="hidden" name="from" value="appointments" />
+        <input type="hidden" id="cancelModalBookingId" name="bookingId" value="" />
+        <input type="hidden" id="cancelModalReason" name="reason" value="" />
+        <div class="space-y-2 text-sm text-slate-700">
+          <p class="font-semibold text-slate-800">Vui lòng chọn lý do hủy:</p>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="cancelReasonRadio" value="Thay đổi lịch trình cá nhân" onchange="toggleOtherCancelReason()" class="text-brand-600" />
+            <span>Thay đổi lịch trình cá nhân</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="cancelReasonRadio" value="Đặt nhầm dịch vụ hoặc thời gian" onchange="toggleOtherCancelReason()" class="text-brand-600" />
+            <span>Đặt nhầm dịch vụ hoặc thời gian</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="cancelReasonRadio" value="Không còn nhu cầu sử dụng dịch vụ" onchange="toggleOtherCancelReason()" class="text-brand-600" />
+            <span>Không còn nhu cầu sử dụng dịch vụ</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="cancelReasonRadio" value="OTHER" onchange="toggleOtherCancelReason()" class="text-brand-600" />
+            <span>Khác</span>
+          </label>
+        </div>
+        <div id="otherCancelReasonWrap" class="hidden">
+          <textarea id="otherCancelReasonInput" rows="3" placeholder="Điền lý do hủy khác..."
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeCancelModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50">Đóng</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">Xác nhận hủy</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script>
+    function openCancelModal(bookingId, bookingCode) {
+      document.getElementById('cancelModalBookingId').value = bookingId;
+      document.getElementById('cancelModalCode').textContent = bookingCode || '';
+      document.querySelectorAll('input[name="cancelReasonRadio"]').forEach(r => r.checked = false);
+      const otherWrap = document.getElementById('otherCancelReasonWrap');
+      const otherInput = document.getElementById('otherCancelReasonInput');
+      if (otherWrap) otherWrap.classList.add('hidden');
+      if (otherInput) otherInput.value = '';
+      document.getElementById('cancelBookingModal').classList.remove('hidden');
+    }
+    function closeCancelModal() {
+      document.getElementById('cancelBookingModal').classList.add('hidden');
+    }
+    function toggleOtherCancelReason() {
+      const selected = document.querySelector('input[name="cancelReasonRadio"]:checked');
+      const isOther = selected && selected.value === 'OTHER';
+      document.getElementById('otherCancelReasonWrap').classList.toggle('hidden', !isOther);
+    }
+    function submitCancelModal(e) {
+      const selected = document.querySelector('input[name="cancelReasonRadio"]:checked');
+      if (!selected) {
+        e.preventDefault();
+        alert('Vui lòng chọn lý do hủy đơn.');
+        return false;
+      }
+      let reason = selected.value;
+      if (reason === 'OTHER') {
+        const otherVal = (document.getElementById('otherCancelReasonInput').value || '').trim();
+        if (!otherVal) {
+          e.preventDefault();
+          alert('Vui lòng điền lý do hủy khác.');
+          return false;
+        }
+        reason = otherVal;
+      }
+      document.getElementById('cancelModalReason').value = reason;
+      return true;
+    }
+  </script>
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>
 </body>
 </html>

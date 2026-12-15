@@ -214,14 +214,18 @@ public class CaregiverShiftDTO {
      * Returns Vietnamese honorific + name + age, e.g. "Ông Nguyễn Văn Hùng (76t)".
      */
     public String getRecipientDisplay() {
+        String name = recipientName != null ? recipientName.trim() : "Người cao tuổi";
+        String lower = name.toLowerCase();
         String prefix = "";
-        if ("MALE".equalsIgnoreCase(recipientGender)) {
-            prefix = "Ông ";
-        } else if ("FEMALE".equalsIgnoreCase(recipientGender)) {
-            prefix = "Bà ";
+        if (!lower.startsWith("ông ") && !lower.startsWith("bà ")) {
+            if ("MALE".equalsIgnoreCase(recipientGender)) {
+                prefix = "Ông ";
+            } else if ("FEMALE".equalsIgnoreCase(recipientGender)) {
+                prefix = "Bà ";
+            }
         }
         String agePart = recipientAge != null ? " (" + recipientAge + "t)" : "";
-        return prefix + (recipientName != null ? recipientName : "Người cao tuổi") + agePart;
+        return prefix + name + agePart;
     }
 
     /**
@@ -241,5 +245,15 @@ public class CaregiverShiftDTO {
             return "Chưa thanh toán (Pay Later)";
         }
         return "Chưa thanh toán";
+    }
+
+    private String cancelReason;
+
+    public String getCancelReason() {
+        return cancelReason;
+    }
+
+    public void setCancelReason(String cancelReason) {
+        this.cancelReason = cancelReason;
     }
 }
