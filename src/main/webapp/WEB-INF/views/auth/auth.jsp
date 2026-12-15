@@ -8,19 +8,19 @@
 <body class="min-h-screen flex flex-col bg-slate-50">
 
   <!-- Top Minimal Bar -->
-  <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5">
-    <div class="max-w-6xl mx-auto flex items-center justify-between">
-      <a href="${pageContext.request.contextPath}/home" class="flex items-center gap-2.5 group">
-        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm group-hover:bg-brand-700 transition">
-          <i class="fa-solid fa-heart-pulse text-lg"></i>
+  <header class="site-header">
+    <div class="site-bar">
+      <a href="${pageContext.request.contextPath}/home" class="site-brand">
+        <div class="site-mark">
+          <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i>
         </div>
         <div>
-          <span class="font-extrabold text-lg text-slate-900 tracking-tight">AnTâm<span class="text-brand-600">Care</span></span>
-          <span class="hidden sm:inline-block text-xs text-slate-400 ml-2 border-l border-slate-200 pl-2">Chăm sóc tận tâm, An tâm mỗi ngày</span>
+          <div class="site-wordmark">AnTâm<span>Care</span></div>
+          <div class="site-tagline">Chăm sóc tận tâm, An tâm mỗi ngày</div>
         </div>
       </a>
-      <a href="${pageContext.request.contextPath}/home" class="text-sm font-medium text-slate-600 hover:text-brand-700 flex items-center gap-1.5 transition">
-        <i class="fa-solid fa-arrow-left"></i> Quay lại trang chủ
+      <a href="${pageContext.request.contextPath}/home" class="site-back">
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Quay lại trang chủ
       </a>
     </div>
   </header>
