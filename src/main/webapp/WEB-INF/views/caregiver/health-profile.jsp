@@ -26,11 +26,15 @@
 
     <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
       <h2 class="text-lg font-bold text-slate-900">Thông tin người bệnh</h2>
+      <c:if test="${not empty profile.profilePhotoBase64}">
+        <img src="data:${profile.profilePhotoContentType};base64,${profile.profilePhotoBase64}" alt="Ảnh hồ sơ người bệnh" class="h-32 w-28 rounded-xl border border-slate-200 object-cover">
+      </c:if>
       <div class="health-info-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         <div><span class="text-sm text-slate-500">Họ và tên</span><p class="font-semibold"><c:out value="${profile.fullName}" default="Chưa cập nhật"/></p></div>
         <div><span class="text-sm text-slate-500">Ngày sinh</span><p><c:out value="${profile.dob}" default="Chưa cập nhật"/></p></div>
         <div><span class="text-sm text-slate-500">Giới tính</span><p><c:out value="${profile.gender}" default="Chưa cập nhật"/></p></div>
         <div><span class="text-sm text-slate-500">Số điện thoại</span><p><c:out value="${profile.homePhone}" default="Chưa cập nhật"/></p></div>
+        <div><span class="text-sm text-slate-500">Liên hệ khẩn cấp</span><p><c:out value="${profile.examination.emergencyContactName}" default="Chưa cập nhật"/> · <c:out value="${profile.examination.emergencyContactPhone}" default="Chưa cập nhật"/></p></div>
         <div class="sm:col-span-2"><span class="text-sm text-slate-500">Địa chỉ</span><p><c:out value="${profile.address}" default="Chưa cập nhật"/></p></div>
         <div><span class="text-sm text-slate-500">Tọa độ chăm sóc</span><p><c:out value="${profile.lat}"/>, <c:out value="${profile.lng}"/></p></div>
         <div><span class="text-sm text-slate-500">Bệnh nền / tiền sử</span><p class="whitespace-pre-line"><c:out value="${profile.chronicConditions}" default="Chưa cập nhật"/></p></div>
@@ -46,7 +50,10 @@
       <h2 class="col-span-full text-lg font-bold text-slate-900">Biểu mẫu khám sức khỏe chi tiết</h2>
       <div class="health-record-group"><h3 class="font-bold mb-3">Tiền sử sức khỏe</h3><div class="grid sm:grid-cols-2 gap-3">
         <div class="whitespace-pre-line">Tiền sử gia đình: <c:out value="${e.familyHistory}" default="Chưa cập nhật"/></div><div class="whitespace-pre-line">Tiền sử bản thân: <c:out value="${e.personalHistory}" default="Chưa cập nhật"/></div>
-        <div class="whitespace-pre-line">Bệnh hiện tại: <c:out value="${e.currentIllness}" default="Chưa cập nhật"/></div><div class="whitespace-pre-line">Thuốc đang dùng: <c:out value="${e.currentMedications}" default="Chưa cập nhật"/></div>
+        <div class="whitespace-pre-line">Bệnh đang mắc / tiền sử bệnh: <c:out value="${e.currentIllness}" default="Chưa cập nhật"/></div>
+        <div class="whitespace-pre-line">Thuốc đang dùng: <c:out value="${e.currentMedications}" default="Chưa cập nhật"/></div>
+        <div class="whitespace-pre-line">Liều dùng: <c:out value="${e.medicationDosage}" default="Chưa cập nhật"/></div>
+        <div class="whitespace-pre-line">Thời điểm sử dụng: <c:out value="${e.medicationTiming}" default="Chưa cập nhật"/></div>
       </div></div>
       <div class="health-record-group"><h3 class="font-bold mb-3">Tình trạng tiêm chủng</h3><div class="grid sm:grid-cols-2 gap-3">
         <p>BCG: <c:out value="${e.vaccineBcg}" default="Chưa cập nhật"/></p><p>Bạch hầu, ho gà, uốn ván: <c:out value="${e.vaccineDpt}" default="Chưa cập nhật"/></p>
@@ -72,7 +79,6 @@
         <p class="whitespace-pre-line">Kết luận chung: <c:out value="${e.overallConclusion}" default="Chưa cập nhật"/></p>
         <p class="whitespace-pre-line">Lời dặn sức khỏe: <c:out value="${e.healthAdvice}" default="Chưa cập nhật"/></p>
         <p>Ngày khám: <c:out value="${e.examinationDate}" default="Chưa cập nhật"/></p>
-        <p>Người đề nghị khám: <c:out value="${e.requesterName}" default="Chưa cập nhật"/></p>
         <p>Người kết luận: <c:out value="${e.examinerName}" default="Chưa cập nhật"/></p>
       </div></div>
     </section>

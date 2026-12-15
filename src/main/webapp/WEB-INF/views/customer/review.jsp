@@ -77,7 +77,7 @@
             </div>
           </div>
 
-          <div class="space-y-2 text-sm text-slate-700">
+          <div class="space-y-2 text-sm text-slate-700 whitespace-pre-line">
             <p>
               <strong>Sự cố nhỏ:</strong>
               <c:out value="${not empty report.minorIncidents ? report.minorIncidents : 'Không ghi nhận sự cố'}" />

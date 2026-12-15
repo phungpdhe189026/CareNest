@@ -26,6 +26,12 @@ public class CareRecipient implements Serializable {
     private String healthNotes;
     /** JSON-serialized detailed health-examination form stored in CareRecipients. */
     private String medicalExaminationJson;
+    /** Optional portrait crop saved inside CareRecipients.profile_photo. */
+    private byte[] profilePhoto;
+    private String profilePhotoContentType;
+    /** Original health examination PDF stored in CareRecipients. */
+    private byte[] healthPdf;
+    private String healthPdfFileName;
     private String address;
     private double lat;
     private double lng;
@@ -139,6 +145,17 @@ public class CareRecipient implements Serializable {
     public void setMedicalExaminationJson(String medicalExaminationJson) {
         this.medicalExaminationJson = medicalExaminationJson;
     }
+
+    public byte[] getProfilePhoto() { return profilePhoto; }
+    public void setProfilePhoto(byte[] profilePhoto) { this.profilePhoto = profilePhoto; }
+    public String getProfilePhotoContentType() { return profilePhotoContentType; }
+    public void setProfilePhotoContentType(String profilePhotoContentType) {
+        this.profilePhotoContentType = profilePhotoContentType;
+    }
+    public byte[] getHealthPdf() { return healthPdf; }
+    public void setHealthPdf(byte[] healthPdf) { this.healthPdf = healthPdf; }
+    public String getHealthPdfFileName() { return healthPdfFileName; }
+    public void setHealthPdfFileName(String healthPdfFileName) { this.healthPdfFileName = healthPdfFileName; }
 
     public String getAddress() {
         return address;

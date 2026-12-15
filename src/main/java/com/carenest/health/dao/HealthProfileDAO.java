@@ -7,6 +7,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -76,13 +77,15 @@ public class HealthProfileDAO {
     public boolean updateFamilyDependent(CareRecipient r, int familyUserId) throws SQLException {
         // Chỉ cập nhật hồ sơ phụ thuộc thuộc FAMILY đang đăng nhập.
         String sql = "UPDATE CareRecipients SET full_name = ?, dob = ?, gender = ?, chronic_conditions = ?, "
-                + "allergies = ?, health_notes = ?, medical_examination_json = ?, address = ?, lat = ?, lng = ?, "
-                + "home_phone = ?, nearest_hospital_name = ?, nearest_hospital_phone = ? "
+                + "allergies = ?, health_notes = ?, medical_examination_json = ?, profile_photo = COALESCE(?, profile_photo), "
+                + "profile_photo_content_type = COALESCE(?, profile_photo_content_type), address = ?, lat = ?, lng = ?, "
+                + "home_phone = ?, nearest_hospital_name = ?, nearest_hospital_phone = ?, "
+                + "health_pdf = COALESCE(?, health_pdf), health_pdf_file_name = COALESCE(?, health_pdf_file_name) "
                 + "WHERE recipient_id = ? AND guardian_user_id = ? AND is_dependent = 1 AND elderly_user_id IS NULL";
         try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             setProfileFields(ps, r, 1);
-            ps.setInt(14, r.getRecipientId());
-            ps.setInt(15, familyUserId);
+            ps.setInt(18, r.getRecipientId());
+            ps.setInt(19, familyUserId);
             return ps.executeUpdate() == 1;
         }
     }
@@ -119,14 +122,20 @@ public class HealthProfileDAO {
         // Cột chủ sở hữu do role quyết định; các giá trị còn lại được truyền an toàn qua dấu ?.
         String owner = ownerColumn(role);
         String sql = "INSERT INTO CareRecipients (" + owner + ", is_dependent, link_status, full_name, dob, gender, "
-                + "chronic_conditions, allergies, health_notes, medical_examination_json, address, lat, lng, home_phone, "
-                + "nearest_hospital_name, nearest_hospital_phone) VALUES (?, ?, 'NONE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "chronic_conditions, allergies, health_notes, medical_examination_json, profile_photo, "
+                + "profile_photo_content_type, address, lat, lng, home_phone, nearest_hospital_name, nearest_hospital_phone, "
+                + "health_pdf, health_pdf_file_name) "
+                + "VALUES (?, ?, 'NONE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, userId);
             ps.setBoolean(2, "FAMILY".equalsIgnoreCase(role));
             setProfileFields(ps, r, 3);
-            return ps.executeUpdate() == 1;
+            if (ps.executeUpdate() != 1) return false;
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) r.setRecipientId(keys.getInt(1));
+            }
+            return true;
         }
     }
 
@@ -134,14 +143,17 @@ public class HealthProfileDAO {
     public boolean update(CareRecipient r, int userId, String role) throws SQLException {
         // Điều kiện recipient_id + owner đảm bảo người dùng chỉ sửa hồ sơ của mình.
         String sql = "UPDATE CareRecipients SET full_name = ?, dob = ?, gender = ?, chronic_conditions = ?, "
-                + "allergies = ?, health_notes = ?, medical_examination_json = ?, address = ?, lat = ?, lng = ?, "
-                + "home_phone = ?, nearest_hospital_name = ?, nearest_hospital_phone = ? WHERE recipient_id = ? AND "
+                + "allergies = ?, health_notes = ?, medical_examination_json = ?, profile_photo = COALESCE(?, profile_photo), "
+                + "profile_photo_content_type = COALESCE(?, profile_photo_content_type), address = ?, lat = ?, lng = ?, "
+                + "home_phone = ?, nearest_hospital_name = ?, nearest_hospital_phone = ?, "
+                + "health_pdf = COALESCE(?, health_pdf), health_pdf_file_name = COALESCE(?, health_pdf_file_name) "
+                + "WHERE recipient_id = ? AND "
                 + ownerColumn(role) + " = ?";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             setProfileFields(ps, r, 1);
-            ps.setInt(14, r.getRecipientId());
-            ps.setInt(15, userId);
+            ps.setInt(18, r.getRecipientId());
+            ps.setInt(19, userId);
             return ps.executeUpdate() == 1;
         }
     }
@@ -158,12 +170,18 @@ public class HealthProfileDAO {
         ps.setString(start + 4, r.getAllergies());
         ps.setString(start + 5, r.getHealthNotes());
         ps.setString(start + 6, r.getMedicalExaminationJson());
-        ps.setString(start + 7, r.getAddress());
-        ps.setDouble(start + 8, r.getLat());
-        ps.setDouble(start + 9, r.getLng());
-        ps.setString(start + 10, r.getHomePhone());
-        ps.setString(start + 11, r.getNearestHospitalName());
-        ps.setString(start + 12, r.getNearestHospitalPhone());
+        if (r.getProfilePhoto() == null) ps.setNull(start + 7, java.sql.Types.BLOB);
+        else ps.setBytes(start + 7, r.getProfilePhoto());
+        ps.setString(start + 8, r.getProfilePhotoContentType());
+        ps.setString(start + 9, r.getAddress());
+        ps.setDouble(start + 10, r.getLat());
+        ps.setDouble(start + 11, r.getLng());
+        ps.setString(start + 12, r.getHomePhone());
+        ps.setString(start + 13, r.getNearestHospitalName());
+        ps.setString(start + 14, r.getNearestHospitalPhone());
+        if (r.getHealthPdf() == null) ps.setNull(start + 15, java.sql.Types.BLOB);
+        else ps.setBytes(start + 15, r.getHealthPdf());
+        ps.setString(start + 16, r.getHealthPdfFileName());
     }
 
     // Chuyển một dòng CareRecipients trong ResultSet thành entity CareRecipient.
@@ -185,6 +203,10 @@ public class HealthProfileDAO {
         r.setAllergies(rs.getString("allergies"));
         r.setHealthNotes(rs.getString("health_notes"));
         r.setMedicalExaminationJson(rs.getString("medical_examination_json"));
+        r.setProfilePhoto(rs.getBytes("profile_photo"));
+        r.setProfilePhotoContentType(rs.getString("profile_photo_content_type"));
+        r.setHealthPdf(rs.getBytes("health_pdf"));
+        r.setHealthPdfFileName(rs.getString("health_pdf_file_name"));
         r.setAddress(rs.getString("address"));
         r.setLat(rs.getDouble("lat"));
         r.setLng(rs.getDouble("lng"));

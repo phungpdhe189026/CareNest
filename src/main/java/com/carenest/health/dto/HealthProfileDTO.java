@@ -3,6 +3,7 @@ package com.carenest.health.dto;
 import com.carenest.common.entity.CareRecipient;
 import com.google.gson.Gson;
 import java.io.Serializable;
+import java.util.Base64;
 import java.time.LocalDate;
 
 /**
@@ -27,6 +28,10 @@ public class HealthProfileDTO implements Serializable {
     private String homePhone;
     private String nearestHospitalName;
     private String nearestHospitalPhone;
+    private byte[] profilePhoto;
+    private String profilePhotoContentType;
+    private byte[] healthPdf;
+    private String healthPdfFileName;
     // Tọa độ địa chỉ chăm sóc, mặc định là một vị trí tham khảo trong ứng dụng.
     private double lat = 10.762622;
     private double lng = 106.660172;
@@ -48,6 +53,10 @@ public class HealthProfileDTO implements Serializable {
         dto.setHomePhone(entity.getHomePhone());
         dto.setNearestHospitalName(entity.getNearestHospitalName());
         dto.setNearestHospitalPhone(entity.getNearestHospitalPhone());
+        dto.setProfilePhoto(entity.getProfilePhoto());
+        dto.setProfilePhotoContentType(entity.getProfilePhotoContentType());
+        dto.setHealthPdf(entity.getHealthPdf());
+        dto.setHealthPdfFileName(entity.getHealthPdfFileName());
         dto.setLat(entity.getLat());
         dto.setLng(entity.getLng());
         // Đọc các mục khám chi tiết từ JSON lưu cùng hồ sơ; hỗ trợ hồ sơ cũ chưa có dữ liệu.
@@ -75,6 +84,10 @@ public class HealthProfileDTO implements Serializable {
         entity.setHomePhone(homePhone);
         entity.setNearestHospitalName(nearestHospitalName);
         entity.setNearestHospitalPhone(nearestHospitalPhone);
+        entity.setProfilePhoto(profilePhoto);
+        entity.setProfilePhotoContentType(profilePhotoContentType);
+        entity.setHealthPdf(healthPdf);
+        entity.setHealthPdfFileName(healthPdfFileName);
         entity.setLat(lat);
         entity.setLng(lng);
         // Gom các trường khám chi tiết thành JSON để lưu trong cột medical_examination_json.
@@ -105,6 +118,17 @@ public class HealthProfileDTO implements Serializable {
     public void setNearestHospitalName(String nearestHospitalName) { this.nearestHospitalName = nearestHospitalName; }
     public String getNearestHospitalPhone() { return nearestHospitalPhone; }
     public void setNearestHospitalPhone(String nearestHospitalPhone) { this.nearestHospitalPhone = nearestHospitalPhone; }
+    public byte[] getProfilePhoto() { return profilePhoto; }
+    public void setProfilePhoto(byte[] profilePhoto) { this.profilePhoto = profilePhoto; }
+    public String getProfilePhotoContentType() { return profilePhotoContentType; }
+    public void setProfilePhotoContentType(String profilePhotoContentType) { this.profilePhotoContentType = profilePhotoContentType; }
+    public String getProfilePhotoBase64() {
+        return profilePhoto == null || profilePhoto.length == 0 ? null : Base64.getEncoder().encodeToString(profilePhoto);
+    }
+    public byte[] getHealthPdf() { return healthPdf; }
+    public void setHealthPdf(byte[] healthPdf) { this.healthPdf = healthPdf; }
+    public String getHealthPdfFileName() { return healthPdfFileName; }
+    public void setHealthPdfFileName(String healthPdfFileName) { this.healthPdfFileName = healthPdfFileName; }
     public double getLat() { return lat; }
     public void setLat(double lat) { this.lat = lat; }
     public double getLng() { return lng; }

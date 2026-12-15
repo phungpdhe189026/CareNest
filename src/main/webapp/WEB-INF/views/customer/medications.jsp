@@ -25,6 +25,7 @@
     </div>
 
     <c:if test="${param.result == 'saved'}"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Đã lưu lịch nhắc thuốc.</div></c:if>
+    <c:if test="${param.fromHealthProfile == '1'}"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Thuốc, liều dùng và giờ trên hồ sơ sức khỏe đã được chuyển sang lịch nhắc uống thuốc. Kiểm tra lịch bên dưới.</div></c:if>
     <c:if test="${param.result == 'deactivated'}"><div class="rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700">Đã tắt lời nhắc thuốc.</div></c:if>
     <c:if test="${param.result == 'recorded'}"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Đã ghi nhận trạng thái thuốc hôm nay.</div></c:if>
     <c:if test="${param.result == 'notAllowed'}"><div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Bạn không có quyền thực hiện thao tác này với hồ sơ đã chọn.</div></c:if>
