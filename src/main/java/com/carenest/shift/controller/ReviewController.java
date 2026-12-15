@@ -1,11 +1,7 @@
 package com.carenest.shift.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
-import com.carenest.booking.dao.BookingDAO;
-import com.carenest.common.entity.Booking;
-import com.carenest.common.entity.PostShiftReport;
-import com.carenest.common.entity.Review;
-import com.carenest.shift.dao.ShiftDAO;
+import com.carenest.shift.service.ReviewService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -13,15 +9,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.Map;
 
 /**
- * Customer controller to view Post-Shift Status Report and submit Rate & Review.
+ * Thin customer controller to view Post-Shift Status Report and submit/edit Caregiver Review.
  */
 @WebServlet(name = "ReviewController", urlPatterns = {"/customer/review"})
 public class ReviewController extends HttpServlet {
 
-    private final ShiftDAO shiftDAO = new ShiftDAO();
-    private final BookingDAO bookingDAO = new BookingDAO();
+    private final ReviewService reviewService = new ReviewService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -34,10 +30,25 @@ public class ReviewController extends HttpServlet {
         }
         try {
             int bookingId = Integer.parseInt(request.getParameter("bookingId"));
-            Booking booking = bookingDAO.getBookingById(bookingId);
-            PostShiftReport report = shiftDAO.getReportByBookingId(bookingId);
-            request.setAttribute("booking", booking);
-            request.setAttribute("report", report);
+            Map<String, Object> model = reviewService.loadReviewPage(bookingId, user.getUserId());
+            String status = (String) model.get("status");
+
+            if ("NOT_FOUND".equals(status)) {
+                response.sendRedirect(request.getContextPath() + "/customer/appointments?error=invalid_booking");
+                return;
+            }
+            if ("FORBIDDEN".equals(status)) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                request.setAttribute("requestedPath", "/customer/review");
+                request.getRequestDispatcher("/WEB-INF/views/common/403.jsp").forward(request, response);
+                return;
+            }
+
+            request.setAttribute("booking", model.get("booking"));
+            request.setAttribute("report", model.get("report"));
+            request.setAttribute("existingReview", model.get("existingReview"));
+            request.setAttribute("selectedTags", model.get("selectedTags"));
+            request.setAttribute("freeComment", model.get("freeComment"));
             request.getRequestDispatcher("/WEB-INF/views/customer/review.jsp").forward(request, response);
         } catch (SQLException | NumberFormatException e) {
             throw new ServletException("Failed to load report & review page", e);
@@ -56,25 +67,25 @@ public class ReviewController extends HttpServlet {
         try {
             int bookingId = Integer.parseInt(request.getParameter("bookingId"));
             int rating = Integer.parseInt(request.getParameter("rating"));
+            String[] criteriaTags = request.getParameterValues("criteriaTags");
             String comment = request.getParameter("comment");
 
-            Booking booking = bookingDAO.getBookingById(bookingId);
-            if (booking == null || booking.getCaregiverId() == null) {
-                response.sendRedirect(request.getContextPath() + "/customer/booking?error=invalid_booking");
+            String outcome = reviewService.saveOrUpdateReview(bookingId, user.getUserId(), rating, criteriaTags, comment);
+            if ("FORBIDDEN".equals(outcome)) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                request.setAttribute("requestedPath", "/customer/review");
+                request.getRequestDispatcher("/WEB-INF/views/common/403.jsp").forward(request, response);
                 return;
             }
-
-            Review review = new Review();
-            review.setBookingId(bookingId);
-            review.setCustomerUserId(user.getUserId());
-            review.setCaregiverId(booking.getCaregiverId());
-            review.setRating(rating);
-            review.setComment(comment);
-
-            shiftDAO.submitReview(review);
-            response.sendRedirect(request.getContextPath() + "/customer/appointments?reviewed=1");
+            if ("CREATED".equals(outcome) || "UPDATED".equals(outcome)) {
+                response.sendRedirect(request.getContextPath() + "/customer/review?bookingId="
+                        + bookingId + "&saved=" + outcome.toLowerCase());
+                return;
+            }
+            response.sendRedirect(request.getContextPath() + "/customer/review?bookingId="
+                    + bookingId + "&error=" + outcome.toLowerCase());
         } catch (SQLException | NumberFormatException e) {
-            throw new ServletException("Failed to submit review", e);
+            throw new ServletException("Failed to submit or update review", e);
         }
     }
 }

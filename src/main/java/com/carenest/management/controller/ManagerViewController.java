@@ -21,7 +21,7 @@ import java.util.HashMap;
 import java.util.UUID;
 
 @WebServlet(name = "ManagerViewController", urlPatterns = {
-    "/manager/reports", "/manager/catalog", "/manager/rules", "/manager/accounts"
+    "/manager/catalog", "/manager/rules", "/manager/accounts"
 })
 public class ManagerViewController extends HttpServlet {
 
@@ -67,7 +67,6 @@ public class ManagerViewController extends HttpServlet {
         }
 
         String view = switch (path) {
-            case "/manager/reports" -> "/WEB-INF/views/manager/reports.jsp";
             case "/manager/catalog" -> "/WEB-INF/views/manager/catalog.jsp";
             case "/manager/rules" -> "/WEB-INF/views/manager/rules.jsp";
             case "/manager/accounts" -> "/WEB-INF/views/manager/accounts.jsp";

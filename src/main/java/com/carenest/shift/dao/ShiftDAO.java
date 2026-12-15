@@ -559,6 +559,94 @@ public class ShiftDAO {
         return null;
     }
 
+    public boolean isBookingOwnedByCustomer(int bookingId, int userId) throws SQLException {
+        String sql = "SELECT 1 FROM Bookings b "
+                + "JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
+                + "WHERE b.booking_id = ? "
+                + "AND (b.creator_user_id = ? OR b.payer_user_id = ? OR r.elderly_user_id = ? OR r.guardian_user_id = ?)";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            ps.setInt(2, userId);
+            ps.setInt(3, userId);
+            ps.setInt(4, userId);
+            ps.setInt(5, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    public Review getReviewByBookingId(int bookingId) throws SQLException {
+        String sql = "SELECT review_id, booking_id, customer_user_id, caregiver_id, rating, comment, "
+                + "is_auto_hidden, hidden_reason, staff_reply, replied_by_staff_id, replied_at, created_at "
+                + "FROM Reviews WHERE booking_id = ? LIMIT 1";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    Review r = new Review();
+                    r.setReviewId(rs.getInt("review_id"));
+                    r.setBookingId(rs.getInt("booking_id"));
+                    r.setCustomerUserId(rs.getInt("customer_user_id"));
+                    r.setCaregiverId(rs.getInt("caregiver_id"));
+                    r.setRating(rs.getInt("rating"));
+                    r.setComment(rs.getString("comment"));
+                    r.setAutoHidden(rs.getBoolean("is_auto_hidden"));
+                    r.setHiddenReason(rs.getString("hidden_reason"));
+                    r.setStaffReply(rs.getString("staff_reply"));
+                    r.setRepliedByStaffId((Integer) rs.getObject("replied_by_staff_id"));
+                    if (rs.getTimestamp("replied_at") != null) {
+                        r.setRepliedAt(rs.getTimestamp("replied_at").toLocalDateTime());
+                    }
+                    if (rs.getTimestamp("created_at") != null) {
+                        r.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
+                    }
+                    return r;
+                }
+            }
+        }
+        return null;
+    }
+
+    public boolean updateReview(Review review) throws SQLException {
+        String updateSql = "UPDATE Reviews SET rating = ?, comment = ? "
+                + "WHERE booking_id = ? AND customer_user_id = ?";
+        String updateCgSql = "UPDATE Caregivers SET "
+                + "rating_avg = (SELECT COALESCE(AVG(rating), 5.00) FROM Reviews WHERE caregiver_id = ?), "
+                + "total_reviews = (SELECT COUNT(*) FROM Reviews WHERE caregiver_id = ?) "
+                + "WHERE caregiver_id = ?";
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                int updated;
+                try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
+                    ps.setInt(1, review.getRating());
+                    ps.setString(2, review.getComment());
+                    ps.setInt(3, review.getBookingId());
+                    ps.setInt(4, review.getCustomerUserId());
+                    updated = ps.executeUpdate();
+                }
+                if (updated > 0) {
+                    try (PreparedStatement psCg = conn.prepareStatement(updateCgSql)) {
+                        psCg.setInt(1, review.getCaregiverId());
+                        psCg.setInt(2, review.getCaregiverId());
+                        psCg.setInt(3, review.getCaregiverId());
+                        psCg.executeUpdate();
+                    }
+                }
+                conn.commit();
+                return updated > 0;
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
     public boolean submitReview(Review review) throws SQLException {
         String insertSql = "INSERT INTO Reviews (booking_id, customer_user_id, caregiver_id, rating, comment) "
                 + "VALUES (?, ?, ?, ?, ?)";
