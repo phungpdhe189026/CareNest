@@ -88,9 +88,6 @@
                 <a href="${pageContext.request.contextPath}/manager/catalog">
                   <i class="fa-solid fa-layer-group" aria-hidden="true"></i> Dịch vụ
                 </a>
-                <a href="${pageContext.request.contextPath}/manager/rules">
-                  <i class="fa-solid fa-sliders" aria-hidden="true"></i> Cấu hình
-                </a>
                 <a href="${pageContext.request.contextPath}/manager/accounts">
                   <i class="fa-solid fa-users-gear" aria-hidden="true"></i> Nhân sự
                 </a>
