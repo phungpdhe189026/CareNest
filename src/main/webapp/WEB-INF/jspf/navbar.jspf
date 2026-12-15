@@ -14,6 +14,57 @@
 
     <c:choose>
       <c:when test="${not empty sessionScope.currentUser}">
+        <nav class="site-nav" aria-label="Điều hướng chính">
+          <details class="site-more">
+            <summary class="site-action" aria-label="Menu điều hướng">
+              <i class="fa-solid fa-bars" aria-hidden="true"></i>
+              <span>Thêm</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+            </summary>
+            <div class="site-panel site-links">
+              <a href="${pageContext.request.contextPath}${sessionScope.currentUser.dashboardPath}">
+                <i class="fa-solid fa-house-chimney" aria-hidden="true"></i> Bảng điều khiển
+              </a>
+              <c:if test="${sessionScope.currentUser.role == 'FAMILY' or sessionScope.currentUser.role == 'ELDERLY'}">
+                <a href="${pageContext.request.contextPath}/customer/devices">
+                  <i class="fa-solid fa-box" aria-hidden="true"></i> Mua thiết bị
+                </a>
+                <a href="${pageContext.request.contextPath}/customer/appointments">
+                  <i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Lịch hẹn
+                </a>
+                <a href="${pageContext.request.contextPath}/customer/booking">
+                  <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Đặt lịch
+                </a>
+                <a href="${pageContext.request.contextPath}/customer/health">
+                  <i class="fa-solid fa-notes-medical" aria-hidden="true"></i> Hồ sơ SK
+                </a>
+                <a href="${pageContext.request.contextPath}/customer/medications">
+                  <i class="fa-solid fa-capsules" aria-hidden="true"></i> Nhắc uống thuốc
+                </a>
+              </c:if>
+              <c:if test="${sessionScope.currentUser.role == 'ELDERLY'}">
+                <a href="${pageContext.request.contextPath}/elderly/smartwatch">
+                  <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Smartwatch
+                </a>
+                <a href="${pageContext.request.contextPath}/elderly/links">
+                  <i class="fa-solid fa-user-group" aria-hidden="true"></i> Lời mời chia sẻ
+                </a>
+              </c:if>
+              <c:if test="${sessionScope.currentUser.role == 'FAMILY'}">
+                <a href="${pageContext.request.contextPath}/family/sos">
+                  <i class="fa-solid fa-heart-pulse text-rose-500" aria-hidden="true"></i> Giám sát SOS
+                </a>
+                <a href="${pageContext.request.contextPath}/family/recipients">
+                  <i class="fa-solid fa-people-roof" aria-hidden="true"></i> Hồ sơ người phụ thuộc
+                </a>
+                <a href="${pageContext.request.contextPath}/family/links">
+                  <i class="fa-solid fa-user-group" aria-hidden="true"></i> Mời chia sẻ hồ sơ
+                </a>
+              </c:if>
+              <c:if test="${sessionScope.currentUser.role == 'CAREGIVER'}">
+                <a href="${pageContext.request.contextPath}/caregiver/shifts">
+                  <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Danh sách đơn &amp; Ca làm
+                </a>
+              </c:if>
               <c:if test="${sessionScope.currentUser.role == 'STAFF'}">
                 <a href="${pageContext.request.contextPath}/staff/dispatch">
                   <i class="fa-solid fa-people-arrows" aria-hidden="true"></i> Điều phối ca
@@ -39,9 +90,6 @@
                 </a>
                 <a href="${pageContext.request.contextPath}/manager/catalog">
                   <i class="fa-solid fa-layer-group" aria-hidden="true"></i> Dịch vụ
-                </a>
-                <a href="${pageContext.request.contextPath}/manager/rules">
-                  <i class="fa-solid fa-sliders" aria-hidden="true"></i> Cấu hình
                 </a>
                 <a href="${pageContext.request.contextPath}/manager/accounts">
                   <i class="fa-solid fa-users-gear" aria-hidden="true"></i> Nhân sự
