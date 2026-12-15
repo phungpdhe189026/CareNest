@@ -58,9 +58,9 @@ public class CaregiverShiftController extends HttpServlet {
             if ("accept".equals(action) || "claim".equals(action)) {
                 String result = shiftDAO.acceptMarketBooking(bookingId, user.getUserId());
                 if ("OK".equals(result)) {
-                    response.sendRedirect(baseRedirect + "?accepted=1");
+                    response.sendRedirect(baseRedirect + "?tab=open&claimed=1");
                 } else {
-                    response.sendRedirect(baseRedirect + "?acceptError=" + result);
+                    response.sendRedirect(baseRedirect + "?tab=open&acceptError=" + result);
                 }
             } else if ("start".equals(action)) {
                 // Route all check-in requests through EVV GPS/OTP verification.

@@ -130,7 +130,10 @@ public class ShiftDAO {
     }
 
     public List<CaregiverShiftDTO> getShiftsByCaregiverId(int caregiverId) throws SQLException {
-        String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, b.payment_method, b.payment_status, "
+        String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, "
+                + "CASE WHEN bec.caregiver_id IS NOT NULL THEN 'CANCELLED' ELSE b.booking_status END AS booking_status, "
+                + "COALESCE(bec.cancel_reason, b.cancel_reason) AS cancel_reason, "
+                + "b.payment_method, b.payment_status, "
                 + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.pickup_lat, b.pickup_lng, "
                 + "b.total_amount, b.caregiver_payout, "
                 + "s.service_name, r.full_name AS recipient_name, r.gender AS recipient_gender, "
@@ -140,12 +143,14 @@ public class ShiftDAO {
                 + "FROM Bookings b "
                 + "JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
                 + "JOIN Services s ON b.service_id = s.service_id "
-                + "WHERE b.caregiver_id = ? "
+                + "LEFT JOIN BookingExcludedCaregivers bec ON b.booking_id = bec.booking_id AND bec.caregiver_id = ? "
+                + "WHERE (b.caregiver_id = ? OR bec.caregiver_id IS NOT NULL) "
                 + "ORDER BY b.start_time ASC";
         List<CaregiverShiftDTO> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, caregiverId);
+            ps.setInt(2, caregiverId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     CaregiverShiftDTO dto = mapShiftDto(rs);
@@ -611,6 +616,10 @@ public class ShiftDAO {
         dto.setBookingCode(rs.getString("booking_code"));
         dto.setBookingMode(rs.getString("booking_mode"));
         dto.setBookingStatus(rs.getString("booking_status"));
+        try {
+            dto.setCancelReason(rs.getString("cancel_reason"));
+        } catch (SQLException ignored) {
+        }
         dto.setPaymentMethod(rs.getString("payment_method"));
         dto.setPaymentStatus(rs.getString("payment_status"));
         dto.setServiceName(rs.getString("service_name"));

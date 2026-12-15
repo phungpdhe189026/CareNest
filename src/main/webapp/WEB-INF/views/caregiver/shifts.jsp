@@ -11,6 +11,9 @@
   <%@ include file="/WEB-INF/jspf/navbar.jspf" %>
 
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8 space-y-6">
+    <!-- Tab 1: Ca được phân công -->
+    <div id="tab-assigned" class="shift-panel space-y-6">
+    <div id="assignedOnlySection" class="space-y-6">
     <!-- Header & Online/Offline Be-style Toggle -->
     <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
@@ -202,21 +205,8 @@
       </section>
     </c:if>
 
-    <!-- 3 Mini Tabs -->
-    <div class="flex flex-wrap gap-2 bg-slate-200/70 p-1.5 rounded-2xl w-fit">
-      <button type="button" onclick="switchShiftTab('assigned', this)" class="shift-tab px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm">
-        <i class="fa-solid fa-briefcase-medical mr-1.5"></i>Ca được phân công
-      </button>
-      <button type="button" onclick="switchShiftTab('open', this)" class="shift-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
-        <i class="fa-regular fa-calendar-check mr-1.5"></i>Danh sách đơn (${openScheduledJobs.size()})
-      </button>
-      <button type="button" onclick="switchShiftTab('history', this)" class="shift-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
-        <i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Lịch sử
-      </button>
+    <!-- Danh sách ca được phân công -->
     </div>
-
-    <!-- Tab 1 & Tab 3: Ca được phân công / Lịch sử -->
-    <div id="tab-assigned" class="shift-panel space-y-4">
       <c:choose>
         <c:when test="${empty shifts}">
           <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center shadow-sm">
@@ -285,12 +275,18 @@
                         <span>${s.pickupAddress}</span>
                       </div>
                     </c:if>
-                    <c:if test="${s.bookingStatus == 'COMPLETED' && s.caregiverPayout != null}">
+                    <c:if test="${s.totalAmount != null}">
                       <div class="flex items-center gap-1.5 font-bold text-teal-700">
-                        <i class="fa-solid fa-coins"></i> Thu nhập: <fmt:formatNumber value="${s.caregiverPayout}" type="number" maxFractionDigits="0" /> VNĐ
+                        <i class="fa-solid fa-coins"></i> Giá đơn: <fmt:formatNumber value="${s.totalAmount}" type="number" maxFractionDigits="0" /> VNĐ
                       </div>
                     </c:if>
                   </div>
+
+                  <c:if test="${not empty s.cancelReason}">
+                    <div class="rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs text-rose-700">
+                      <i class="fa-solid fa-circle-info mr-1"></i> <strong>Lý do hủy:</strong> <c:out value="${s.cancelReason}" />
+                    </div>
+                  </c:if>
 
                   <div class="grid sm:grid-cols-2 gap-3 pt-1">
                     <div class="rounded-2xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
@@ -320,14 +316,10 @@
                         <i class="fa-solid fa-location-crosshairs"></i>
                         ${s.bookingStatus == 'CHECKIN_PENDING_OVERRIDE' ? 'Check-in (Chờ khách duyệt)' : 'Check-in GPS / OTP'}
                       </a>
-                      <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST"
-                            onsubmit="return confirm('Nhả ca #${s.bookingCode} để hệ thống tìm Điều dưỡng khác?');">
-                        <input type="hidden" name="bookingId" value="${s.bookingId}" />
-                        <button type="submit" name="action" value="cancel"
-                                class="w-full px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-500 text-sm font-bold transition flex items-center justify-center gap-2">
-                          <i class="fa-solid fa-xmark"></i> Hủy / Nhả ca
-                        </button>
-                      </form>
+                      <button type="button" onclick="openCaregiverCancelModal('${s.bookingId}', '${s.bookingCode}')"
+                              class="w-full px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-500 text-sm font-bold transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-xmark"></i> Hủy / Nhả ca
+                      </button>
                     </c:when>
 
                     <c:when test="${s.bookingStatus == 'IN_PROGRESS'}">
@@ -370,52 +362,60 @@
 
     <!-- Tab 2: Danh sách đơn Đặt trước -->
     <%-- Minitab danh sách đơn Đặt trước: nhấn Nhận đơn (action=claim) gửi POST tới CaregiverShiftController (/caregiver/shift) --%>
-    <div id="tab-open" class="hidden space-y-6">
-      <!-- Danh sách đơn Đặt trước (Lịch tương lai) -->
-      <section class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-extrabold text-slate-900">
-            <i class="fa-regular fa-calendar-check text-brand-600 mr-1.5"></i> Danh sách đơn Đặt trước (Tương lai)
-          </h2>
-          <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700">${openScheduledJobs.size()} đơn</span>
-        </div>
-        <c:choose>
-          <c:when test="${empty openScheduledJobs}">
-            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-500 text-center">
-              Hiện chưa có đơn Đặt trước nào khớp chuyên môn và rảnh lịch của bạn.
-            </div>
-          </c:when>
-          <c:otherwise>
-            <div class="space-y-3">
-              <c:forEach var="job" items="${openScheduledJobs}">
-                <div class="rounded-2xl border border-slate-200 p-4 space-y-2">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-mono text-xs font-bold text-slate-800">#${job.bookingCode}</span>
-                    <span class="text-xs font-semibold text-slate-600">
-                      <fmt:formatDate value="${job.startTime}" pattern="HH:mm dd/MM"/> - <fmt:formatDate value="${job.endTime}" pattern="HH:mm"/>
-                    </span>
-                  </div>
-                  <div class="text-sm font-bold text-slate-900">${job.serviceName} &bull; ${job.recipientDisplay}</div>
-                  <div class="text-xs text-slate-600">
-                    <i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> ${job.pickupAddress}
-                    <c:if test="${not empty job.distanceKm}"> (<fmt:formatNumber value="${job.distanceKm}" maxFractionDigits="1"/> km)</c:if>
-                  </div>
-                  <div class="flex items-center justify-between pt-1">
-                    <span class="text-xs font-bold text-brand-700"><fmt:formatNumber value="${job.totalAmount}" type="number" maxFractionDigits="0" /> VNĐ</span>
-                    <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST">
-                      <input type="hidden" name="bookingId" value="${job.bookingId}" />
-                      <button type="submit" name="action" value="accept"
-                              class="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition">
-                        Chủ động nhận lịch
-                      </button>
-                    </form>
-                  </div>
+    <div id="tab-open" class="hidden space-y-4">
+      <div class="flex items-center gap-2.5">
+        <h2 class="text-base font-extrabold text-slate-900">
+          <i class="fa-regular fa-calendar-check text-brand-600 mr-1.5"></i> Danh sách đơn Đặt trước (Tương lai)
+        </h2>
+        <span class="text-sm font-extrabold px-3 py-1 rounded-full bg-brand-50 text-brand-700">${openScheduledJobs.size()} đơn</span>
+      </div>
+      <c:choose>
+        <c:when test="${empty openScheduledJobs}">
+          <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-2 shadow-sm">
+            <i class="fa-regular fa-calendar-check text-3xl text-slate-300"></i>
+            <p class="font-semibold text-slate-700">Hiện chưa có đơn Đặt trước nào khớp chuyên môn và rảnh lịch của bạn.</p>
+          </div>
+        </c:when>
+        <c:otherwise>
+          <c:forEach var="job" items="${openScheduledJobs}">
+            <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-mono text-xs font-bold text-slate-500">#${job.bookingCode}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">Đặt trước</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${job.paymentStatus == 'PAID' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                    ${job.paymentStatus == 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán'}
+                  </span>
                 </div>
-              </c:forEach>
+                <span class="text-sm font-bold text-slate-700">
+                  <i class="fa-regular fa-clock mr-1 text-brand-600"></i>
+                  <fmt:formatDate value="${job.startTime}" pattern="HH:mm dd/MM"/> - <fmt:formatDate value="${job.endTime}" pattern="HH:mm"/>
+                </span>
+              </div>
+              <div class="text-lg font-extrabold text-slate-900">${job.serviceName} &bull; ${job.recipientDisplay}</div>
+              <div class="flex flex-wrap items-center gap-4 text-sm text-slate-600">
+                <div class="flex items-center gap-1.5">
+                  <i class="fa-solid fa-location-dot text-rose-500"></i>
+                  <span>${job.pickupAddress}</span>
+                  <c:if test="${not empty job.distanceKm}"> (<fmt:formatNumber value="${job.distanceKm}" maxFractionDigits="1"/> km)</c:if>
+                </div>
+                <div class="flex items-center gap-1.5 font-bold text-teal-700">
+                  <i class="fa-solid fa-coins"></i> Giá đơn: <fmt:formatNumber value="${job.totalAmount}" type="number" maxFractionDigits="0" /> VNĐ
+                </div>
+              </div>
+              <div class="flex justify-end pt-1">
+                <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST">
+                  <input type="hidden" name="bookingId" value="${job.bookingId}" />
+                  <button type="submit" name="action" value="accept"
+                          class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+                    Chủ động nhận lịch
+                  </button>
+                </form>
+              </div>
             </div>
-          </c:otherwise>
-        </c:choose>
-      </section>
+          </c:forEach>
+        </c:otherwise>
+      </c:choose>
     </div>
   </main>
 
@@ -497,10 +497,14 @@
       document.querySelectorAll('.shift-tab').forEach(b => {
         b.className = 'shift-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900';
       });
-      btn.className = 'shift-tab px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm';
+      if (btn) {
+        btn.className = 'shift-tab px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm';
+      }
 
       const assignedPanel = document.getElementById('tab-assigned');
       const openPanel = document.getElementById('tab-open');
+      const assignedOnly = document.getElementById('assignedOnlySection');
+      if (assignedOnly) assignedOnly.classList.toggle('hidden', tab !== 'assigned');
       if (tab === 'open') {
         assignedPanel.classList.add('hidden');
         openPanel.classList.remove('hidden');
@@ -595,8 +599,9 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      const firstBtn = document.querySelector('.shift-tab');
-      if (firstBtn) switchShiftTab('assigned', firstBtn);
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      const initialTab = (tabParam === 'open' || tabParam === 'history') ? tabParam : 'assigned';
+      switchShiftTab(initialTab, null);
       initCaregiverMap();
       document.querySelectorAll('#shiftToastContainer > div').forEach(toast => {
         toast.classList.add('pointer-events-auto', 'shadow-lg', 'transition-opacity', 'duration-500');
@@ -606,6 +611,87 @@
         }, 4000);
       });
     });
+  </script>
+
+  <div id="caregiverCancelModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900">Xác nhận hủy / nhả ca <span id="cgCancelModalCode" class="text-brand-600"></span></h3>
+        <button type="button" onclick="closeCaregiverCancelModal()" class="text-slate-400 hover:text-slate-700 text-lg">&times;</button>
+      </div>
+      <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST" onsubmit="return submitCaregiverCancelModal(event)" class="space-y-4">
+        <input type="hidden" name="action" value="cancel" />
+        <input type="hidden" id="cgCancelModalBookingId" name="bookingId" value="" />
+        <input type="hidden" id="cgCancelModalReason" name="cancelReason" value="" />
+        <div class="space-y-2 text-sm text-slate-700">
+          <p class="font-semibold text-slate-800">Vui lòng chọn lý do hủy / nhả ca:</p>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="cgCancelReasonRadio" value="Bận lịch đột xuất" onchange="toggleOtherCgCancelReason()" class="text-brand-600" />
+            <span>Bận lịch đột xuất</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="cgCancelReasonRadio" value="Khoảng cách di chuyển quá xa" onchange="toggleOtherCgCancelReason()" class="text-brand-600" />
+            <span>Khoảng cách di chuyển quá xa</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="cgCancelReasonRadio" value="Không phù hợp chuyên môn / thời gian" onchange="toggleOtherCgCancelReason()" class="text-brand-600" />
+            <span>Không phù hợp chuyên môn / thời gian</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="cgCancelReasonRadio" value="OTHER" onchange="toggleOtherCgCancelReason()" class="text-brand-600" />
+            <span>Khác</span>
+          </label>
+        </div>
+        <div id="otherCgCancelReasonWrap" class="hidden">
+          <textarea id="otherCgCancelReasonInput" rows="3" placeholder="Điền lý do hủy khác..."
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeCaregiverCancelModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50">Đóng</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">Xác nhận hủy</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script>
+    function openCaregiverCancelModal(bookingId, bookingCode) {
+      document.getElementById('cgCancelModalBookingId').value = bookingId;
+      document.getElementById('cgCancelModalCode').textContent = bookingCode ? '#' + bookingCode : '';
+      document.querySelectorAll('input[name="cgCancelReasonRadio"]').forEach(r => r.checked = false);
+      const otherWrap = document.getElementById('otherCgCancelReasonWrap');
+      const otherInput = document.getElementById('otherCgCancelReasonInput');
+      if (otherWrap) otherWrap.classList.add('hidden');
+      if (otherInput) otherInput.value = '';
+      document.getElementById('caregiverCancelModal').classList.remove('hidden');
+    }
+    function closeCaregiverCancelModal() {
+      document.getElementById('caregiverCancelModal').classList.add('hidden');
+    }
+    function toggleOtherCgCancelReason() {
+      const selected = document.querySelector('input[name="cgCancelReasonRadio"]:checked');
+      const isOther = selected && selected.value === 'OTHER';
+      document.getElementById('otherCgCancelReasonWrap').classList.toggle('hidden', !isOther);
+    }
+    function submitCaregiverCancelModal(e) {
+      const selected = document.querySelector('input[name="cgCancelReasonRadio"]:checked');
+      if (!selected) {
+        e.preventDefault();
+        alert('Vui lòng chọn lý do hủy / nhả ca.');
+        return false;
+      }
+      let reason = selected.value;
+      if (reason === 'OTHER') {
+        const otherVal = (document.getElementById('otherCgCancelReasonInput').value || '').trim();
+        if (!otherVal) {
+          e.preventDefault();
+          alert('Vui lòng điền lý do hủy khác.');
+          return false;
+        }
+        reason = otherVal;
+      }
+      document.getElementById('cgCancelModalReason').value = reason;
+      return true;
+    }
   </script>
 
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>
