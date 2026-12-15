@@ -155,6 +155,7 @@
   </jsp:body>
 </employee:employee-list>
 
+<%-- Form tạo/cập nhật Caregiver gửi POST tới ManagerCaregiverController (/manager/caregivers), sau đó redirect về /manager/accounts --%>
 <c:url var="caregiverPostUrl" value="/manager/caregivers" />
 <c:url var="caregiverListUrl" value="/manager/accounts"><c:param name="tab" value="caregiver" /></c:url>
 <%-- Both modes use the same form layout; only create is rendered on demand. --%>

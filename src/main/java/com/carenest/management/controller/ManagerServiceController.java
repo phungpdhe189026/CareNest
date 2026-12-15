@@ -24,6 +24,7 @@ public class ManagerServiceController extends HttpServlet {
     private static final String ATTR_CUSTOM_CATEGORIES = "customServiceCategories";
     private final ServiceDAO serviceDAO = new ServiceDAO();
 
+    // Nhận GET /manager/services -> gọi serviceDAO.getAllServices() -> forward sang catalog.jsp
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -37,6 +38,7 @@ public class ManagerServiceController extends HttpServlet {
         }
     }
 
+    // Nhận POST /manager/services -> xử lý CRUD danh mục & dịch vụ qua serviceDAO -> redirect về /manager/services
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {

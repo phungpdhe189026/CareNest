@@ -68,6 +68,7 @@
                 </div>
 
                 <c:if test="${inc.paymentStatus == 'REFUND_REQUIRED' || inc.paymentStatus == 'PAID'}">
+                  <%-- Gửi yêu cầu xác nhận đã hoàn tiền ngoài (action=resolve) lên StaffViewController qua POST /staff/incidents --%>
                   <form action="${pageContext.request.contextPath}/staff/incidents" method="POST" class="shrink-0">
                     <input type="hidden" name="action" value="resolve" />
                     <input type="hidden" name="bookingId" value="${inc.bookingId}" />

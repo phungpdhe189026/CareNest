@@ -19,6 +19,7 @@ public class CustomerViewController extends HttpServlet {
 
     private final BookingService bookingService = new BookingService();
 
+    // Nhận GET /customer/appointments -> gọi bookingService.loadCustomerAppointments() lấy danh sách đơn -> forward sang appointments.jsp
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {

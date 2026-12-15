@@ -369,6 +369,7 @@
     </div>
 
     <!-- Tab 2: Danh sách đơn Đặt trước -->
+    <%-- Minitab danh sách đơn Đặt trước: nhấn Nhận đơn (action=claim) gửi POST tới CaregiverShiftController (/caregiver/shift) --%>
     <div id="tab-open" class="hidden space-y-6">
       <!-- Danh sách đơn Đặt trước (Lịch tương lai) -->
       <section class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4">

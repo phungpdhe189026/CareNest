@@ -108,12 +108,14 @@
       </c:if>
 
       <div class="flex flex-wrap justify-end gap-3 pt-2">
+        <%-- Chuyển sang trang Lịch hẹn (CustomerViewController GET /customer/appointments) --%>
         <a href="${pageContext.request.contextPath}/customer/appointments"
            class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition inline-flex items-center gap-2">
           <i class="fa-solid fa-list-check"></i> Theo dõi Lịch hẹn
         </a>
 
         <c:if test="${booking.bookingStatus == 'SEARCHING_CAREGIVER' || booking.bookingStatus == 'WAIT_CAREGIVER_ACCEPT' || booking.bookingStatus == 'CONFIRMED' || booking.bookingStatus == 'PENDING_PAYMENT'}">
+          <%-- Gửi yêu cầu hủy đơn (action=cancel) lên BookingController qua POST /customer/booking --%>
           <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
                 onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn ${booking.bookingCode}? Nếu đã thanh toán, hệ thống sẽ đánh dấu hoàn tiền thủ công ngoài hệ thống.');">
             <input type="hidden" name="bookingId" value="${booking.bookingId}" />
