@@ -1,0 +1,90 @@
+package com.carenest.management.controller;
+
+import com.carenest.management.service.StaffDispatchService;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.util.Map;
+
+/**
+ * Thin controller for Staff manual booking dispatch & emergency caregiver replacement (/staff/dispatch).
+ */
+@WebServlet(name = "StaffDispatchController", urlPatterns = {"/staff/dispatch"})
+public class StaffDispatchController extends HttpServlet {
+
+    private final StaffDispatchService dispatchService = new StaffDispatchService();
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        try {
+            if ("candidates".equals(request.getParameter("ajax"))) {
+                int bookingId = Integer.parseInt(request.getParameter("bookingId"));
+                String json = dispatchService.getCandidatesJson(bookingId);
+                response.setContentType("application/json; charset=UTF-8");
+                response.getWriter().write(json);
+                return;
+            }
+
+            Map<String, Object> model = dispatchService.loadDashboard(
+                    request.getParameter("tab"),
+                    request.getParameter("mode"),
+                    request.getParameter("slaFilter"),
+                    request.getParameter("q"));
+            model.forEach(request::setAttribute);
+        } catch (SQLException | NumberFormatException e) {
+            throw new ServletException("Failed to load staff dispatch dashboard", e);
+        }
+
+        request.getRequestDispatcher("/WEB-INF/views/staff/dispatch.jsp").forward(request, response);
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        String action = request.getParameter("action");
+        String tab = request.getParameter("tab");
+        String safeTab = (tab != null && !tab.isBlank()) ? tab.trim() : "UNASSIGNED";
+        String baseRedirect = request.getContextPath() + "/staff/dispatch?tab="
+                + URLEncoder.encode(safeTab, StandardCharsets.UTF_8);
+
+        try {
+            if ("assign".equals(action)) {
+                int bookingId = Integer.parseInt(request.getParameter("bookingId"));
+                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                String reason = request.getParameter("reason");
+                String res = dispatchService.assignOrReplaceCaregiver(bookingId, caregiverId, reason);
+                if ("OK".equals(res)) {
+                    response.sendRedirect(baseRedirect + "&assigned=1");
+                } else {
+                    response.sendRedirect(baseRedirect + "&error=" + URLEncoder.encode(res, StandardCharsets.UTF_8));
+                }
+            } else if ("unassign".equals(action)) {
+                int bookingId = Integer.parseInt(request.getParameter("bookingId"));
+                String reason = request.getParameter("reason");
+                boolean excludeCurrent = !"0".equals(request.getParameter("excludeCurrent"));
+                String res = dispatchService.unassignBackToMarket(bookingId, reason, excludeCurrent);
+                if ("OK".equals(res)) {
+                    response.sendRedirect(baseRedirect + "&unassigned=1");
+                } else {
+                    response.sendRedirect(baseRedirect + "&error=" + URLEncoder.encode(res, StandardCharsets.UTF_8));
+                }
+            } else if ("remove_exclusion".equals(action)) {
+                int bookingId = Integer.parseInt(request.getParameter("bookingId"));
+                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                boolean ok = dispatchService.removeExclusion(bookingId, caregiverId);
+                response.sendRedirect(baseRedirect + "&unlocked=" + (ok ? "1" : "0"));
+            } else {
+                response.sendRedirect(baseRedirect);
+            }
+        } catch (SQLException | NumberFormatException e) {
+            throw new ServletException("Failed to process staff dispatch action: " + action, e);
+        }
+    }
+}

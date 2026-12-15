@@ -66,6 +66,9 @@
                 </a>
               </c:if>
               <c:if test="${sessionScope.currentUser.role == 'STAFF'}">
+                <a href="${pageContext.request.contextPath}/staff/dispatch">
+                  <i class="fa-solid fa-people-arrows" aria-hidden="true"></i> Điều phối ca
+                </a>
                 <a href="${pageContext.request.contextPath}/staff/devices">
                   <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Kho thiết bị
                 </a>
@@ -74,7 +77,7 @@
                   <span id="staffSosBadge" class="site-count hidden">0</span>
                 </a>
                 <a href="${pageContext.request.contextPath}/staff/reviews">
-                  <i class="fa-solid fa-star-half-stroke" aria-hidden="true"></i> Khiếu nại &amp; Đánh giá
+                  <i class="fa-solid fa-star-half-stroke" aria-hidden="true"></i> Đánh giá sau ca
                 </a>
                 <a href="${pageContext.request.contextPath}/staff/incidents">
                   <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> Xử lý sự cố
@@ -87,9 +90,6 @@
                 </a>
                 <a href="${pageContext.request.contextPath}/manager/catalog">
                   <i class="fa-solid fa-layer-group" aria-hidden="true"></i> Dịch vụ
-                </a>
-                <a href="${pageContext.request.contextPath}/manager/rules">
-                  <i class="fa-solid fa-sliders" aria-hidden="true"></i> Cấu hình
                 </a>
                 <a href="${pageContext.request.contextPath}/manager/accounts">
                   <i class="fa-solid fa-users-gear" aria-hidden="true"></i> Nhân sự
