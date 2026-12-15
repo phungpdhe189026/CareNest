@@ -73,6 +73,10 @@ public class HealthProfileService {
             if (existing == null) {
                 return "Không tìm thấy hồ sơ người phụ thuộc.";
             }
+            if (entity.getProfilePhoto() == null) {
+                entity.setProfilePhoto(existing.getProfilePhoto());
+                entity.setProfilePhotoContentType(existing.getProfilePhotoContentType());
+            }
             // Form quản lý người phụ thuộc chỉ sửa thông tin cơ bản/toạ độ; giữ nguyên bệnh án chi tiết đã lưu.
             entity.setMedicalExaminationJson(existing.getMedicalExaminationJson());
             entity.setNearestHospitalName(existing.getNearestHospitalName());
@@ -121,8 +125,13 @@ public class HealthProfileService {
         CareRecipient profile = profileDTO.toEntity();
 
         if (editing) {
-            if (profileDAO.findByIdForOwner(profile.getRecipientId(), userId, role) == null) {
+            CareRecipient existing = profileDAO.findByIdForOwner(profile.getRecipientId(), userId, role);
+            if (existing == null) {
                 return "Không tìm thấy hồ sơ hoặc bạn không có quyền sửa hồ sơ này.";
+            }
+            if (profile.getProfilePhoto() == null) {
+                profile.setProfilePhoto(existing.getProfilePhoto());
+                profile.setProfilePhotoContentType(existing.getProfilePhotoContentType());
             }
             return profileDAO.update(profile, userId, role) ? null
                     : "Không thể cập nhật hồ sơ. Vui lòng tải lại trang và thử lại.";
@@ -131,8 +140,11 @@ public class HealthProfileService {
         if ("ELDERLY".equalsIgnoreCase(role) && !profileDAO.findAllForOwner(userId, role).isEmpty()) {
             return "Tài khoản người cao tuổi đã có hồ sơ cá nhân. Hãy cập nhật hồ sơ hiện có.";
         }
-        return profileDAO.create(profile, userId, role) ? null
-                : "Không thể tạo hồ sơ. Vui lòng thử lại.";
+        if (!profileDAO.create(profile, userId, role)) {
+            return "Không thể tạo hồ sơ. Vui lòng thử lại.";
+        }
+        profileDTO.setRecipientId(profile.getRecipientId());
+        return null;
     }
 
     // Các quy tắc nhập liệu của UC-05 được đặt ở Service, không để Controller xử lý.
@@ -169,6 +181,8 @@ public class HealthProfileService {
         if (length(e.getIdentityNumber()) > 30) return "Số giấy tờ tùy thân tối đa 30 ký tự.";
         if (length(e.getIdentityIssuePlace()) > 150) return "Nơi cấp giấy tờ tối đa 150 ký tự.";
         if (length(e.getOccupation()) > 100) return "Nghề nghiệp tối đa 100 ký tự.";
+        if (length(e.getEmergencyContactName()) > 100) return "Tên liên hệ khẩn cấp tối đa 100 ký tự.";
+        if (length(e.getEmergencyContactPhone()) > 20) return "Số điện thoại liên hệ khẩn cấp tối đa 20 ký tự.";
         // Các ô ghi chú có chung giới hạn chiều dài.
         String[] notes = {e.getFamilyHistory(), e.getPersonalHistory(), e.getCurrentIllness(),
                 e.getCurrentMedications(), e.getPhysicalClassification(), e.getCardiovascularExam(),
