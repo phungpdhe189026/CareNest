@@ -1,8 +1,8 @@
 package com.carenest.booking.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
-import com.carenest.booking.dao.BookingDAO;
-import com.carenest.shift.service.CheckinService;
+import com.carenest.booking.service.BookingService;
+import com.carenest.common.util.AuthUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -17,24 +17,19 @@ import java.sql.SQLException;
 })
 public class CustomerViewController extends HttpServlet {
 
-    private final BookingDAO bookingDAO = new BookingDAO();
-    private final CheckinService checkinService = new CheckinService();
+    private final BookingService bookingService = new BookingService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         String path = request.getServletPath();
         if ("/customer/appointments".equals(path)) {
-            UserSessionDTO user = request.getSession(false) != null
-                    ? (UserSessionDTO) request.getSession(false).getAttribute("currentUser") : null;
+            UserSessionDTO user = AuthUtil.requireRole(request, response, "CUSTOMER", "FAMILY", "ELDERLY");
             if (user == null) {
-                response.sendRedirect(request.getContextPath() + "/login");
                 return;
             }
             try {
-                bookingDAO.processPlatformDispatchTick();
-                checkinService.ensureEvvOtpsForCustomer(user.getUserId());
-                request.setAttribute("bookings", bookingDAO.getBookingsByUser(user.getUserId()));
+                request.setAttribute("bookings", bookingService.loadCustomerAppointments(user.getUserId()));
             } catch (SQLException e) {
                 throw new ServletException("Failed to load appointments", e);
             }
