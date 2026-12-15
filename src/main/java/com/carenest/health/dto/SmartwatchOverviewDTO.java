@@ -16,6 +16,7 @@ public class SmartwatchOverviewDTO {
     private List<TelemetryReadingDTO> recentTelemetry;
     private List<SosAlertViewDTO> alertHistory;
     private HealthMonitoringConfigDTO rules;
+    private EffectiveVitalThresholdsDTO thresholds;
 
     public CareRecipient getRecipient() {
         return recipient;
@@ -71,5 +72,13 @@ public class SmartwatchOverviewDTO {
 
     public void setRules(HealthMonitoringConfigDTO rules) {
         this.rules = rules;
+    }
+
+    public EffectiveVitalThresholdsDTO getThresholds() {
+        return thresholds;
+    }
+
+    public void setThresholds(EffectiveVitalThresholdsDTO thresholds) {
+        this.thresholds = thresholds;
     }
 }

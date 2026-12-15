@@ -6,6 +6,7 @@ import com.carenest.common.util.JsonUtil;
 import com.carenest.health.dto.SmartwatchOverviewDTO;
 import com.carenest.health.dto.SosAlertViewDTO;
 import com.carenest.health.service.TelemetrySosService;
+import com.carenest.health.service.VitalThresholdPolicy;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -77,6 +78,16 @@ public class ElderlyViewController extends HttpServlet {
                 boolean activeMode = isChecked(request.getParameter("activeMode"));
                 service.updateMonitoringSettingsForElderly(user.getUserId(), monitor, activeMode);
                 response.sendRedirect(redirectBase + "?msg=settings");
+                return;
+            }
+            if ("update_thresholds".equals(action)) {
+                boolean resetDefault = "reset_default".equals(request.getParameter("thresholdMode"));
+                String profile = resetDefault ? VitalThresholdPolicy.PROFILE_DEFAULT : request.getParameter("vitalProfile");
+                Integer minHr = resetDefault ? null : VitalThresholdPolicy.parseNullableInt(request.getParameter("customMinHr"));
+                Integer maxHr = resetDefault ? null : VitalThresholdPolicy.parseNullableInt(request.getParameter("customMaxHr"));
+                Integer minSpo2 = resetDefault ? null : VitalThresholdPolicy.parseNullableInt(request.getParameter("customMinSpo2"));
+                String res = service.updateVitalThresholdsForElderly(user.getUserId(), profile, minHr, maxHr, minSpo2);
+                response.sendRedirect(redirectBase + ("ok".equals(res) ? "?msg=thresholds_saved" : "?err=" + res));
                 return;
             }
             if ("unbind".equals(action)) {

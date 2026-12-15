@@ -31,6 +31,9 @@ final class AuthSessionHelper {
 
     static void forwardAuth(HttpServletRequest req, HttpServletResponse res, String mode)
             throws ServletException, IOException {
+        if (req.getAttribute("prefillRememberMe") == null) {
+            req.setAttribute("prefillRememberMe", RememberMeUtil.readRememberPreference(req));
+        }
         req.setAttribute("authMode", mode);
         req.getRequestDispatcher("/WEB-INF/views/auth/auth.jsp").forward(req, res);
     }
@@ -64,6 +67,7 @@ final class AuthSessionHelper {
         if (flashSuccess != null && !flashSuccess.isBlank()) {
             newSession.setAttribute("flashSuccess", flashSuccess);
         }
+        RememberMeUtil.setRememberPreference(req, res, rememberMe);
         if (rememberMe) {
             RememberMeUtil.setCookie(req, res, user.getUserId(), user.getPasswordHash());
         } else {
