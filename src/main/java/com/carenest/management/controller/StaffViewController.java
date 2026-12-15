@@ -15,6 +15,7 @@ public class StaffViewController extends HttpServlet {
 
     private final IncidentService incidentService = new IncidentService();
 
+    // Nhận GET /staff/incidents -> gọi incidentService.getCancelledPaidIncidents() -> forward sang staff/incidents.jsp
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -37,6 +38,7 @@ public class StaffViewController extends HttpServlet {
         request.getRequestDispatcher(view).forward(request, response);
     }
 
+    // Nhận POST /staff/incidents (action=resolve) -> gọi incidentService.resolveIncident() chuyển sang REFUNDED_EXTERNAL -> redirect về /staff/incidents
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {

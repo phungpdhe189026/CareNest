@@ -29,6 +29,7 @@ public class ManagerViewController extends HttpServlet {
     private final CaregiverManagementService caregiverService = new CaregiverManagementService();
     private final SystemRuleService systemRuleService = new SystemRuleService();
 
+    // Nhận GET /manager/catalog & /manager/accounts -> gọi CatalogService / CaregiverManagementService -> forward sang JSP tương ứng
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {

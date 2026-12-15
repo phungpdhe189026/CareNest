@@ -33,6 +33,7 @@ public class BookingController extends HttpServlet {
     private final ServiceDAO serviceDAO = new ServiceDAO();
     private final BookingService bookingService = new BookingService();
 
+    // Nhận GET /customer/booking -> gọi bookingService.loadBookingFormData() lấy dịch vụ & người thân -> forward sang booking.jsp
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -50,6 +51,7 @@ public class BookingController extends HttpServlet {
         }
     }
 
+    // Nhận POST /customer/booking -> điều phối theo action (create, change_caregiver, rescan, cancel, confirm_caregiver, choose_payment)
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {

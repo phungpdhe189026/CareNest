@@ -36,6 +36,7 @@
       </div>
     </c:if>
 
+    <%-- Gửi form tạo đơn (INSTANT hoặc SCHEDULED) lên BookingController qua POST /customer/booking --%>
     <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
           class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
       <input type="hidden" name="action" value="create" />
@@ -83,30 +84,19 @@
       </div>
 
       <div class="grid sm:grid-cols-2 gap-5">
-        <c:choose>
-          <c:when test="${currentUser.role == 'FAMILY'}">
-            <div>
-              <div class="flex items-center justify-between gap-2 mb-1.5">
-                <label class="block text-sm font-semibold text-slate-700">Người được chăm sóc</label>
-                <button type="button" onclick="toggleBookingMap()"
-                        class="text-xs font-bold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1">
-                  <i class="fa-solid fa-map-location-dot"></i> Xem vị trí trên bản đồ
-                </button>
-              </div>
-              <select id="recipientSelect" name="recipientId" required onchange="onRecipientChanged()"
-                      class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
-                <option value="">-- Chọn hồ sơ người cao tuổi --</option>
-                <c:forEach var="r" items="${recipients}">
-                  <option value="${r.recipientId}" data-lat="${r.lat}" data-lng="${r.lng}" data-address="<c:out value='${r.address}' />">${r.fullName} - ${r.address}</option>
-                </c:forEach>
-              </select>
-              <input type="hidden" id="bookingPickupLat" name="pickupLat" value="" />
-              <input type="hidden" id="bookingPickupLng" name="pickupLng" value="" />
-              <div id="bookingGpsHint" class="text-[11px] text-slate-500 mt-1 hidden"></div>
-            </div>
-          </c:when>
-          <c:otherwise>
-            <div class="sm:col-span-2 grid grid-cols-1 md:grid-cols-[3fr_2fr] gap-4 items-end">
+        <c:if test="${currentUser.role == 'FAMILY'}">
+          <div class="sm:col-span-2">
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">Người được chăm sóc</label>
+            <select id="recipientSelect" name="recipientId" required onchange="onRecipientChanged()"
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+              <option value="">-- Chọn hồ sơ người cao tuổi --</option>
+              <c:forEach var="r" items="${recipients}">
+                <option value="${r.recipientId}" data-lat="${r.lat}" data-lng="${r.lng}" data-address="<c:out value='${r.address}' />">${r.fullName} - ${r.address}</option>
+              </c:forEach>
+            </select>
+          </div>
+        </c:if>
+        <div class="sm:col-span-2 grid grid-cols-1 md:grid-cols-[3fr_2fr] gap-4 items-end">
               <div>
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <label class="block text-sm font-semibold text-slate-700">Địa chỉ chăm sóc</label>
@@ -145,8 +135,6 @@
                 </div>
               </div>
             </div>
-          </c:otherwise>
-        </c:choose>
 
         <div class="sm:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -431,6 +419,10 @@
       const sel = document.getElementById('recipientSelect');
       if (!sel || sel.selectedIndex <= 0) return;
       const opt = sel.options[sel.selectedIndex];
+      const addrInput = document.getElementById('pickupAddressInput');
+      if (addrInput && opt.dataset.address !== undefined) {
+        addrInput.value = opt.dataset.address || '';
+      }
       const lat = Number(opt.dataset.lat);
       const lng = Number(opt.dataset.lng);
       if (CareNestMap.isValidLatLng(lat, lng)) {

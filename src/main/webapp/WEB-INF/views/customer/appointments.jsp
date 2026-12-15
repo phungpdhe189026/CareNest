@@ -170,6 +170,7 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <%-- Quét lại điều dưỡng (action=rescan) gửi POST tới BookingController (/customer/booking) --%>
                   <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">
                     <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
                       <input type="hidden" name="action" value="rescan" />
@@ -199,6 +200,7 @@
                     </form>
                   </c:if>
 
+                  <%-- Đổi điều dưỡng (action=change_caregiver) gửi POST tới BookingController (/customer/booking) --%>
                   <c:if test="${b.bookingStatus == 'CONFIRMED'}">
                     <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
                       <input type="hidden" name="action" value="change_caregiver" />
@@ -211,6 +213,7 @@
                     </form>
                   </c:if>
 
+                  <%-- Hủy đơn (action=cancel, from=appointments) gửi POST tới BookingController (/customer/booking) --%>
                   <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER' || b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT' || b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'PENDING_PAYMENT'}">
                     <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
                           onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn ${b.bookingCode}?');">

@@ -22,6 +22,7 @@ public class CaregiverShiftController extends HttpServlet {
 
     private final ShiftDAO shiftDAO = new ShiftDAO();
 
+    // Nhận POST /caregiver/shift -> gọi shiftDAO xử lý bật/tắt Online, cập nhật GPS, nhận đơn Đặt trước (accept/claim), từ chối, check-out -> redirect về /caregiver/shifts
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
