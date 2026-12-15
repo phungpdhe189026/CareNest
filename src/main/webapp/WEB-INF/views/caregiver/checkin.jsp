@@ -73,6 +73,13 @@
       </div>
     </c:if>
 
+    <c:if test="${!detail.checkedInAlready && detail.bookingStatus != 'CONFIRMED' && detail.bookingStatus != 'CHECKIN_PENDING_OVERRIDE'}">
+      <div class="rounded-2xl bg-slate-100 border border-slate-300 px-4 py-3 text-sm font-medium text-slate-700">
+        <i class="fa-solid fa-circle-info mr-1.5"></i>
+        Ca làm việc đang ở trạng thái <strong>${detail.bookingStatus}</strong> nên không thể Check-in.
+      </div>
+    </c:if>
+
     <!-- Thông tin ca & địa điểm hẹn -->
     <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
       <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">

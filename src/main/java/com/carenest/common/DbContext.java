@@ -1,5 +1,7 @@
 package com.carenest.common;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.sql.Connection;
@@ -8,7 +10,7 @@ import java.sql.SQLException;
 import java.util.Properties;
 
 /**
- * Provides JDBC connections configured via {@code src/main/resources/db.properties}.
+ * Provides pooled JDBC connections via HikariCP configured from {@code src/main/resources/db.properties}.
  */
 public class DbContext {
 
@@ -16,6 +18,7 @@ public class DbContext {
     private static final String URL;
     private static final String USER;
     private static final String PASSWORD;
+    private static final HikariDataSource DATA_SOURCE;
 
     static {
         Properties props = new Properties();
@@ -32,6 +35,26 @@ public class DbContext {
             PASSWORD = props.getProperty("db.password", "");
 
             Class.forName(driver);
+            HikariConfig config = new HikariConfig();
+            config.setPoolName("CareNestHikariPool");
+            config.setJdbcUrl(URL);
+            config.setUsername(USER);
+            config.setPassword(PASSWORD);
+            config.setDriverClassName(driver);
+            config.setMaximumPoolSize(20);
+            config.setMinimumIdle(2);
+            config.setConnectionTimeout(5000L);
+            config.setIdleTimeout(120000L);
+            config.setMaxLifetime(1800000L);
+            config.setThreadFactory(r -> {
+                Thread t = new Thread(r, "carenest-hikari-worker");
+                t.setDaemon(true);
+                return t;
+            });
+            config.addDataSourceProperty("cachePrepStmts", "true");
+            config.addDataSourceProperty("prepStmtCacheSize", "250");
+            config.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
+            DATA_SOURCE = new HikariDataSource(config);
         } catch (IOException e) {
             throw new ExceptionInInitializerError("Failed to load " + PROPERTIES_FILE + ": " + e.getMessage());
         } catch (ClassNotFoundException e) {
@@ -43,13 +66,25 @@ public class DbContext {
     }
 
     /**
-     * Opens a new JDBC connection using the configured database properties.
+     * Borrows a JDBC connection from the HikariCP pool (with DriverManager fallback after shutdown).
      *
      * @return an active {@link Connection}
      * @throws SQLException if a database access error occurs
      */
     public static Connection getConnection() throws SQLException {
+        if (DATA_SOURCE != null && !DATA_SOURCE.isClosed()) {
+            return DATA_SOURCE.getConnection();
+        }
         return DriverManager.getConnection(URL, USER, PASSWORD);
+    }
+
+    /**
+     * Closes the HikariCP connection pool cleanly during application undeploy or shutdown.
+     */
+    public static void closePool() {
+        if (DATA_SOURCE != null && !DATA_SOURCE.isClosed()) {
+            DATA_SOURCE.close();
+        }
     }
 
     private static String requireProperty(Properties props, String key) {

@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /** DAO for Manager operations on Staff accounts. */
 public class StaffManagementDAO {
@@ -17,6 +18,21 @@ public class StaffManagementDAO {
     // Management views deliberately never select password hashes or OTPs.
     private static final String STAFF_SELECT = "SELECT user_id, full_name, phone, email, role, status, "
             + "is_blocked, created_at FROM Users WHERE role = 'STAFF' ";
+
+    public Map<String, Long> getStaffCounts() throws SQLException {
+        String sql = "SELECT COUNT(*) AS total, "
+                + "COALESCE(SUM(is_blocked = 0 AND status = 'ACTIVE'), 0) AS active, "
+                + "COALESCE(SUM(is_blocked = 0 AND status = 'INACTIVE'), 0) AS inactive, "
+                + "COALESCE(SUM(is_blocked = 1 OR status = 'BLOCKED'), 0) AS blocked "
+                + "FROM Users WHERE role = 'STAFF'";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            rs.next();
+            return Map.of("total", rs.getLong("total"), "active", rs.getLong("active"),
+                    "inactive", rs.getLong("inactive"), "blocked", rs.getLong("blocked"));
+        }
+    }
 
     public List<User> findStaff(String search, String status) throws SQLException {
         String sql = STAFF_SELECT

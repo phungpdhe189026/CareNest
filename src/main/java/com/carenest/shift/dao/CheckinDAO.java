@@ -93,10 +93,12 @@ public class CheckinDAO {
     }
 
     /**
-     * Transitions an assigned shift into {@code IN_PROGRESS} after EVV verification.
+     * Transitions an assigned shift into {@code IN_PROGRESS} after EVV verification,
+     * locking the caregiver row to serialize concurrent check-in attempts.
      */
     public boolean completeCheckin(int bookingId, int caregiverId, String checkinMethod,
                                    Double lat, Double lng) throws SQLException {
+        String lockCaregiverSql = "SELECT caregiver_id FROM Caregivers WHERE caregiver_id = ? FOR UPDATE";
         String sql = "UPDATE Bookings "
                 + "SET booking_status = 'IN_PROGRESS', "
                 + "    checkin_method = ?, "
@@ -107,16 +109,31 @@ public class CheckinDAO {
                 + "  AND caregiver_id = ? "
                 + "  AND booking_status IN (" + CHECKIN_ALLOWED_STATUSES + ")";
         try (Connection conn = DbContext.getConnection()) {
-            if (hasOtherOngoingShift(conn, caregiverId, bookingId)) {
-                return false;
-            }
-            try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setString(1, checkinMethod);
-                setOptionalCoord(ps, 2, lat);
-                setOptionalCoord(ps, 3, lng);
-                ps.setInt(4, bookingId);
-                ps.setInt(5, caregiverId);
-                return ps.executeUpdate() > 0;
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement psLock = conn.prepareStatement(lockCaregiverSql)) {
+                    psLock.setInt(1, caregiverId);
+                    psLock.executeQuery();
+                }
+                if (hasOtherOngoingShift(conn, caregiverId, bookingId)) {
+                    conn.rollback();
+                    return false;
+                }
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setString(1, checkinMethod);
+                    setOptionalCoord(ps, 2, lat);
+                    setOptionalCoord(ps, 3, lng);
+                    ps.setInt(4, bookingId);
+                    ps.setInt(5, caregiverId);
+                    boolean ok = ps.executeUpdate() > 0;
+                    conn.commit();
+                    return ok;
+                }
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
             }
         }
     }
@@ -126,6 +143,7 @@ public class CheckinDAO {
      * can confirm the caregiver's arrival remotely when GPS/OTP is unavailable.
      */
     public boolean requestRemoteOverride(int bookingId, int caregiverId, Double lat, Double lng) throws SQLException {
+        String lockCaregiverSql = "SELECT caregiver_id FROM Caregivers WHERE caregiver_id = ? FOR UPDATE";
         String sql = "UPDATE Bookings "
                 + "SET booking_status = 'CHECKIN_PENDING_OVERRIDE', "
                 + "    checkin_lat = COALESCE(?, checkin_lat), "
@@ -134,16 +152,52 @@ public class CheckinDAO {
                 + "  AND caregiver_id = ? "
                 + "  AND booking_status = 'CONFIRMED'";
         try (Connection conn = DbContext.getConnection()) {
-            if (hasOtherOngoingShift(conn, caregiverId, bookingId)) {
-                return false;
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement psLock = conn.prepareStatement(lockCaregiverSql)) {
+                    psLock.setInt(1, caregiverId);
+                    psLock.executeQuery();
+                }
+                if (hasOtherOngoingShift(conn, caregiverId, bookingId)) {
+                    conn.rollback();
+                    return false;
+                }
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    setOptionalCoord(ps, 1, lat);
+                    setOptionalCoord(ps, 2, lng);
+                    ps.setInt(3, bookingId);
+                    ps.setInt(4, caregiverId);
+                    boolean ok = ps.executeUpdate() > 0;
+                    conn.commit();
+                    return ok;
+                }
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
             }
-            try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                setOptionalCoord(ps, 1, lat);
-                setOptionalCoord(ps, 2, lng);
-                ps.setInt(3, bookingId);
-                ps.setInt(4, caregiverId);
-                return ps.executeUpdate() > 0;
-            }
+        }
+    }
+
+    /**
+     * Rejects a pending remote check-in request when the caregiver has not actually arrived,
+     * returning the booking to {@code CONFIRMED}.
+     */
+    public boolean rejectRemoteCheckinByCustomer(int bookingId, int customerUserId) throws SQLException {
+        String sql = "UPDATE Bookings b "
+                + "LEFT JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
+                + "SET b.booking_status = 'CONFIRMED', b.checkin_lat = NULL, b.checkin_lng = NULL "
+                + "WHERE b.booking_id = ? "
+                + "  AND b.booking_status = 'CHECKIN_PENDING_OVERRIDE' "
+                + "  AND (b.creator_user_id = ? OR b.payer_user_id = ? OR r.elderly_user_id = ?)";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            ps.setInt(2, customerUserId);
+            ps.setInt(3, customerUserId);
+            ps.setInt(4, customerUserId);
+            return ps.executeUpdate() > 0;
         }
     }
 

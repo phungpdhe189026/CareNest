@@ -1,7 +1,8 @@
 -- ============================================================================
 -- CareNest - Smart Elderly Home Care Platform (Be-style On-Demand & Scheduled)
 -- MySQL 8.0 / 8.4 LTS Schema (UTF-8 / InnoDB)
--- Total Tables: 20
+-- Total Tables: 23
+-- Chạy toàn bộ file sẽ xóa dữ liệu cũ. Để nâng cấp kho thiết bị, xem phần cuối file.
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS carenest
@@ -12,11 +13,14 @@ USE carenest;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS DeviceOrders;
+DROP TABLE IF EXISTS Devices;
 DROP TABLE IF EXISTS Notifications;
 DROP TABLE IF EXISTS SupportTickets;
 DROP TABLE IF EXISTS SOSAlerts;
 DROP TABLE IF EXISTS DeviceTelemetry;
 DROP TABLE IF EXISTS Reviews;
+DROP TABLE IF EXISTS CaregiverShiftNotes;
 DROP TABLE IF EXISTS PostShiftReports;
 DROP TABLE IF EXISTS BookingChecklistResults;
 DROP TABLE IF EXISTS Payments;
@@ -29,6 +33,8 @@ DROP TABLE IF EXISTS Caregivers;
 DROP TABLE IF EXISTS FamilyLinkInvitations;
 DROP TABLE IF EXISTS HealthDailyNotes;
 DROP TABLE IF EXISTS HealthDailyLogs;
+DROP TABLE IF EXISTS MedicationIntakeLogs;
+DROP TABLE IF EXISTS MedicationReminders;
 DROP TABLE IF EXISTS CareRecipients;
 DROP TABLE IF EXISTS SystemRules;
 DROP TABLE IF EXISTS Users;
@@ -168,6 +174,54 @@ CREATE TABLE HealthDailyNotes (
         FOREIGN KEY (family_user_id) REFERENCES Users(user_id)
         ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT uq_health_daily_note_recipient_family_date UNIQUE (recipient_id, family_user_id, note_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- MEDICATION REMINDERS (2 tables)
+-- ============================================================================
+
+CREATE TABLE MedicationReminders (
+    reminder_id          INT AUTO_INCREMENT PRIMARY KEY,
+    recipient_id         INT NOT NULL,
+    created_by_user_id   INT NOT NULL,
+    medication_name      VARCHAR(150) NOT NULL,
+    dosage_instruction   VARCHAR(255) NOT NULL,
+    reminder_time        TIME NOT NULL,
+    start_date           DATE NOT NULL,
+    end_date             DATE NULL,
+    note                 VARCHAR(500) NULL,
+    is_active            TINYINT(1) NOT NULL DEFAULT 1,
+    created_at           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_medication_reminder_recipient
+        FOREIGN KEY (recipient_id) REFERENCES CareRecipients(recipient_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_medication_reminder_creator
+        FOREIGN KEY (created_by_user_id) REFERENCES Users(user_id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT chk_medication_reminder_dates
+        CHECK (end_date IS NULL OR end_date >= start_date),
+    INDEX idx_medication_reminder_recipient_active (recipient_id, is_active, reminder_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE MedicationIntakeLogs (
+    intake_log_id       INT AUTO_INCREMENT PRIMARY KEY,
+    reminder_id         INT NOT NULL,
+    scheduled_date      DATE NOT NULL,
+    status              VARCHAR(10) NOT NULL,
+    recorded_by_user_id INT NOT NULL,
+    recorded_at         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_medication_intake_reminder
+        FOREIGN KEY (reminder_id) REFERENCES MedicationReminders(reminder_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_medication_intake_user
+        FOREIGN KEY (recorded_by_user_id) REFERENCES Users(user_id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT uq_medication_intake_day UNIQUE (reminder_id, scheduled_date),
+    CONSTRAINT chk_medication_intake_status
+        CHECK (status IN ('TAKEN', 'SKIPPED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
@@ -433,6 +487,20 @@ CREATE TABLE PostShiftReports (
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE CaregiverShiftNotes (
+    booking_id   INT           PRIMARY KEY,
+    caregiver_id INT           NOT NULL,
+    note_text    VARCHAR(2000) NOT NULL,
+    updated_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_caregiver_shift_note_booking
+        FOREIGN KEY (booking_id) REFERENCES Bookings(booking_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_caregiver_shift_note_caregiver
+        FOREIGN KEY (caregiver_id) REFERENCES Caregivers(caregiver_id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE Reviews (
     review_id            INT           AUTO_INCREMENT PRIMARY KEY,
     booking_id           INT           NOT NULL UNIQUE,
@@ -556,6 +624,105 @@ CREATE TABLE Notifications (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
+-- CLUSTER 5: DEVICE INVENTORY & SALES (2 tables)
+-- ============================================================================
+
+CREATE TABLE Devices (
+    device_id       INT            AUTO_INCREMENT PRIMARY KEY,
+    device_code     VARCHAR(50)    NOT NULL UNIQUE,
+    device_name     VARCHAR(100)   NOT NULL,
+    model           VARCHAR(100)   NOT NULL,
+    sale_price      DECIMAL(12,2)  NOT NULL,
+    status          VARCHAR(20)    NOT NULL DEFAULT 'AVAILABLE',
+    import_date     DATE           NOT NULL DEFAULT (CURRENT_DATE),
+    created_by      INT            NOT NULL,
+    notes           TEXT           NULL,
+    created_at      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_devices_created_by
+        FOREIGN KEY (created_by) REFERENCES Users(user_id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT chk_devices_identity
+        CHECK (CHAR_LENGTH(TRIM(device_code)) > 0
+           AND CHAR_LENGTH(TRIM(device_name)) > 0 AND CHAR_LENGTH(TRIM(model)) > 0),
+    CONSTRAINT chk_devices_sale_price
+        CHECK (sale_price > 0),
+    CONSTRAINT chk_devices_status
+        CHECK (status IN ('AVAILABLE', 'RESERVED', 'SOLD', 'MAINTENANCE', 'DAMAGED', 'RETIRED')),
+
+    INDEX idx_devices_stock (status, model, sale_price)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE DeviceOrders (
+    device_order_id  INT            AUTO_INCREMENT PRIMARY KEY,
+    order_code       VARCHAR(30)    NOT NULL UNIQUE,
+    customer_id      INT            NOT NULL,
+    device_id        INT            NULL,
+    staff_id         INT            NULL,
+    device_name      VARCHAR(100)   NOT NULL,
+    model            VARCHAR(100)   NOT NULL,
+    total_amount     DECIMAL(12,2)  NOT NULL,
+    receiver_name    VARCHAR(100)   NOT NULL,
+    receiver_phone   VARCHAR(20)    NOT NULL,
+    delivery_address VARCHAR(255)   NOT NULL,
+    order_status     VARCHAR(20)    NOT NULL DEFAULT 'PENDING',
+    payment_method   VARCHAR(20)    NOT NULL DEFAULT 'COD',
+    payment_status   VARCHAR(25)    NOT NULL DEFAULT 'UNPAID',
+    paid_at          DATETIME       NULL,
+    note             TEXT           NULL,
+    created_at       DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at       DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    delivered_at     DATETIME       NULL,
+
+    -- Cancelled orders release the device. Delivered orders keep it locked.
+    locked_device_id INT GENERATED ALWAYS AS (
+        CASE WHEN order_status IN ('CONFIRMED', 'SHIPPING', 'DELIVERED')
+             THEN device_id ELSE NULL END
+    ) VIRTUAL,
+    UNIQUE KEY uq_device_orders_locked_device (locked_device_id),
+
+    CONSTRAINT fk_device_orders_customer
+        FOREIGN KEY (customer_id) REFERENCES Users(user_id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_device_orders_device
+        FOREIGN KEY (device_id) REFERENCES Devices(device_id),
+    CONSTRAINT fk_device_orders_staff
+        FOREIGN KEY (staff_id) REFERENCES Users(user_id),
+
+    CONSTRAINT chk_device_orders_details
+        CHECK (CHAR_LENGTH(TRIM(order_code)) > 0 AND CHAR_LENGTH(TRIM(device_name)) > 0
+           AND CHAR_LENGTH(TRIM(model)) > 0 AND CHAR_LENGTH(TRIM(receiver_name)) > 0
+           AND CHAR_LENGTH(TRIM(receiver_phone)) > 0 AND CHAR_LENGTH(TRIM(delivery_address)) > 0),
+    CONSTRAINT chk_device_orders_amount
+        CHECK (total_amount > 0),
+    CONSTRAINT chk_device_orders_status
+        CHECK (order_status IN ('PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED', 'CANCELLED', 'REJECTED')),
+    CONSTRAINT chk_device_orders_assignment
+        CHECK ((order_status IN ('PENDING', 'REJECTED') AND device_id IS NULL)
+            OR (order_status IN ('CONFIRMED', 'SHIPPING', 'DELIVERED')
+                AND device_id IS NOT NULL AND staff_id IS NOT NULL)
+            OR order_status = 'CANCELLED'),
+    CONSTRAINT chk_device_orders_method
+        CHECK (payment_method IN ('COD', 'BANK_TRANSFER')),
+    CONSTRAINT chk_device_orders_payment
+        CHECK ((payment_status = 'UNPAID' AND paid_at IS NULL)
+            OR (payment_status = 'PAID' AND paid_at IS NOT NULL
+                AND order_status NOT IN ('CANCELLED', 'REJECTED'))
+            OR (payment_status IN ('REFUND_REQUIRED', 'REFUNDED_EXTERNAL')
+                AND paid_at IS NOT NULL AND order_status IN ('CANCELLED', 'REJECTED'))),
+    CONSTRAINT chk_device_orders_delivery
+        CHECK ((order_status = 'DELIVERED' AND delivered_at IS NOT NULL
+                AND delivered_at >= created_at AND payment_status = 'PAID')
+            OR (order_status <> 'DELIVERED' AND delivered_at IS NULL)),
+
+    INDEX idx_device_orders_customer (customer_id, created_at),
+    INDEX idx_device_orders_queue (order_status, created_at),
+    INDEX idx_device_orders_device (device_id, order_status),
+    INDEX idx_device_orders_staff (staff_id, order_status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
 -- PERFORMANCE INDEXES
 -- ============================================================================
 CREATE INDEX idx_bookings_schedule ON Bookings(caregiver_id, booking_status, start_time, end_time);
@@ -588,3 +755,49 @@ INSERT INTO SystemRules (rule_key, rule_value, description) VALUES
 ('SOS_ELDERLY_TIMEOUT_SEC',   '300',  'Thoi gian cho Elderly xac nhan I am Okay truoc khi bao Family (giay)'),
 ('SOS_FAMILY_TIMEOUT_SEC',    '180',  'Thoi gian cho Family kiem tra truoc khi day len Staff (giay)'),
 ('TREND_CONSECUTIVE_REPORTS', '3',    'So ca bao cao bat thuong lien tiep de canh bao xu huong suc khoe');
+
+-- ============================================================================
+-- NÂNG CẤP KHO THIẾT BỊ TRÊN DATABASE CŨ
+-- Chỉ áp dụng một lần nếu bảng Devices còn cột serial_number.
+-- Tạm dừng nhập kho. Chỉ chọn và chạy từ USE carenest đến UNLOCK TABLES
+-- trong khối bên dưới. Dừng nếu có lỗi SQL. Không chạy phần tạo lại bảng ở trên.
+-- ============================================================================
+/*
+USE carenest;
+
+-- Keep a permanent copy independent of later device changes.
+CREATE TABLE DeviceSerialBackup_20261215 (
+    device_id INT NOT NULL PRIMARY KEY,
+    device_code VARCHAR(50) NOT NULL,
+    serial_number VARCHAR(100) NOT NULL,
+    backed_up_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+LOCK TABLES Devices WRITE, DeviceSerialBackup_20261215 WRITE;
+INSERT INTO DeviceSerialBackup_20261215 (device_id, device_code, serial_number)
+SELECT device_id, device_code, serial_number FROM Devices;
+
+-- Compare every source row to its backup before removing the original column.
+SET @missing_devices = NULL;
+SELECT COUNT(*) INTO @missing_devices
+FROM Devices
+LEFT JOIN DeviceSerialBackup_20261215
+    ON DeviceSerialBackup_20261215.device_id = Devices.device_id
+    AND CAST(DeviceSerialBackup_20261215.device_code AS BINARY) = CAST(Devices.device_code AS BINARY)
+    AND CAST(DeviceSerialBackup_20261215.serial_number AS BINARY) = CAST(Devices.serial_number AS BINARY)
+WHERE DeviceSerialBackup_20261215.device_id IS NULL;
+
+SET @device_migration = IF(@missing_devices = 0,
+    'ALTER TABLE Devices
+        DROP CHECK chk_devices_identity,
+        DROP COLUMN serial_number,
+        ADD CONSTRAINT chk_devices_identity CHECK (
+            CHAR_LENGTH(TRIM(device_code)) > 0 AND CHAR_LENGTH(TRIM(device_name)) > 0
+            AND CHAR_LENGTH(TRIM(model)) > 0
+        )',
+    'SELECT ''Migration stopped. Check the device backup before retrying.'' AS migration_error');
+PREPARE migrate_devices FROM @device_migration;
+EXECUTE migrate_devices;
+DEALLOCATE PREPARE migrate_devices;
+UNLOCK TABLES;
+*/

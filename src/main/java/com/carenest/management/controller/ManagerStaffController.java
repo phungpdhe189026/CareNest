@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -34,6 +35,7 @@ public class ManagerStaffController extends HttpServlet {
             session.setAttribute("staffCsrfToken", UUID.randomUUID().toString());
         }
         request.setAttribute("activeTab", "staff");
+        request.setAttribute("staffDateFormatter", DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         request.setAttribute("staffSearch", value(request, "q"));
         String filter = value(request, "status");
         if (!StaffManagementService.isValidStatus(filter)) filter = "";
@@ -43,12 +45,14 @@ public class ManagerStaffController extends HttpServlet {
             session.removeAttribute(key);
         }
         try {
+            request.setAttribute("staffCounts", dao.getStaffCounts());
             request.setAttribute("staffMembers", dao.findStaff(value(request, "q"), filter));
             String selected = value(request, "staffId");
-            if (!selected.isEmpty()) {
+            String mode = value(request, "mode");
+            if (!selected.isEmpty() && ("edit".equals(mode) || "status".equals(mode))) {
                 User staff = service.requireStaff(parseId(selected));
                 request.setAttribute("selectedStaff", staff);
-                request.setAttribute("staffEditing", "edit".equals(request.getParameter("mode")));
+                request.setAttribute("staffEditing", "edit".equals(mode));
             }
         } catch (IllegalArgumentException ex) {
             request.setAttribute("staffError", ex.getMessage());

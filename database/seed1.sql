@@ -248,3 +248,56 @@ SELECT 'CN-CANC-003', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.serv
 FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_type = 'Trông nom ca đêm' JOIN Users cg ON cg.phone = '0901000008'
 WHERE u.phone = '0901000014' LIMIT 1;
 
+-- 8. Sample Completed Bookings & Reviews (Dữ liệu mẫu Báo cáo & Đánh giá)
+INSERT IGNORE INTO Bookings (
+    booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id,
+    caregiver_id, start_time, end_time, checkin_time, checkout_time,
+    pickup_address, pickup_lat, pickup_lng,
+    total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status
+)
+SELECT
+    'CN-REV-001', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id,
+    cg.user_id, DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 2 DAY), INTERVAL s.duration_hours HOUR),
+    DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 2 DAY), INTERVAL s.duration_hours HOUR),
+    cr.address, cr.lat, cr.lng,
+    s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'COMPLETED'
+FROM Users u
+JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id
+JOIN Services s ON s.is_active = 1
+JOIN Users cg ON cg.phone = '0901000003'
+WHERE u.phone = '0901000004'
+LIMIT 1;
+
+INSERT IGNORE INTO Bookings (
+    booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id,
+    caregiver_id, start_time, end_time, checkin_time, checkout_time,
+    pickup_address, pickup_lat, pickup_lng,
+    total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status
+)
+SELECT
+    'CN-REV-002', 'INSTANT', u.user_id, u.user_id, cr.recipient_id, s.service_id,
+    cg.user_id, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 1 DAY), INTERVAL s.duration_hours HOUR),
+    DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 1 DAY), INTERVAL s.duration_hours HOUR),
+    cr.address, cr.lat, cr.lng,
+    s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'COMPLETED'
+FROM Users u
+JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id
+JOIN Services s ON s.is_active = 1
+JOIN Users cg ON cg.phone = '0901000006'
+WHERE u.phone = '0901000005'
+LIMIT 1;
+
+INSERT IGNORE INTO Reviews (booking_id, customer_user_id, caregiver_id, rating, comment)
+SELECT b.booking_id, b.creator_user_id, b.caregiver_id, 2,
+       'Điều dưỡng đến trễ khoảng 20 phút so với giờ hẹn, tuy nhiên thái độ chăm sóc vẫn nhẹ nhàng.'
+FROM Bookings b
+WHERE b.booking_code = 'CN-REV-001' AND b.caregiver_id IS NOT NULL;
+
+INSERT IGNORE INTO Reviews (booking_id, customer_user_id, caregiver_id, rating, comment, staff_reply, replied_by_staff_id, replied_at)
+SELECT b.booking_id, b.creator_user_id, b.caregiver_id, 5,
+       'Chăm sóc rất chu đáo, hướng dẫn tập vận động nhẹ nhàng, gia đình rất hài lòng.',
+       'AnTâmCare cảm ơn gia đình đã tin tưởng và gửi đánh giá tích cực!',
+       stf.user_id, NOW()
+FROM Bookings b
+JOIN Users stf ON stf.phone = '0901000002'
+WHERE b.booking_code = 'CN-REV-002' AND b.caregiver_id IS NOT NULL;

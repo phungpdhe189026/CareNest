@@ -64,7 +64,7 @@ CONFIRMED
 
 ## 3. Hiện trạng dự án & Thành phần dư cần lưu ý
 
-- **Đã chạy thật với DB:** Auth & Profile, Đặt ngay / Đặt trước (`BookingController`), Thanh toán VNPAY & Pay Later (`PostPaymentController` — còn thiếu check quyền sở hữu/trạng thái ở `VnpayCreateController`, IPv4 loopback, `FAMILY_PAY` và màn lịch sử `Payments`), Chợ đơn & Vòng đời Ca làm (`ShiftDAO`), Hồ sơ sức khỏe (`HealthProfileController`), Nhật ký & Ghi chú (`HealthDailyLogController`), Kết nối gia đình (`FamilyLinkInvitationController`), Quản lý Caregiver / Staff / Dịch vụ (`ManagerCaregiverController`, `ManagerStaffController`, `ManagerServiceController`), Giám sát ca live (`/manager/shifts`), Quy tắc sức khỏe (`/manager/rules`), Xử lý sự cố Staff (`/staff/incidents`).
+- **Đã chạy thật với DB:** Auth & Profile, Đặt ngay / Đặt trước (`BookingController`), Thanh toán VNPAY & Pay Later (`PostPaymentController` — còn thiếu check quyền sở hữu/trạng thái ở `VnpayCreateController`, IPv4 loopback, `FAMILY_PAY` và màn lịch sử `Payments`), Chợ đơn & Vòng đời Ca làm (`ShiftDAO`), Hồ sơ sức khỏe (`HealthProfileController`), Lịch nhắc thuốc (`MedicationReminderController`), Kết nối gia đình (`FamilyLinkInvitationController`), Quản lý Caregiver / Staff / Dịch vụ (`ManagerCaregiverController`, `ManagerStaffController`, `ManagerServiceController`), Giám sát ca live (`/manager/shifts`), Quy tắc sức khỏe (`/manager/rules`), Xử lý sự cố Staff (`/staff/incidents`).
 - **Màn hình đang là giao diện tĩnh (Stub):** `elderly/smartwatch.jsp`, `staff/sos.jsp`, `staff/reviews.jsp`, `manager/reports.jsp`.
 - **Thành phần bị thừa / cần dọn hoặc nâng cấp:**
   - `customer/booking-detail.jsp` (không còn controller forward tới) và `customer/booking-payment.jsp` (dư từ luồng chọn PTTT 2 bước cũ).
@@ -83,7 +83,7 @@ CONFIRMED
 | :--- | :--- | :---: | :---: | :--- |
 | **Phan Đình Phùng** | Auth, Profile, Check-in GPS (EVV) & Smartwatch IoT / SOS | **7** | 4 | 3 (`checkin`, `smartwatch + ESP32`, `family/sos` hoặc `notifications`) |
 | **Quyết Tiến** | Quản lý Caregiver/Dịch vụ, Booking Platform, Thanh toán & Sự cố | **7** | 6 | 1 (`customer/payments` + hoàn thiện bảo mật VNPAY / `FAMILY_PAY`) |
-| **Đan Trường** | Hồ sơ Sức khỏe, Nhật ký Sinh hoạt, Mạng lưới Gia đình & Người phụ thuộc | **6** | 5 | 1 (`family/recipients` + mở rộng U/D bệnh án/ghi chú) |
+| **Đan Trường** | Hồ sơ Sức khỏe, Lịch nhắc thuốc, Mạng lưới Gia đình & Người phụ thuộc | **6** | 5 | 1 (`family/recipients` + mở rộng U/D hồ sơ người phụ thuộc) |
 | **Khoa Đặng** | Quản lý Staff, CCHN Caregiver, Cấu hình Rules, Quy trình SOP & Hồ sơ Caregiver | **6** | 3 | 3 (`ServiceSOPSteps`, `caregiver/checklist`, `caregiver/earnings-profile`) |
 | **Vũ Văn Huy** | Giám sát Ca Live, Báo cáo Thống kê, SOS/Review Staff & Khiếu nại | **6** | 2 | 4 (làm thật `reports`, `staff/sos`, `staff/reviews`, `customer/tickets`) |
 
@@ -120,16 +120,15 @@ CONFIRMED
 
 ---
 
-#### 3. Đan Trường (`TruongND`) — Hồ sơ Sức khỏe, Nhật ký & Mạng lưới Gia đình (6 màn hình)
+#### 3. Đan Trường (`TruongND`) — Hồ sơ Sức khỏe, Lịch nhắc thuốc & Mạng lưới Gia đình (6 màn hình)
 
 | # | Tên màn hình | Route / Controller | JSP | Bảng DB | CRUD | Trạng thái |
 | :-: | :--- | :--- | :--- | :--- | :---: | :--- |
 | 1 | Hồ sơ Sức khỏe & Biểu mẫu Khám chi tiết | `/customer/health` (`HealthProfileController`) | `customer/health.jsp` | `CareRecipients` (`medical_examination_json`) | **C, R, U, D** | **Đã có** |
 | 2 | Điều dưỡng Xem Hồ sơ Bệnh án & Ghi chú ca | `/caregiver/health-profile` (`HealthProfileController`) | `caregiver/health-profile.jsp` | `CareRecipients`, `Bookings` | **R** *(+ **U**)* | **Đã có Read** *(bổ sung cập nhật ghi chú ngắn trong ca)* |
-| 3 | Nhật ký Sinh hoạt Hằng ngày | `/customer/health-diary` (`HealthDailyLogController`) | `customer/health-diary.jsp` | `HealthDailyLogs` | **C, R, U** *(+ **D**)* | **Đã có C/R/U** *(bổ sung D xóa log nhập nhầm)* |
-| 4 | Ghi chú Chăm sóc của Gia đình theo ngày | `/customer/health-diary` (`HealthDailyNoteDAO`) | `customer/health-diary.jsp` | `HealthDailyNotes` | **C, R, U** *(+ **D**)* | **Đã có C/R/U** *(bổ sung D xóa ghi chú)* |
-| 5 | Mời & Quản lý Kết nối Người thân (`FAMILY`) | `/family/links` (`FamilyLinkInvitationController`) | `family/links.jsp` | `FamilyLinkInvitations`, `CareRecipients` | **C, R, U, D** | **Đã có** |
-| 6 | **Phản hồi Lời mời (`ELDERLY`) & Quản lý Người phụ thuộc (`FAMILY`)** | `/elderly/links` + `/family/recipients` *(mới)* | `elderly/links.jsp`, `family/recipients.jsp` *(mới)* | `FamilyLinkInvitations`, `CareRecipients` | **C, R, U, D** | **Đã có `/elderly/links`** — *bổ sung `/family/recipients` quản lý nhiều hồ sơ phụ thuộc & tọa độ `lat/lng`* |
+| 3 | Lịch nhắc uống thuốc | `/customer/medications` (`MedicationReminderController`) | `customer/medications.jsp` | `MedicationReminders`, `MedicationIntakeLogs` | **C, R, U, D** | **Đã có** |
+| 4 | Mời & Quản lý Kết nối Người thân (`FAMILY`) | `/family/links` (`FamilyLinkInvitationController`) | `family/links.jsp` | `FamilyLinkInvitations`, `CareRecipients` | **C, R, U, D** | **Đã có** |
+| 5 | **Phản hồi Lời mời (`ELDERLY`) & Quản lý Người phụ thuộc (`FAMILY`)** | `/elderly/links` + `/family/recipients` *(mới)* | `elderly/links.jsp`, `family/recipients.jsp` *(mới)* | `FamilyLinkInvitations`, `CareRecipients` | **C, R, U, D** | **Đã có `/elderly/links`** — *bổ sung `/family/recipients` quản lý nhiều hồ sơ phụ thuộc & tọa độ `lat/lng`* |
 
 ---
 

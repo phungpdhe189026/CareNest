@@ -66,6 +66,49 @@
         </form>
       </div>
 
+      <c:if test="${isElderlyProfile}">
+        <section class="md:col-span-2 bg-white rounded-2xl p-6 border border-slate-200 shadow-xs">
+          <div class="mb-4">
+            <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-address-card text-brand-600"></i> Thông tin hành chính
+            </h2>
+            <p class="text-sm text-slate-500 mt-1">CCCD và thông tin cá nhân dùng trong hồ sơ của bạn.</p>
+          </div>
+          <c:choose>
+            <c:when test="${empty personalHealthProfile}">
+              <p class="text-sm text-slate-600">Bạn cần tạo Hồ sơ sức khỏe trước khi nhập thông tin hành chính.</p>
+              <a href="${pageContext.request.contextPath}/customer/health?action=new" class="inline-flex mt-3 px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold">Tạo hồ sơ sức khỏe</a>
+            </c:when>
+            <c:otherwise>
+              <c:if test="${param.healthIdentitySaved == '1'}">
+                <div class="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">Đã lưu thông tin hành chính.</div>
+              </c:if>
+              <c:if test="${not empty healthIdentityError}">
+                <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm"><c:out value="${healthIdentityError}" /></div>
+              </c:if>
+              <form action="${pageContext.request.contextPath}/profile" method="post" class="space-y-4">
+                <input type="hidden" name="action" value="updateHealthIdentity">
+                <div class="grid sm:grid-cols-2 gap-4">
+                  <label class="block text-sm font-semibold text-slate-700">Số CCCD / giấy tờ tùy thân
+                    <input name="identityNumber" maxlength="30" value="<c:out value='${personalHealthProfile.examination.identityNumber}'/>" class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm">
+                  </label>
+                  <label class="block text-sm font-semibold text-slate-700">Ngày cấp
+                    <input type="date" name="identityIssueDate" value="${personalHealthProfile.examination.identityIssueDate}" class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm">
+                  </label>
+                  <label class="block text-sm font-semibold text-slate-700">Nơi cấp
+                    <input name="identityIssuePlace" maxlength="150" value="<c:out value='${personalHealthProfile.examination.identityIssuePlace}'/>" class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm">
+                  </label>
+                  <label class="block text-sm font-semibold text-slate-700">Nghề nghiệp
+                    <input name="occupation" maxlength="100" value="<c:out value='${personalHealthProfile.examination.occupation}'/>" class="mt-1 w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm">
+                  </label>
+                </div>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold">Lưu thông tin hành chính</button>
+              </form>
+            </c:otherwise>
+          </c:choose>
+        </section>
+      </c:if>
+
       <!-- Change Password -->
       <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs">
         <h2 class="text-lg font-extrabold text-slate-900 mb-4 flex items-center gap-2">

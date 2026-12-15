@@ -39,7 +39,8 @@ public class NotificationServlet extends HttpServlet {
         try (PrintWriter out = response.getWriter()) {
             if ("STAFF".equals(role)) {
                 int pendingCount = countPendingIncidents();
-                out.write("{\"pendingIncidentsCount\":" + pendingCount + "}");
+                int pendingSosCount = countPendingStaffSos();
+                out.write("{\"pendingIncidentsCount\":" + pendingCount + ",\"pendingSosCount\":" + pendingSosCount + "}");
                 return;
             }
 
@@ -56,6 +57,7 @@ public class NotificationServlet extends HttpServlet {
                     sb.append("{\"message\":\"").append(escapeJson(it.message)).append("\",")
                       .append("\"timeLabel\":\"").append(escapeJson(it.timeLabel)).append("\",")
                       .append("\"group\":\"").append(escapeJson(it.group)).append("\",")
+                      .append("\"url\":\"").append(escapeJson(it.url)).append("\",")
                       .append("\"read\":").append(it.read).append("}");
                 }
                 sb.append("]}");
@@ -99,20 +101,54 @@ public class NotificationServlet extends HttpServlet {
         return 0;
     }
 
+    private int countPendingStaffSos() {
+        String sql = "SELECT COUNT(*) FROM SOSAlerts WHERE status = 'ESCALATED_STAFF'";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        } catch (Exception ignored) {
+        }
+        return 0;
+    }
+
     private List<NotifItem> loadCustomerNotifications(int customerId, LocalDateTime lastReadAt) {
         List<NotifItem> list = new ArrayList<>();
+        LocalDate today = LocalDate.now();
+        String dbNotiSql = "SELECT title, message, action_url, is_read, created_at FROM Notifications "
+                + "WHERE user_id = ? ORDER BY created_at DESC, notification_id DESC LIMIT 10";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(dbNotiSql)) {
+            ps.setInt(1, customerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String title = rs.getString("title");
+                    String body = rs.getString("message");
+                    String msg = (title != null && !title.isBlank()) ? (title + ": " + body) : body;
+                    Timestamp ts = rs.getTimestamp("created_at");
+                    LocalDateTime dt = ts != null ? ts.toLocalDateTime() : LocalDateTime.now();
+                    boolean isRead = rs.getBoolean("is_read");
+                    String url = rs.getString("action_url");
+                    String group = dt.toLocalDate().equals(today) ? "Hôm nay" : "Trước đó";
+                    list.add(new NotifItem(msg, formatTimeLabel(dt), group, url != null ? url : "/notifications", isRead));
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
         String sql = "SELECT b.booking_code, b.booking_status, b.cancel_reason, b.payment_status, "
                 + "COALESCE(b.cancelled_at, b.accepted_at, b.created_at) AS event_time "
                 + "FROM Bookings b "
                 + "WHERE (b.creator_user_id = ? OR b.payer_user_id = ?) "
                 + "  AND b.booking_status IN ('CANCELLED', 'CONFIRMED', 'IN_PROGRESS', 'CHECKIN_PENDING_OVERRIDE', 'COMPLETED') "
-                + "ORDER BY event_time DESC LIMIT 15";
+                + "ORDER BY event_time DESC LIMIT 10";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, customerId);
             ps.setInt(2, customerId);
             try (ResultSet rs = ps.executeQuery()) {
-                LocalDate today = LocalDate.now();
                 while (rs.next()) {
                     String code = rs.getString("booking_code");
                     String status = rs.getString("booking_status");
@@ -142,7 +178,7 @@ public class NotificationServlet extends HttpServlet {
 
                     boolean isRead = lastReadAt != null && !dt.isAfter(lastReadAt);
                     String group = dt.toLocalDate().equals(today) ? "Hôm nay" : "Trước đó";
-                    list.add(new NotifItem(msg, formatTimeLabel(dt), group, isRead));
+                    list.add(new NotifItem(msg, formatTimeLabel(dt), group, "/customer/appointments", isRead));
                 }
             }
         } catch (Exception ignored) {
@@ -168,12 +204,14 @@ public class NotificationServlet extends HttpServlet {
         final String message;
         final String timeLabel;
         final String group;
+        final String url;
         final boolean read;
 
-        NotifItem(String message, String timeLabel, String group, boolean read) {
+        NotifItem(String message, String timeLabel, String group, String url, boolean read) {
             this.message = message;
             this.timeLabel = timeLabel;
             this.group = group;
+            this.url = url;
             this.read = read;
         }
     }

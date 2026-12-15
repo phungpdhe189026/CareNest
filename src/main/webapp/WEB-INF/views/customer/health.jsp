@@ -5,6 +5,28 @@
 <html lang="vi">
 <head>
   <%@ include file="/WEB-INF/jspf/head.jspf" %>
+  <style>
+    .health-profile-card { border-left: 4px solid #0d9488; background: linear-gradient(135deg, #fff 0%, #f8fffe 100%); }
+    .health-profile-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+    .health-profile-overview p { min-width: 0; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; line-height: 1.55; overflow-wrap: anywhere; }
+    .health-profile-overview strong { display: block; margin-bottom: 3px; color: #64748b; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .035em; }
+    .health-details { border: 1px solid #dbeafe; border-radius: 16px; background: #f8fafc; overflow: hidden; }
+    .health-details summary { padding: 14px 16px; cursor: pointer; font-weight: 700; color: #0f766e; }
+    .health-details summary:hover { background: #f0fdfa; }
+    .health-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; padding: 0 14px 14px; }
+    .health-detail-grid p { padding: 10px 12px; border-radius: 10px; background: #fff; line-height: 1.55; overflow-wrap: anywhere; }
+    .health-edit-panel { border-top: 5px solid #0d9488; }
+    .health-form { display: grid; gap: 18px; }
+    .health-form > div.grid, .health-form > label.block { padding: 18px; border: 1px solid #e2e8f0; border-radius: 18px; background: #f8fafc; }
+    .health-form > section { padding: 20px; border: 1px solid #e2e8f0; border-radius: 18px; background: #fff; box-shadow: 0 2px 8px rgb(15 23 42 / 4%); }
+    .health-form > section h3 { padding-left: 12px; border-left: 4px solid #0d9488; font-size: 1.05rem; }
+    .health-form label { display: block; line-height: 1.5; }
+    .health-form input:not([type="hidden"]), .health-form select, .health-form textarea { min-height: 44px; border-color: #cbd5e1; background-color: #fff; transition: border-color .15s, box-shadow .15s; }
+    .health-form input:focus, .health-form select:focus, .health-form textarea:focus { border-color: #0d9488; outline: none; box-shadow: 0 0 0 3px rgb(13 148 136 / 14%); }
+    .health-form textarea { min-height: 88px; }
+    .health-form-actions { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: flex-end; gap: 10px; padding: 14px 0 2px; background: linear-gradient(180deg, rgb(255 255 255 / 0%), #fff 30%); }
+    @media (max-width: 640px) { .health-profile-overview { grid-template-columns: 1fr; } .health-detail-grid { grid-template-columns: 1fr; } }
+  </style>
 </head>
 <body class="min-h-screen flex flex-col ${sessionScope.easyMode ? 'easy-mode' : ''}">
   <%@ include file="/WEB-INF/jspf/navbar.jspf" %>
@@ -45,11 +67,11 @@
     </c:if>
 
     <c:if test="${not empty profile}">
-      <section class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-sm">
+      <section class="health-edit-panel bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-sm">
         <div class="flex items-start justify-between gap-3 mb-5">
           <div>
-            <h2 class="text-lg font-bold text-slate-900"><c:choose><c:when test="${editing}">Cập nhật hồ sơ</c:when><c:otherwise>Tạo hồ sơ sức khỏe</c:otherwise></c:choose></h2>
-            <p class="text-sm text-slate-500 mt-1">Các trường có dấu * là bắt buộc.</p>
+            <h2 class="text-xl font-extrabold text-slate-900"><c:choose><c:when test="${editing}">Cập nhật hồ sơ</c:when><c:otherwise>Tạo hồ sơ sức khỏe</c:otherwise></c:choose></h2>
+            <p class="text-sm text-slate-500 mt-1">Điền thông tin theo từng nhóm. Các trường có dấu * là bắt buộc.</p>
           </div>
           <a href="${pageContext.request.contextPath}/customer/health" class="text-sm font-semibold text-slate-500 hover:text-slate-800">Đóng</a>
         </div>
@@ -57,8 +79,10 @@
           <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"><c:out value="${formError}" /></div>
         </c:if>
         <%-- Form gửi dữ liệu về Controller; Controller tạo HealthProfileDTO rồi gọi Service. --%>
-        <form method="post" action="${pageContext.request.contextPath}/customer/health" class="space-y-5">
+        <form method="post" action="${pageContext.request.contextPath}/customer/health" class="health-form">
           <c:if test="${editing}"><input type="hidden" name="recipientId" value="${profile.recipientId}"></c:if>
+          <input type="hidden" name="lat" value="${profile.lat}">
+          <input type="hidden" name="lng" value="${profile.lng}">
           <div class="grid sm:grid-cols-2 gap-4">
             <label class="text-sm font-semibold text-slate-700">Họ và tên *
               <input name="fullName" maxlength="100" required value="<c:out value='${profile.fullName}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal" placeholder="Nguyễn Văn A">
@@ -103,21 +127,23 @@
 
           <%-- Phần hành chính và tiền sử theo mẫu giấy khám sức khỏe. --%>
           <section class="border-t border-slate-200 pt-5 space-y-4">
-            <h3 class="text-base font-bold text-slate-900">1. Thông tin hành chính & tiền sử</h3>
-            <div class="grid sm:grid-cols-2 gap-4">
-              <label class="text-sm font-semibold text-slate-700">Số CCCD / giấy tờ tùy thân
-                <input name="exam.identityNumber" maxlength="30" value="<c:out value='${profile.examination.identityNumber}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
-              </label>
-              <label class="text-sm font-semibold text-slate-700">Ngày cấp
-                <input type="date" name="exam.identityIssueDate" value="${profile.examination.identityIssueDate}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
-              </label>
-              <label class="text-sm font-semibold text-slate-700">Nơi cấp
-                <input name="exam.identityIssuePlace" maxlength="150" value="<c:out value='${profile.examination.identityIssuePlace}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
-              </label>
-              <label class="text-sm font-semibold text-slate-700">Nghề nghiệp
-                <input name="exam.occupation" maxlength="100" value="<c:out value='${profile.examination.occupation}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
-              </label>
-            </div>
+            <h3 class="text-base font-bold text-slate-900"><c:choose><c:when test="${isElderly}">1. Tiền sử sức khỏe</c:when><c:otherwise>1. Thông tin hành chính &amp; tiền sử</c:otherwise></c:choose></h3>
+            <c:if test="${not isElderly}">
+              <div class="grid sm:grid-cols-2 gap-4">
+                <label class="text-sm font-semibold text-slate-700">Số CCCD / giấy tờ tùy thân
+                  <input name="exam.identityNumber" maxlength="30" value="<c:out value='${profile.examination.identityNumber}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
+                </label>
+                <label class="text-sm font-semibold text-slate-700">Ngày cấp
+                  <input type="date" name="exam.identityIssueDate" value="${profile.examination.identityIssueDate}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
+                </label>
+                <label class="text-sm font-semibold text-slate-700">Nơi cấp
+                  <input name="exam.identityIssuePlace" maxlength="150" value="<c:out value='${profile.examination.identityIssuePlace}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
+                </label>
+                <label class="text-sm font-semibold text-slate-700">Nghề nghiệp
+                  <input name="exam.occupation" maxlength="100" value="<c:out value='${profile.examination.occupation}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
+                </label>
+              </div>
+            </c:if>
             <div class="grid sm:grid-cols-2 gap-4">
               <label class="text-sm font-semibold text-slate-700">Tiền sử bệnh gia đình
                 <textarea name="exam.familyHistory" rows="3" maxlength="4000" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal"><c:out value="${profile.examination.familyHistory}" /></textarea>
@@ -218,9 +244,9 @@
             </div>
           </section>
 
-          <div class="flex flex-wrap gap-3 pt-1">
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold"><i class="fa-solid fa-floppy-disk mr-1"></i>Lưu hồ sơ</button>
-            <a href="${pageContext.request.contextPath}/customer/health" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50">Hủy</a>
+          <div class="health-form-actions">
+            <a href="${pageContext.request.contextPath}/customer/health" class="px-5 py-3 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50">Hủy</a>
+            <button type="submit" class="px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold shadow-sm"><i class="fa-solid fa-floppy-disk mr-2"></i>Lưu hồ sơ</button>
           </div>
         </form>
       </section>
@@ -243,38 +269,43 @@
           </div>
         </c:when>
         <c:otherwise>
-          <div class="grid md:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 gap-5">
             <c:forEach var="item" items="${profiles}">
-              <article class="rounded-2xl border border-slate-200 p-5 space-y-3">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 class="text-base font-bold text-slate-900"><c:out value="${item.fullName}" /></h3>
+              <article class="health-profile-card rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                  <div class="flex items-center gap-4">
+                    <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-teal-700"><i class="fa-solid fa-user text-xl"></i></div>
+                    <div>
+                    <h3 class="text-xl font-extrabold text-slate-900"><c:out value="${item.fullName}" /></h3>
                     <p class="text-sm text-slate-500 mt-1">
                       <c:if test="${not empty item.dob}">Sinh ngày <c:out value="${item.dob}" /> · </c:if>
                       <c:choose><c:when test="${item.gender == 'MALE'}">Nam</c:when><c:when test="${item.gender == 'FEMALE'}">Nữ</c:when><c:when test="${item.gender == 'OTHER'}">Khác</c:when><c:otherwise>Chưa cập nhật</c:otherwise></c:choose>
                     </p>
+                    </div>
                   </div>
-                  <a href="${pageContext.request.contextPath}/customer/health?action=edit&amp;id=${item.recipientId}" class="shrink-0 px-3 py-2 rounded-lg bg-brand-50 text-brand-700 hover:bg-brand-100 text-sm font-semibold"><i class="fa-solid fa-pen mr-1"></i>Sửa</a>
+                  <a href="${pageContext.request.contextPath}/customer/health?action=edit&amp;id=${item.recipientId}" class="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 text-white hover:bg-brand-700 text-sm font-bold shadow-sm"><i class="fa-solid fa-pen"></i>Sửa hồ sơ</a>
                 </div>
-                <div class="text-sm text-slate-600 space-y-1.5">
-                  <p><strong>Địa chỉ:</strong> <c:out value="${item.address}" /></p>
-                  <c:if test="${not empty item.homePhone}"><p><strong>Điện thoại:</strong> <c:out value="${item.homePhone}" /></p></c:if>
-                  <p><strong>Bệnh nền:</strong> <c:out value="${not empty item.chronicConditions ? item.chronicConditions : 'Chưa cung cấp'}" /></p>
-                  <p><strong>Dị ứng:</strong> <c:out value="${not empty item.allergies ? item.allergies : 'Chưa cung cấp'}" /></p>
-                  <c:if test="${not empty item.healthNotes}"><p><strong>Ghi chú:</strong> <c:out value="${item.healthNotes}" /></p></c:if>
+                <div class="health-profile-overview text-sm text-slate-700">
+                  <p><strong>Địa chỉ</strong><c:out value="${not empty item.address ? item.address : 'Chưa cung cấp'}" /></p>
+                  <c:if test="${not empty item.homePhone}"><p><strong>Điện thoại</strong><c:out value="${item.homePhone}" /></p></c:if>
+                  <p><strong>Bệnh nền</strong><c:out value="${not empty item.chronicConditions ? item.chronicConditions : 'Chưa cung cấp'}" /></p>
+                  <p><strong>Dị ứng</strong><c:out value="${not empty item.allergies ? item.allergies : 'Chưa cung cấp'}" /></p>
+                  <c:if test="${not empty item.healthNotes}"><p><strong>Lưu ý sức khỏe</strong><c:out value="${item.healthNotes}" /></p></c:if>
                   <c:if test="${not empty item.nearestHospitalName}">
-                    <p><strong>Cơ sở y tế:</strong> <c:out value="${item.nearestHospitalName}" />
+                    <p><strong>Cơ sở y tế gần nhất</strong><c:out value="${item.nearestHospitalName}" />
                       <c:if test="${not empty item.nearestHospitalPhone}"> · <c:out value="${item.nearestHospitalPhone}" /></c:if>
                     </p>
                   </c:if>
                 </div>
                 <%-- Cho phép xem các thông tin khám chi tiết đã lưu mà không làm thẻ hồ sơ quá dài. --%>
-                <details class="border-t border-slate-200 pt-3">
+                <details class="health-details">
                   <summary class="cursor-pointer text-sm font-semibold text-brand-700">Xem chi tiết khám sức khỏe</summary>
-                  <div class="mt-3 text-sm text-slate-600 space-y-2">
-                    <c:if test="${not empty item.examination.identityNumber}"><p><strong>CCCD:</strong> <c:out value="${item.examination.identityNumber}" /></p></c:if>
-                    <c:if test="${not empty item.examination.identityIssueDate or not empty item.examination.identityIssuePlace or not empty item.examination.occupation}">
-                      <p><strong>Hành chính:</strong> Nơi cấp <c:out value="${item.examination.identityIssuePlace}" /> · Nghề nghiệp <c:out value="${item.examination.occupation}" /></p>
+                  <div class="health-detail-grid text-sm text-slate-600">
+                    <c:if test="${not isElderly}">
+                      <c:if test="${not empty item.examination.identityNumber}"><p><strong>CCCD:</strong> <c:out value="${item.examination.identityNumber}" /></p></c:if>
+                      <c:if test="${not empty item.examination.identityIssueDate or not empty item.examination.identityIssuePlace or not empty item.examination.occupation}">
+                        <p><strong>Hành chính:</strong> Ngày cấp <c:out value="${item.examination.identityIssueDate}" /> · Nơi cấp <c:out value="${item.examination.identityIssuePlace}" /> · Nghề nghiệp <c:out value="${item.examination.occupation}" /></p>
+                      </c:if>
                     </c:if>
                     <c:if test="${not empty item.examination.familyHistory}"><p><strong>Tiền sử gia đình:</strong> <c:out value="${item.examination.familyHistory}" /></p></c:if>
                     <c:if test="${not empty item.examination.personalHistory}"><p><strong>Tiền sử bản thân:</strong> <c:out value="${item.examination.personalHistory}" /></p></c:if>

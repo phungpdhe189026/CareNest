@@ -6,6 +6,9 @@ import com.carenest.auth.service.OtpDeliveryService;
 import com.carenest.common.entity.User;
 import com.carenest.common.util.PasswordUtil;
 import com.carenest.common.util.RememberMeUtil;
+import com.carenest.health.dto.HealthExaminationDTO;
+import com.carenest.health.dto.HealthProfileDTO;
+import com.carenest.health.service.HealthProfileService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -14,6 +17,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.List;
 
 /**
  * Manages authenticated user personal profile &amp; password changes (UC-03).
@@ -22,10 +26,26 @@ import java.sql.SQLException;
 public class ProfileController extends HttpServlet {
 
     private final AuthDAO authDAO = new AuthDAO();
+    // Service hồ sơ sức khỏe được dùng tại phần thông tin hành chính của ELDERLY.
+    private final HealthProfileService healthProfileService = new HealthProfileService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        // Trang tài khoản luôn hiển thị thông tin account; riêng ELDERLY
+        // được tải thêm CCCD/ngày cấp/nơi cấp/nghề nghiệp từ hồ sơ sức khỏe.
+        HttpSession session = request.getSession(false);
+        UserSessionDTO user = session == null ? null : (UserSessionDTO) session.getAttribute("currentUser");
+        boolean elderly = user != null && "ELDERLY".equalsIgnoreCase(user.getRole());
+        request.setAttribute("isElderlyProfile", elderly);
+        if (elderly) {
+            try {
+                List<HealthProfileDTO> profiles = healthProfileService.findProfiles(user.getUserId(), user.getRole());
+                request.setAttribute("personalHealthProfile", profiles.isEmpty() ? null : profiles.get(0));
+            } catch (SQLException e) {
+                throw new ServletException("Unable to load personal administrative information", e);
+            }
+        }
         request.getRequestDispatcher("/WEB-INF/views/common/profile.jsp").forward(request, response);
     }
 
@@ -40,11 +60,59 @@ public class ProfileController extends HttpServlet {
         }
 
         String action = request.getParameter("action");
-        if ("changePassword".equals(action)) {
+        // Chỉ action updateHealthIdentity thuộc phần hồ sơ sức khỏe của TruongND;
+        // các action cập nhật account và mật khẩu giữ nguyên luồng Auth hiện tại.
+        if ("updateHealthIdentity".equals(action)) {
+            handleUpdateHealthIdentity(request, response, sessionUser);
+        } else if ("changePassword".equals(action)) {
             handleChangePassword(request, response, session, sessionUser);
         } else {
             handleUpdateProfile(request, response, session, sessionUser);
         }
+    }
+
+    private void handleUpdateHealthIdentity(HttpServletRequest request, HttpServletResponse response,
+                                            UserSessionDTO sessionUser)
+            throws ServletException, IOException {
+        // Chặn FAMILY/các vai trò khác tự sửa thông tin hành chính của hồ sơ ELDERLY.
+        if (!"ELDERLY".equalsIgnoreCase(sessionUser.getRole())) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        try {
+            List<HealthProfileDTO> profiles = healthProfileService.findProfiles(
+                    sessionUser.getUserId(), sessionUser.getRole());
+            if (profiles.isEmpty()) {
+                response.sendRedirect(request.getContextPath() + "/customer/health?action=new");
+                return;
+            }
+            HealthProfileDTO profile = profiles.get(0);
+            // Cập nhật riêng các trường hành chính, giữ nguyên những dữ liệu sức khỏe khác.
+            HealthExaminationDTO examination = profile.getExamination();
+            examination.setIdentityNumber(trimToNull(request.getParameter("identityNumber")));
+            examination.setIdentityIssueDate(trimToNull(request.getParameter("identityIssueDate")));
+            examination.setIdentityIssuePlace(trimToNull(request.getParameter("identityIssuePlace")));
+            examination.setOccupation(trimToNull(request.getParameter("occupation")));
+
+            // Dùng lại Service hồ sơ để kiểm tra dữ liệu/quyền và lưu entity qua DAO.
+            String error = healthProfileService.save(profile, sessionUser.getUserId(), sessionUser.getRole(), true);
+            if (error != null) {
+                request.setAttribute("isElderlyProfile", true);
+                request.setAttribute("personalHealthProfile", profile);
+                request.setAttribute("healthIdentityError", error);
+                request.getRequestDispatcher("/WEB-INF/views/common/profile.jsp").forward(request, response);
+                return;
+            }
+            response.sendRedirect(request.getContextPath() + "/profile?healthIdentitySaved=1");
+        } catch (SQLException e) {
+            throw new ServletException("Unable to update personal administrative information", e);
+        }
+    }
+
+    private String trimToNull(String value) {
+        // Chuỗi trống lưu thành null để dữ liệu không chứa giá trị chỉ có khoảng trắng.
+        if (value == null || value.isBlank()) return null;
+        return value.trim();
     }
 
     private void handleUpdateProfile(HttpServletRequest request, HttpServletResponse response,

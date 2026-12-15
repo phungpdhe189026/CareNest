@@ -2,16 +2,23 @@ package com.carenest.health.dto;
 
 import java.io.Serializable;
 
-/** Các mục khám chi tiết bổ sung theo mẫu giấy khám sức khỏe được cung cấp. */
+/**
+ * DTO con chứa các mục của biểu mẫu khám sức khỏe chi tiết.
+ * Các giá trị được nhóm trong JSON của hồ sơ CareRecipient;
+ * dùng String cho ô nhập để giữ nguyên nội dung người dùng điền.
+ */
 public class HealthExaminationDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
+    // Hành chính trên phiếu khám.
     private String identityNumber;
     private String identityIssueDate;
     private String identityIssuePlace;
     private String occupation;
+    // Tiền sử, tình trạng bệnh hiện tại và thuốc đang sử dụng.
     private String familyHistory;
     private String personalHistory;
+    // Tình trạng tiêm chủng.
     private String vaccineBcg;
     private String vaccineDpt;
     private String vaccineMeasles;
@@ -20,11 +27,13 @@ public class HealthExaminationDTO implements Serializable {
     private String vaccineOther;
     private String currentIllness;
     private String currentMedications;
+    // Chỉ số khám thể lực.
     private String heightCm;
     private String weightKg;
     private String pulse;
     private String bloodPressure;
     private String physicalClassification;
+    // Kết quả khám lâm sàng theo từng nhóm chuyên khoa.
     private String cardiovascularExam;
     private String respiratoryExam;
     private String digestiveExam;
@@ -38,6 +47,7 @@ public class HealthExaminationDTO implements Serializable {
     private String entConditions;
     private String dentalExam;
     private String dentalConditions;
+    // Kết quả xét nghiệm, kết luận và thông tin buổi khám.
     private String laboratoryResults;
     private String overallConclusion;
     private String healthAdvice;

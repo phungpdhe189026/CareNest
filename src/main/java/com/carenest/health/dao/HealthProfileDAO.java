@@ -10,7 +10,11 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Tầng truy cập database của UC-05; các phương thức bên dưới làm việc với entity. */
+/**
+ * Tầng DAO của hồ sơ sức khỏe: chịu trách nhiệm chạy SQL và ánh xạ kết quả
+ * thành entity CareRecipient. Quyền sở hữu được đưa vào điều kiện SQL,
+ * không chỉ kiểm tra ở giao diện.
+ */
 public class HealthProfileDAO {
 
     // Lấy mọi hồ sơ của chủ tài khoản; cột sở hữu được chọn theo vai trò.
@@ -28,6 +32,75 @@ public class HealthProfileDAO {
         return recipients;
     }
 
+    public List<CareRecipient> findFamilyDependents(int familyUserId) throws SQLException {
+        // Chỉ lấy hồ sơ do tài khoản FAMILY tạo, chưa gắn với user ELDERLY.
+        String sql = "SELECT * FROM CareRecipients WHERE guardian_user_id = ? AND is_dependent = 1 "
+                + "AND elderly_user_id IS NULL ORDER BY full_name";
+        List<CareRecipient> recipients = new ArrayList<>();
+        try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, familyUserId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) recipients.add(mapRow(rs));
+            }
+        }
+        return recipients;
+    }
+
+    public CareRecipient findFamilyDependent(int recipientId, int familyUserId) throws SQLException {
+        // ID hồ sơ và ID người thân cùng xuất hiện trong WHERE để chặn truy cập chéo.
+        String sql = "SELECT * FROM CareRecipients WHERE recipient_id = ? AND guardian_user_id = ? "
+                + "AND is_dependent = 1 AND elderly_user_id IS NULL";
+        try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, recipientId);
+            ps.setInt(2, familyUserId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        }
+    }
+
+    /** Caregiver chỉ đọc hồ sơ của ca còn trong giai đoạn được chăm sóc. */
+    public CareRecipient findForAssignedCaregiver(int bookingId, int caregiverUserId) throws SQLException {
+        String sql = "SELECT r.* FROM Bookings b JOIN CareRecipients r ON r.recipient_id = b.recipient_id "
+                + "WHERE b.booking_id = ? AND b.caregiver_id = ? "
+                + "AND b.booking_status IN ('CONFIRMED', 'PENDING_PAYMENT', 'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS')";
+        try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            ps.setInt(2, caregiverUserId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        }
+    }
+
+    public boolean updateFamilyDependent(CareRecipient r, int familyUserId) throws SQLException {
+        // Chỉ cập nhật hồ sơ phụ thuộc thuộc FAMILY đang đăng nhập.
+        String sql = "UPDATE CareRecipients SET full_name = ?, dob = ?, gender = ?, chronic_conditions = ?, "
+                + "allergies = ?, health_notes = ?, medical_examination_json = ?, address = ?, lat = ?, lng = ?, "
+                + "home_phone = ?, nearest_hospital_name = ?, nearest_hospital_phone = ? "
+                + "WHERE recipient_id = ? AND guardian_user_id = ? AND is_dependent = 1 AND elderly_user_id IS NULL";
+        try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            setProfileFields(ps, r, 1);
+            ps.setInt(14, r.getRecipientId());
+            ps.setInt(15, familyUserId);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    public boolean deleteFamilyDependent(int recipientId, int familyUserId) throws SQLException {
+        // Chỉ xóa hồ sơ phụ thuộc không có booking hoặc cảnh báo SOS liên quan,
+        // nhằm tránh xóa dữ liệu đang được nghiệp vụ khác sử dụng.
+        String sql = "DELETE r FROM CareRecipients r WHERE r.recipient_id = ? AND r.guardian_user_id = ? "
+                + "AND r.is_dependent = 1 AND r.elderly_user_id IS NULL "
+                + "AND NOT EXISTS (SELECT 1 FROM Bookings b WHERE b.recipient_id = r.recipient_id) "
+                + "AND NOT EXISTS (SELECT 1 FROM SOSAlerts a WHERE a.recipient_id = r.recipient_id)";
+        try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, recipientId);
+            ps.setInt(2, familyUserId);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
     // Tìm hồ sơ theo ID và chủ sở hữu để ngăn sửa hồ sơ của tài khoản khác.
     public CareRecipient findByIdForOwner(int recipientId, int userId, String role) throws SQLException {
         String sql = "SELECT * FROM CareRecipients WHERE recipient_id = ? AND " + ownerColumn(role) + " = ?";
@@ -41,27 +114,13 @@ public class HealthProfileDAO {
         }
     }
 
-    // Dieu duong chi doc ho so neu booking do chinh tai khoan do phu trach va chua bi huy.
-    public CareRecipient findForAssignedCaregiver(int bookingId, int caregiverUserId) throws SQLException {
-        String sql = "SELECT r.* FROM Bookings b JOIN CareRecipients r ON r.recipient_id = b.recipient_id "
-                + "WHERE b.booking_id = ? AND b.caregiver_id = ? "
-                + "AND b.booking_status NOT IN ('CANCELLED', 'WAIT_REPORT', 'COMPLETED')";
-        try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, bookingId);
-            ps.setInt(2, caregiverUserId);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? mapRow(rs) : null;
-            }
-        }
-    }
-
     // Tạo hồ sơ mới và gắn trực tiếp với FAMILY hoặc ELDERLY đang đăng nhập.
     public boolean create(CareRecipient r, int userId, String role) throws SQLException {
+        // Cột chủ sở hữu do role quyết định; các giá trị còn lại được truyền an toàn qua dấu ?.
         String owner = ownerColumn(role);
         String sql = "INSERT INTO CareRecipients (" + owner + ", is_dependent, link_status, full_name, dob, gender, "
                 + "chronic_conditions, allergies, health_notes, medical_examination_json, address, lat, lng, home_phone, "
-                + "nearest_hospital_name, nearest_hospital_phone) VALUES (?, ?, 'NONE', ?, ?, ?, ?, ?, ?, ?, ?, "
-                + "10.7626220, 106.6601720, ?, ?, ?)";
+                + "nearest_hospital_name, nearest_hospital_phone) VALUES (?, ?, 'NONE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, userId);
@@ -73,21 +132,24 @@ public class HealthProfileDAO {
 
     // Cập nhật hồ sơ chỉ khi recipient_id và cột chủ sở hữu cùng khớp.
     public boolean update(CareRecipient r, int userId, String role) throws SQLException {
+        // Điều kiện recipient_id + owner đảm bảo người dùng chỉ sửa hồ sơ của mình.
         String sql = "UPDATE CareRecipients SET full_name = ?, dob = ?, gender = ?, chronic_conditions = ?, "
-                + "allergies = ?, health_notes = ?, medical_examination_json = ?, address = ?, home_phone = ?, "
-                + "nearest_hospital_name = ?, nearest_hospital_phone = ? WHERE recipient_id = ? AND "
+                + "allergies = ?, health_notes = ?, medical_examination_json = ?, address = ?, lat = ?, lng = ?, "
+                + "home_phone = ?, nearest_hospital_name = ?, nearest_hospital_phone = ? WHERE recipient_id = ? AND "
                 + ownerColumn(role) + " = ?";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             setProfileFields(ps, r, 1);
-            ps.setInt(12, r.getRecipientId());
-            ps.setInt(13, userId);
+            ps.setInt(14, r.getRecipientId());
+            ps.setInt(15, userId);
             return ps.executeUpdate() == 1;
         }
     }
 
     // Gán các trường hồ sơ vào PreparedStatement; start cho phép dùng chung create/update.
     private void setProfileFields(PreparedStatement ps, CareRecipient r, int start) throws SQLException {
+        // start cho phép dùng chung hàm gán dữ liệu cho INSERT và UPDATE,
+        // vì vị trí các dấu ? của hai câu SQL bắt đầu ở index khác nhau.
         ps.setString(start, r.getFullName());
         if (r.getDob() == null) ps.setNull(start + 1, java.sql.Types.DATE);
         else ps.setDate(start + 1, Date.valueOf(r.getDob()));
@@ -97,13 +159,16 @@ public class HealthProfileDAO {
         ps.setString(start + 5, r.getHealthNotes());
         ps.setString(start + 6, r.getMedicalExaminationJson());
         ps.setString(start + 7, r.getAddress());
-        ps.setString(start + 8, r.getHomePhone());
-        ps.setString(start + 9, r.getNearestHospitalName());
-        ps.setString(start + 10, r.getNearestHospitalPhone());
+        ps.setDouble(start + 8, r.getLat());
+        ps.setDouble(start + 9, r.getLng());
+        ps.setString(start + 10, r.getHomePhone());
+        ps.setString(start + 11, r.getNearestHospitalName());
+        ps.setString(start + 12, r.getNearestHospitalPhone());
     }
 
     // Chuyển một dòng CareRecipients trong ResultSet thành entity CareRecipient.
     private CareRecipient mapRow(ResultSet rs) throws SQLException {
+        // ResultSet dùng getInt nên cần kiểm tra wasNull cho các khóa ngoại nullable.
         CareRecipient r = new CareRecipient();
         r.setRecipientId(rs.getInt("recipient_id"));
         int elderlyId = rs.getInt("elderly_user_id");
@@ -121,6 +186,8 @@ public class HealthProfileDAO {
         r.setHealthNotes(rs.getString("health_notes"));
         r.setMedicalExaminationJson(rs.getString("medical_examination_json"));
         r.setAddress(rs.getString("address"));
+        r.setLat(rs.getDouble("lat"));
+        r.setLng(rs.getDouble("lng"));
         r.setHomePhone(rs.getString("home_phone"));
         r.setNearestHospitalName(rs.getString("nearest_hospital_name"));
         r.setNearestHospitalPhone(rs.getString("nearest_hospital_phone"));
@@ -129,6 +196,8 @@ public class HealthProfileDAO {
 
     // Chỉ cho phép tên cột thuộc chủ tài khoản; tránh nhận cột tùy ý từ request.
     private String ownerColumn(String role) {
+        // Tên cột không thể dùng dấu ? trong PreparedStatement,
+        // do đó chỉ chọn từ hai giá trị cố định sau khi kiểm tra role.
         if ("FAMILY".equalsIgnoreCase(role)) return "guardian_user_id";
         if ("ELDERLY".equalsIgnoreCase(role)) return "elderly_user_id";
         throw new IllegalArgumentException("Health profiles are only available to FAMILY and ELDERLY users.");

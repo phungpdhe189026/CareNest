@@ -13,7 +13,7 @@
     <!-- Header -->
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-extrabold text-slate-900">Quản lý Nhân viên đang trong ca làm việc (Online)</h1>
+        <h1 class="text-2xl font-extrabold text-slate-900">Quản lý nhân viên đang trong ca làm việc (Online)</h1>
         <p class="text-sm text-slate-500">
           Theo dõi trực tiếp các điều dưỡng đang thực hiện ca chăm sóc, thời gian Check-in, khách hàng và trạng thái hoạt động.
         </p>
@@ -211,7 +211,6 @@
                   <th class="px-6 py-3.5">Người cao tuổi &amp; Địa điểm</th>
                   <th class="px-6 py-3.5">Thời gian &amp; Check-in</th>
                   <th class="px-6 py-3.5">Trạng thái ca</th>
-                  <th class="px-6 py-3.5 text-right">Trạng thái nhận ca</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -278,23 +277,6 @@
                           <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">${s.bookingStatus}</span>
                         </c:otherwise>
                       </c:choose>
-                    </td>
-
-                    <td class="px-6 py-4 text-right whitespace-nowrap">
-                      <form action="${pageContext.request.contextPath}/manager/shifts" method="POST" class="inline">
-                        <input type="hidden" name="action" value="toggle_available" />
-                        <input type="hidden" name="caregiverId" value="${s.caregiverId}" />
-                        <input type="hidden" name="q" value="${q}" />
-                        <input type="hidden" name="status" value="${status}" />
-                        <input type="hidden" name="serviceType" value="${serviceType}" />
-                        <input type="hidden" name="availability" value="${availability}" />
-                        <input type="hidden" name="date" value="${date}" />
-                        <input type="hidden" name="sort" value="${sort}" />
-                        <button type="submit"
-                                class="px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${s.available ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'}">
-                          ${s.available ? 'Sẵn sàng' : 'Tạm nghỉ'}
-                        </button>
-                      </form>
                     </td>
                   </tr>
                 </c:forEach>

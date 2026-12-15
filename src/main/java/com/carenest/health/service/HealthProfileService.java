@@ -20,9 +20,11 @@ public class HealthProfileService {
     private final HealthProfileDAO profileDAO;
 
     public HealthProfileService() {
+        // Mặc định dùng DAO thật kết nối database của ứng dụng.
         this(new HealthProfileDAO());
     }
 
+    // Constructor package-private để có thể thay DAO khi cần kiểm thử ở cùng package.
     HealthProfileService(HealthProfileDAO profileDAO) {
         this.profileDAO = profileDAO;
     }
@@ -42,15 +44,63 @@ public class HealthProfileService {
         return profile == null ? null : HealthProfileDTO.fromEntity(profile);
     }
 
-    /** Dieu duong chi doc ho so day du cua nguoi duoc cham soc trong booking duoc phan cong. */
+    /** Lấy hồ sơ phụ thuộc do tài khoản FAMILY hiện tại quản lý. */
+    public List<HealthProfileDTO> findFamilyDependents(int familyUserId, String role) throws SQLException {
+        requireFamilyRole(role);
+        return profileDAO.findFamilyDependents(familyUserId).stream().map(HealthProfileDTO::fromEntity).toList();
+    }
+
+    /** Tìm một hồ sơ phụ thuộc và xác minh nó thuộc đúng tài khoản FAMILY. */
+    public HealthProfileDTO findFamilyDependent(int recipientId, int familyUserId, String role) throws SQLException {
+        requireFamilyRole(role);
+        CareRecipient profile = profileDAO.findFamilyDependent(recipientId, familyUserId);
+        return profile == null ? null : HealthProfileDTO.fromEntity(profile);
+    }
+
+    /**
+     * Tạo hoặc cập nhật hồ sơ người phụ thuộc.
+     * Khi sửa, giữ nguyên bệnh án chi tiết để form quản lý phụ thuộc
+     * không ghi đè những phần không có trong form.
+     */
+    public String saveFamilyDependent(HealthProfileDTO dto, int familyUserId, String role, boolean editing)
+            throws SQLException {
+        requireFamilyRole(role);
+        String error = validate(dto);
+        if (error != null) return error;
+        CareRecipient entity = dto.toEntity();
+        if (editing) {
+            CareRecipient existing = profileDAO.findFamilyDependent(entity.getRecipientId(), familyUserId);
+            if (existing == null) {
+                return "Không tìm thấy hồ sơ người phụ thuộc.";
+            }
+            // Form quản lý người phụ thuộc chỉ sửa thông tin cơ bản/toạ độ; giữ nguyên bệnh án chi tiết đã lưu.
+            entity.setMedicalExaminationJson(existing.getMedicalExaminationJson());
+            entity.setNearestHospitalName(existing.getNearestHospitalName());
+            entity.setNearestHospitalPhone(existing.getNearestHospitalPhone());
+            return profileDAO.updateFamilyDependent(entity, familyUserId)
+                    ? null : "Không thể cập nhật hồ sơ. Vui lòng tải lại trang.";
+        }
+        return profileDAO.create(entity, familyUserId, role)
+                ? null : "Không thể thêm hồ sơ người phụ thuộc.";
+    }
+
+    /** Xóa hồ sơ phụ thuộc nếu DAO xác nhận hồ sơ thuộc FAMILY và không còn được sử dụng. */
+    public boolean deleteFamilyDependent(int recipientId, int familyUserId, String role) throws SQLException {
+        requireFamilyRole(role);
+        return recipientId > 0 && profileDAO.deleteFamilyDependent(recipientId, familyUserId);
+    }
+
+    /**
+     * Tải hồ sơ cho điều dưỡng dựa trên booking và caregiver đang đăng nhập.
+     * DAO chỉ trả hồ sơ nếu booking đang ở trạng thái cho phép xem.
+     */
     public HealthProfileDTO findForAssignedCaregiver(int bookingId, int caregiverUserId, String role)
             throws SQLException {
         if (!"CAREGIVER".equalsIgnoreCase(role)) {
-            throw new IllegalArgumentException("Only caregivers may use the assigned-care health view.");
+            throw new IllegalArgumentException("Only caregivers may view assigned-care health profiles.");
         }
-        if (bookingId < 1 || caregiverUserId < 1) return null;
-        CareRecipient recipient = profileDAO.findForAssignedCaregiver(bookingId, caregiverUserId);
-        return recipient == null ? null : HealthProfileDTO.fromEntity(recipient);
+        CareRecipient profile = profileDAO.findForAssignedCaregiver(bookingId, caregiverUserId);
+        return profile == null ? null : HealthProfileDTO.fromEntity(profile);
     }
 
     /** Người cao tuổi chỉ tạo được hồ sơ nếu chưa có hồ sơ cá nhân. */
@@ -87,6 +137,7 @@ public class HealthProfileService {
 
     // Các quy tắc nhập liệu của UC-05 được đặt ở Service, không để Controller xử lý.
     private String validate(HealthProfileDTO profile) {
+        // Kiểm tra dữ liệu trước khi đổi DTO thành entity và gửi xuống DAO.
         if (profile.getFullName().isBlank() || profile.getFullName().length() > 100)
             return "Họ tên là bắt buộc và tối đa 100 ký tự.";
         if (profile.getDob() != null && profile.getDob().isAfter(LocalDate.now()))
@@ -98,6 +149,9 @@ public class HealthProfileService {
         if (length(profile.getHealthNotes()) > 4000) return "Ghi chú sức khỏe tối đa 4000 ký tự.";
         if (profile.getAddress().isBlank() || profile.getAddress().length() > 255)
             return "Địa chỉ là bắt buộc và tối đa 255 ký tự.";
+        if (!Double.isFinite(profile.getLat()) || profile.getLat() < -90 || profile.getLat() > 90
+                || !Double.isFinite(profile.getLng()) || profile.getLng() < -180 || profile.getLng() > 180)
+            return "Vĩ độ hoặc kinh độ không hợp lệ.";
         if (profile.getHomePhone() != null && !PHONE.matcher(profile.getHomePhone()).matches())
             return "Số điện thoại nhà phải có 10 hoặc 11 chữ số và bắt đầu bằng 0.";
         if (length(profile.getNearestHospitalName()) > 150) return "Tên cơ sở y tế tối đa 150 ký tự.";
@@ -111,9 +165,11 @@ public class HealthProfileService {
     // Kiểm tra giới hạn trường của mẫu khám chi tiết trước khi đóng gói JSON lưu trữ.
     private String validateExamination(HealthExaminationDTO e) {
         if (e == null) return null;
+        // Giới hạn riêng các trường hành chính trong DTO khám.
         if (length(e.getIdentityNumber()) > 30) return "Số giấy tờ tùy thân tối đa 30 ký tự.";
         if (length(e.getIdentityIssuePlace()) > 150) return "Nơi cấp giấy tờ tối đa 150 ký tự.";
         if (length(e.getOccupation()) > 100) return "Nghề nghiệp tối đa 100 ký tự.";
+        // Các ô ghi chú có chung giới hạn chiều dài.
         String[] notes = {e.getFamilyHistory(), e.getPersonalHistory(), e.getCurrentIllness(),
                 e.getCurrentMedications(), e.getPhysicalClassification(), e.getCardiovascularExam(),
                 e.getRespiratoryExam(), e.getDigestiveExam(), e.getRenalUrinaryExam(),
@@ -133,6 +189,7 @@ public class HealthProfileService {
     }
 
     private boolean validMeasurement(String value, int max) {
+        // Cho phép bỏ trống; nếu có nhập thì yêu cầu là số dương trong giới hạn.
         if (value == null || value.isBlank()) return true;
         try {
             double number = Double.parseDouble(value);
@@ -143,8 +200,16 @@ public class HealthProfileService {
     }
 
     private void requireCustomerRole(String role) {
+        // Hồ sơ thông thường chỉ phục vụ người cao tuổi và người thân.
         if (!"ELDERLY".equalsIgnoreCase(role) && !"FAMILY".equalsIgnoreCase(role)) {
             throw new IllegalArgumentException("Health profiles are only available to FAMILY and ELDERLY users.");
+        }
+    }
+
+    private void requireFamilyRole(String role) {
+        // Các thao tác thêm/sửa/xóa người phụ thuộc chỉ dành cho FAMILY.
+        if (!"FAMILY".equalsIgnoreCase(role)) {
+            throw new IllegalArgumentException("Only family accounts may manage dependent profiles.");
         }
     }
 
