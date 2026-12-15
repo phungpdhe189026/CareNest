@@ -214,19 +214,6 @@
                     </form>
                   </c:if>
 
-                  <%-- Đổi điều dưỡng (action=change_caregiver) gửi POST tới BookingController (/customer/booking) --%>
-                  <c:if test="${b.bookingStatus == 'CONFIRMED'}">
-                    <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
-                      <input type="hidden" name="action" value="change_caregiver" />
-                      <input type="hidden" name="from" value="appointments" />
-                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
-                      <button type="submit"
-                              class="px-3.5 py-2 rounded-xl border border-brand-300 text-brand-700 hover:bg-brand-50 text-xs font-semibold transition">
-                        <i class="fa-solid fa-rotate mr-1"></i> Đổi Điều dưỡng
-                      </button>
-                    </form>
-                  </c:if>
-
                   <%-- Hủy đơn (action=cancel, from=appointments) gửi POST tới BookingController (/customer/booking) --%>
                   <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER' || b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT' || b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'PENDING_PAYMENT'}">
                     <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
