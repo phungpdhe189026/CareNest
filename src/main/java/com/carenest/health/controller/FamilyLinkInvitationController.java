@@ -16,6 +16,7 @@ import java.util.List;
  * Controller quản lý kết nối chia sẻ giữa người thân (FAMILY)
  * và người cao tuổi (ELDERLY). Nhận request từ hai màn hình riêng,
  * gọi Service xử lý và chuyển kết quả về đúng trang tương ứng.
+ * 
  */
 @WebServlet(name = "FamilyLinkInvitationController", urlPatterns = {"/elderly/links", "/family/links"})
 public class FamilyLinkInvitationController extends HttpServlet {
