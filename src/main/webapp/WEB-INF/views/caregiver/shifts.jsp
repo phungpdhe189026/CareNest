@@ -640,13 +640,6 @@
       const initialTab = (tabParam === 'open' || tabParam === 'history') ? tabParam : 'assigned';
       switchShiftTab(initialTab, null);
       initCaregiverMap();
-      document.querySelectorAll('#shiftToastContainer > div').forEach(toast => {
-        toast.classList.add('pointer-events-auto', 'shadow-lg', 'transition-opacity', 'duration-500');
-        setTimeout(() => {
-          toast.classList.add('opacity-0');
-          setTimeout(() => toast.remove(), 500);
-        }, 4000);
-      });
     });
   </script>
 

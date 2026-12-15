@@ -22,7 +22,7 @@
         <p class="text-slate-500">Hồ sơ đầy đủ của người bệnh trong ca được phân công. Chỉ xem được đến khi ca chăm sóc kết thúc.</p></div>
       <a href="${pageContext.request.contextPath}/caregiver/shifts" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold">Quay lại ca làm</a>
     </div>
-    <c:if test="${param.claimed == '1'}"><div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-emerald-800 font-medium">Nhận ca thành công. Đây là hồ sơ của người bệnh trong ca vừa được giao cho bạn.</div></c:if>
+    <c:if test="${param.claimed == '1'}"><div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-emerald-800 font-medium">Nhận ca thành công. Đây là hồ sơ của người bệnh trong ca vừa được giao cho bạn.</div></c:if>
 
     <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
       <h2 class="text-lg font-bold text-slate-900">Thông tin người bệnh</h2>
@@ -84,5 +84,6 @@
     </section>
 
 </main>
+<%@ include file="/WEB-INF/jspf/footer.jspf" %>
 </body>
 </html>

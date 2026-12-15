@@ -12,8 +12,8 @@
     <h1 class="text-2xl font-extrabold text-slate-900">Mua thiết bị chăm sóc</h1>
     <p class="text-sm text-slate-500 mt-1">Mỗi đơn gồm một thiết bị. Nhân viên sẽ xác nhận và chuẩn bị thiết bị cho bạn.</p>
   </div>
-  <c:if test="${not empty deviceMessage}"><div role="status" class="p-4 rounded-2xl bg-emerald-50 text-emerald-800"><c:out value="${deviceMessage}"/></div></c:if>
-  <c:if test="${not empty deviceError}"><div role="alert" class="p-4 rounded-2xl bg-rose-50 text-rose-800"><c:out value="${deviceError}"/></div></c:if>
+  <c:if test="${not empty deviceMessage}"><div data-auto-dismiss="5000" role="status" class="p-4 rounded-2xl bg-emerald-50 text-emerald-800"><c:out value="${deviceMessage}"/></div></c:if>
+  <c:if test="${not empty deviceError}"><div data-auto-dismiss="5000" role="alert" class="p-4 rounded-2xl bg-rose-50 text-rose-800"><c:out value="${deviceError}"/></div></c:if>
 
   <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
     <c:choose>

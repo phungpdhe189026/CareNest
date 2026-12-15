@@ -14,7 +14,7 @@
       <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Trung tâm Cảnh báo SOS (CSKH Tầng 3)</h1>
         <p class="text-sm text-slate-500 mt-1">
-          Tiếp nhận, gọi xác minh và đóng các cảnh báo SOS từ Smartwatch hoặc nút khẩn cấp (ngưỡng nhịp tim: ${rules.minHeartRate}–${rules.maxHeartRate} bpm).
+          Tiếp nhận, gọi xác minh và đóng các cảnh báo SOS từ Smartwatch hoặc nút khẩn cấp (Mặc định hệ thống: ${rules.minHeartRate}–${rules.maxHeartRate} bpm, SpO2 ≥ 90%).
         </p>
       </div>
       <span class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-600">
@@ -23,13 +23,13 @@
     </div>
 
     <c:if test="${param.msg == 'resolved'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-800 flex items-center gap-2">
         <i class="fa-solid fa-circle-check"></i>
         <span>Đã xác nhận xử lý xong và đóng cảnh báo SOS an toàn.</span>
       </div>
     </c:if>
     <c:if test="${param.err == 'not_found'}">
-      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-800 flex items-center gap-2">
         <i class="fa-solid fa-triangle-exclamation"></i>
         <span>Cảnh báo không tồn tại hoặc đã được người cao tuổi / gia đình đóng trước đó.</span>
       </div>
@@ -64,6 +64,14 @@
                       <i class="fa-solid fa-phone mr-1"></i> Gọi ngay: <c:out value="${a.homePhone}" />
                     </a>
                   </c:if>
+                  <c:if test="${not empty a.nearestHospitalPhone}">
+                    <a href="tel:${a.nearestHospitalPhone}" class="font-bold text-rose-700 hover:underline">
+                      <i class="fa-solid fa-truck-medical mr-1"></i> Gọi <c:out value="${not empty a.nearestHospitalName ? a.nearestHospitalName : 'Bệnh viện gần nhất'}" />: <c:out value="${a.nearestHospitalPhone}" />
+                    </a>
+                  </c:if>
+                  <a href="tel:115" class="font-bold text-rose-700 hover:underline">
+                    <i class="fa-solid fa-kit-medical mr-1"></i> Cấp cứu 115
+                  </a>
                   <c:if test="${not empty a.address}">
                     <span><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> <c:out value="${a.address}" /></span>
                   </c:if>
@@ -81,9 +89,22 @@
                   <div class="text-xs font-semibold text-slate-700 pt-1">
                     Sinh tồn mới nhất: <span class="text-rose-700 font-bold">${a.latestHeartRate} bpm</span>
                     <c:if test="${a.latestSpo2 != null}"> • SpO2: <span class="text-brand-700 font-bold">${a.latestSpo2}%</span></c:if>
-                    <c:if test="${a.alertSource == 'SMARTWATCH_HR' && a.latestHeartRate ge rules.minHeartRate && a.latestHeartRate le rules.maxHeartRate && (a.latestSpo2 == null || a.latestSpo2 ge 94)}">
+                    <c:if test="${a.alertSource == 'SMARTWATCH_HR' && a.thresholds != null && a.latestHeartRate ge a.thresholds.minHeartRate && a.latestHeartRate le a.thresholds.effectiveMaxHeartRate && (a.latestSpo2 == null || a.latestSpo2 ge a.thresholds.safeRecoveryMinSpo2)}">
                       <span class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
                         <i class="fa-solid fa-heart-circle-check"></i> Chỉ số hiện đã về ngưỡng an toàn
+                      </span>
+                    </c:if>
+                  </div>
+                </c:if>
+                <c:if test="${a.thresholds != null}">
+                  <div class="text-xs text-slate-700 flex flex-wrap items-center gap-2 pt-0.5">
+                    <span class="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 font-semibold text-slate-800">
+                      <i class="fa-solid fa-sliders text-brand-600 mr-1"></i>
+                      Ngưỡng áp dụng: <c:out value="${a.thresholds.summaryText}" />
+                    </span>
+                    <c:if test="${not empty a.chronicConditions}">
+                      <span class="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                        Bệnh nền: <c:out value="${a.chronicConditions}" />
                       </span>
                     </c:if>
                   </div>

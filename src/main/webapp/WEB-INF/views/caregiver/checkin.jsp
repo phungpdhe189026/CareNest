@@ -27,7 +27,7 @@
     </div>
 
     <c:if test="${not empty checkinError}">
-      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
         <i class="fa-solid fa-triangle-exclamation mr-1.5"></i> <c:out value="${checkinError}" />
       </div>
     </c:if>
