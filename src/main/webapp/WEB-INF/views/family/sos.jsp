@@ -161,7 +161,7 @@
           <div class="grid md:grid-cols-2 gap-5">
             <c:forEach var="ov" items="${overviews}">
               <c:set var="r" value="${ov.recipient}" />
-              <c:set var="lt" value="${ov.latestTelemetry}" />
+              <c:set var="latest" value="${ov.latestTelemetry}" />
               <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
                 <div class="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -182,13 +182,13 @@
                   <div>
                     <div class="text-[11px] font-semibold text-slate-500">Nhịp tim</div>
                     <div class="text-xl font-extrabold text-rose-600 mt-0.5" data-rec-hr="${r.recipientId}">
-                      ${lt != null ? lt.heartRate : '--'} <span class="text-xs font-normal">bpm</span>
+                      ${latest != null ? latest.heartRate : '--'} <span class="text-xs font-normal">bpm</span>
                     </div>
                   </div>
                   <div>
                     <div class="text-[11px] font-semibold text-slate-500">SpO2</div>
                     <div class="text-xl font-extrabold text-brand-600 mt-0.5" data-rec-spo2="${r.recipientId}">
-                      ${lt != null && lt.spo2 != null ? lt.spo2 : '--'}<span class="text-xs font-normal">%</span>
+                      ${latest != null && latest.spo2 != null ? latest.spo2 : '--'}<span class="text-xs font-normal">%</span>
                     </div>
                   </div>
                   <div>
@@ -201,7 +201,7 @@
 
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <span class="text-xs text-slate-400">
-                    Cập nhật: <span data-rec-time="${r.recipientId}"><c:choose><c:when test="${lt != null}"><fmt:formatDate value="${lt.recordedAt}" pattern="HH:mm:ss dd/MM" /></c:when><c:otherwise>--</c:otherwise></c:choose></span>
+                    Cập nhật: <span data-rec-time="${r.recipientId}"><c:choose><c:when test="${latest != null}"><fmt:formatDate value="${latest.recordedAt}" pattern="HH:mm:ss dd/MM" /></c:when><c:otherwise>--</c:otherwise></c:choose></span>
                   </span>
                   <form method="POST" action="${pageContext.request.contextPath}/family/sos">
                     <input type="hidden" name="action" value="trigger_sos" />
