@@ -36,6 +36,7 @@ public class HealthProfileController extends HttpServlet {
             return;
         }
         if ("/family/recipients".equals(request.getServletPath())) {
+            // Trang người phụ thuộc có JSP và quyền truy cập riêng của FAMILY.
             showFamilyRecipients(request, response);
             return;
         }
@@ -81,6 +82,7 @@ public class HealthProfileController extends HttpServlet {
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 if ("/family/recipients".equals(request.getServletPath())) {
+            // POST ở route này tạo/sửa/xóa hồ sơ phụ thuộc, không phải hồ sơ cá nhân ELDERLY.
             saveFamilyRecipient(request, response);
             return;
         }
@@ -146,6 +148,7 @@ request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forw
 
     private void showFamilyRecipients(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        // Không tin role gửi từ form; đọc role từ session đăng nhập.
         UserSessionDTO user = sessionUser(request, response);
         if (user == null) return;
         if (!"FAMILY".equalsIgnoreCase(user.getRole())) {
@@ -176,6 +179,7 @@ request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forw
 
     private void saveFamilyRecipient(HttpServletRequest request, HttpServletResponse response)
             throws IOException, ServletException {
+        // Xác minh đăng nhập và vai trò trước mọi thao tác thay đổi hồ sơ.
         UserSessionDTO user = sessionUser(request, response);
         if (user == null) return;
         if (!"FAMILY".equalsIgnoreCase(user.getRole())) {
@@ -185,6 +189,7 @@ request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forw
         request.setCharacterEncoding("UTF-8");
         try {
             if ("delete".equals(request.getParameter("action"))) {
+                // Service/DAO chỉ xóa nếu hồ sơ đúng chủ sở hữu và chưa được booking/SOS sử dụng.
                 int recipientId = parseId(request.getParameter("recipientId"));
                 boolean deleted = profileService.deleteFamilyDependent(recipientId, user.getUserId(), user.getRole());
                 response.sendRedirect(request.getContextPath() + "/family/recipients?result="
@@ -192,6 +197,7 @@ request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forw
                 return;
             }
             boolean editing = "update".equals(request.getParameter("action"));
+            // Tạo DTO từ dữ liệu form rồi chuyển qua Service để kiểm tra và lưu.
             HealthProfileDTO profile = readFamilyRecipient(request, editing);
             String error = profileService.saveFamilyDependent(profile, user.getUserId(), user.getRole(), editing);
             response.sendRedirect(request.getContextPath() + "/family/recipients?result="
@@ -204,6 +210,7 @@ request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forw
     }
 
     private HealthProfileDTO readFamilyRecipient(HttpServletRequest request, boolean editing) {
+        // Biểu mẫu người phụ thuộc chỉ cập nhật thông tin cơ bản và vị trí chăm sóc.
         HealthProfileDTO profile = new HealthProfileDTO();
         if (editing) profile.setRecipientId(parseId(request.getParameter("recipientId")));
         profile.setFullName(trim(request.getParameter("fullName")));
@@ -221,6 +228,7 @@ request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forw
     }
 
     private UserSessionDTO sessionUser(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        // Hàm dùng chung để lấy session; không tạo session mới nếu chưa đăng nhập.
         UserSessionDTO user = request.getSession(false) == null ? null
                 : (UserSessionDTO) request.getSession(false).getAttribute("currentUser");
         if (user == null) {
@@ -232,6 +240,7 @@ request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forw
 
     // Lấy người dùng từ session và giới hạn quyền UC-05 cho FAMILY/ELDERLY.
     private UserSessionDTO currentUser(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        // Ngoài xác thực session, giới hạn route hồ sơ khách hàng cho hai role hợp lệ.
         UserSessionDTO user = request.getSession(false) == null ? null
                 : (UserSessionDTO) request.getSession(false).getAttribute("currentUser");
         if (user == null) {

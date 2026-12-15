@@ -9,11 +9,16 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Truy cap du lieu loi moi ket noi giua tai khoan FAMILY va ELDERLY. */
+/**
+ * Tầng DAO cho kết nối gia đình.
+ * Các thao tác chấp nhận lời mời và thu hồi quyền cập nhật nhiều bản ghi
+ * được thực hiện trong transaction để tránh trạng thái chia sẻ dở dang.
+ */
 public class FamilyLinkInvitationDAO {
 
     /** Tài khoản người thân hiện đang được người cao tuổi cấp quyền xem hồ sơ. */
     public FamilyLinkInvitationDTO findActiveShareForElderly(int elderlyUserId) throws SQLException {
+        // Một dòng CareRecipients có guardian_user_id thể hiện người thân hiện được liên kết.
         String sql = "SELECT r.guardian_user_id, f.full_name AS family_name, f.phone AS family_phone, f.email AS family_email "
                 + "FROM CareRecipients r JOIN Users f ON f.user_id = r.guardian_user_id "
                 + "WHERE r.elderly_user_id = ? AND r.guardian_user_id IS NOT NULL LIMIT 1";
@@ -34,9 +39,11 @@ public class FamilyLinkInvitationDAO {
     /** Thu hồi quyền xem bằng cách gỡ guardian khỏi hồ sơ thuộc đúng tài khoản người cao tuổi. */
     public String revokeShare(int elderlyUserId) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
+            // Tắt auto-commit để đọc và gỡ liên kết thành một thao tác nguyên tử.
             c.setAutoCommit(false);
             try {
                 Integer familyUserId = null;
+                // Khóa dòng liên kết hiện tại trong lúc thu hồi để tránh cập nhật đồng thời.
                 try (PreparedStatement p = c.prepareStatement(
                         "SELECT guardian_user_id FROM CareRecipients WHERE elderly_user_id = ? "
                         + "AND guardian_user_id IS NOT NULL LIMIT 1 FOR UPDATE")) {
@@ -46,6 +53,7 @@ public class FamilyLinkInvitationDAO {
                     }
                 }
                 if (familyUserId == null) return rollback(c, "notLinked");
+                // Gỡ quyền xem trên hồ sơ của đúng tài khoản người cao tuổi.
                 try (PreparedStatement p = c.prepareStatement(
                         "UPDATE CareRecipients SET guardian_user_id = NULL, link_status = 'NONE' "
                         + "WHERE elderly_user_id = ? AND guardian_user_id = ?")) {
@@ -56,6 +64,7 @@ public class FamilyLinkInvitationDAO {
                 c.commit();
                 return "revoked";
             } catch (SQLException e) {
+                // Có lỗi giữa chừng thì hoàn tác để DB không rơi vào trạng thái nửa chừng.
                 c.rollback();
                 throw e;
             } finally {
@@ -65,6 +74,7 @@ public class FamilyLinkInvitationDAO {
     }
 
     public List<FamilyLinkInvitationDTO> findPendingForElderly(int elderlyUserId) throws SQLException {
+        // Chỉ lấy lời mời đang chờ, mới nhất hiển thị trước.
         String sql = "SELECT i.invitation_id, i.status, i.created_at, f.full_name AS family_name, "
                 + "f.phone AS family_phone, f.email AS family_email FROM FamilyLinkInvitations i "
                 + "JOIN Users f ON f.user_id = i.family_user_id "
@@ -74,6 +84,7 @@ public class FamilyLinkInvitationDAO {
             p.setInt(1, elderlyUserId);
             try (ResultSet rs = p.executeQuery()) {
                 while (rs.next()) {
+                    // Chuyển từng kết quả thành DTO cho Controller/JSP.
                     FamilyLinkInvitationDTO dto = new FamilyLinkInvitationDTO();
                     dto.setInvitationId(rs.getInt("invitation_id"));
                     dto.setStatus(rs.getString("status"));
@@ -89,6 +100,7 @@ public class FamilyLinkInvitationDAO {
     }
 
     public List<FamilyLinkInvitationDTO> findSentByFamily(int familyUserId) throws SQLException {
+        // Danh sách bao gồm cả lời mời đang chờ, đã chấp nhận hoặc bị từ chối.
         String sql = "SELECT i.invitation_id, i.status, i.created_at, e.full_name AS elderly_name, "
                 + "e.phone AS elderly_phone FROM FamilyLinkInvitations i "
                 + "JOIN Users e ON e.user_id = i.elderly_user_id "
@@ -114,9 +126,11 @@ public class FamilyLinkInvitationDAO {
     /** Tao loi moi neu so dien thoai thuoc mot tai khoan ELDERLY va chua co lien ket. */
     public String create(int familyUserId, String elderlyPhone) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
+            // Các bước tìm tài khoản, kiểm tra trùng và tạo lời mời phải cùng thành công.
             c.setAutoCommit(false);
             try {
                 int elderlyUserId;
+                // Chỉ gửi lời mời đến tài khoản ELDERLY đang hoạt động.
                 String findUser = "SELECT user_id FROM Users WHERE phone = ? AND role = 'ELDERLY' AND status = 'ACTIVE'";
                 try (PreparedStatement p = c.prepareStatement(findUser)) {
                     p.setString(1, elderlyPhone);
@@ -125,7 +139,9 @@ public class FamilyLinkInvitationDAO {
                         elderlyUserId = rs.getInt(1);
                     }
                 }
+                // Không tạo lời mời nếu hai tài khoản đã có quyền chia sẻ.
                 if (hasAcceptedLink(c, elderlyUserId)) return rollback(c, "alreadyLinked");
+                // Chặn gửi lặp lời mời đang chờ của cùng cặp tài khoản.
                 String duplicate = "SELECT invitation_id FROM FamilyLinkInvitations "
                         + "WHERE family_user_id = ? AND elderly_user_id = ? AND status = 'PENDING'";
                 try (PreparedStatement p = c.prepareStatement(duplicate)) {
@@ -135,6 +151,7 @@ public class FamilyLinkInvitationDAO {
                         if (rs.next()) return rollback(c, "duplicate");
                     }
                 }
+                // Tạo lời mời ở trạng thái PENDING; người cao tuổi phải tự phản hồi.
                 String insert = "INSERT INTO FamilyLinkInvitations (family_user_id, elderly_user_id, status) "
                         + "VALUES (?, ?, 'PENDING')";
                 try (PreparedStatement p = c.prepareStatement(insert)) {
@@ -156,6 +173,7 @@ public class FamilyLinkInvitationDAO {
     /** Chap nhan hoac tu choi dung loi moi gui cho tai khoan dang dang nhap. */
     public String respond(int invitationId, int elderlyUserId, boolean accept) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
+            // Cần transaction để trạng thái invitation và liên kết hồ sơ luôn đồng nhất.
             c.setAutoCommit(false);
             try {
                 // Khoa tai khoan nguoi cao tuoi de tranh hai loi moi cung duoc chap nhan dong thoi.
@@ -166,6 +184,7 @@ public class FamilyLinkInvitationDAO {
                     }
                 }
                 int familyUserId;
+                // Chỉ lấy lời mời đang chờ và được gửi đúng cho người cao tuổi hiện tại.
                 try (PreparedStatement p = c.prepareStatement(
                         "SELECT family_user_id FROM FamilyLinkInvitations WHERE invitation_id = ? "
                         + "AND elderly_user_id = ? AND status = 'PENDING' FOR UPDATE")) {
@@ -177,6 +196,7 @@ public class FamilyLinkInvitationDAO {
                     }
                 }
 
+                // Nếu chấp nhận thì kiểm tra người cao tuổi chưa cấp quyền cho tài khoản khác.
                 if (accept && hasAcceptedLink(c, elderlyUserId)) return rollback(c, "alreadyLinked");
                 String status = accept ? "ACCEPTED" : "DECLINED";
                 try (PreparedStatement p = c.prepareStatement(
@@ -189,6 +209,7 @@ public class FamilyLinkInvitationDAO {
 
                 if (accept) {
                     int updated;
+                    // Gắn tài khoản FAMILY vào hồ sơ CareRecipients hiện có.
                     try (PreparedStatement p = c.prepareStatement(
                             "UPDATE CareRecipients SET guardian_user_id = ?, is_dependent = 0, link_status = 'APPROVED' "
                             + "WHERE elderly_user_id = ?")) {
@@ -197,6 +218,7 @@ public class FamilyLinkInvitationDAO {
                         updated = p.executeUpdate();
                     }
                     if (updated == 0) {
+                        // Nếu hồ sơ người cao tuổi chưa tồn tại, tạo bản ghi liên kết tối thiểu.
                         String insert = "INSERT INTO CareRecipients (elderly_user_id, guardian_user_id, is_dependent, "
                                 + "link_status, full_name, address, lat, lng) "
                                 + "SELECT user_id, ?, 0, 'APPROVED', full_name, 'Chua cap nhat', 0, 0 "
@@ -211,6 +233,7 @@ public class FamilyLinkInvitationDAO {
                 c.commit();
                 return accept ? "accepted" : "declined";
             } catch (SQLException e) {
+                // Hoàn tác cả cập nhật invitation và hồ sơ nếu một bước SQL lỗi.
                 c.rollback();
                 throw e;
             } finally {
@@ -220,6 +243,7 @@ public class FamilyLinkInvitationDAO {
     }
 
     private boolean hasAcceptedLink(Connection c, int elderlyUserId) throws SQLException {
+        // Có guardian_user_id nghĩa là đã tồn tại kết nối được chấp nhận.
         String sql = "SELECT recipient_id FROM CareRecipients WHERE elderly_user_id = ? AND guardian_user_id IS NOT NULL LIMIT 1";
         try (PreparedStatement p = c.prepareStatement(sql)) {
             p.setInt(1, elderlyUserId);
@@ -228,6 +252,8 @@ public class FamilyLinkInvitationDAO {
     }
 
     private String rollback(Connection c, String result) throws SQLException {
+        // Hoàn tác transaction cho các trường hợp nghiệp vụ cần dừng sớm,
+        // đồng thời trả mã kết quả để Service/Controller hiển thị thông báo phù hợp.
         c.rollback();
         return result;
     }

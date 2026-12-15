@@ -1,8 +1,9 @@
 package com.carenest.management.controller;
 
-import com.carenest.management.dao.CaregiverManagementDAO;
-import com.carenest.management.dao.ServiceDAO;
+import com.carenest.common.util.AuthUtil;
 import com.carenest.management.dto.HealthMonitoringConfigDTO;
+import com.carenest.management.service.CaregiverManagementService;
+import com.carenest.management.service.CatalogService;
 import com.carenest.management.service.SystemRuleService;
 import com.carenest.auth.dto.UserSessionDTO;
 import jakarta.servlet.ServletContext;
@@ -24,51 +25,42 @@ import java.util.UUID;
 })
 public class ManagerViewController extends HttpServlet {
 
-    private final ServiceDAO serviceDAO = new ServiceDAO();
-    private final CaregiverManagementDAO caregiverDAO = new CaregiverManagementDAO();
+    private final CatalogService catalogService = new CatalogService();
+    private final CaregiverManagementService caregiverService = new CaregiverManagementService();
     private final SystemRuleService systemRuleService = new SystemRuleService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        if (AuthUtil.requireRole(request, response, "MANAGER") == null) {
+            return;
+        }
         String path = request.getServletPath();
         if ("/manager/accounts".equals(path) && "staff".equals(request.getParameter("tab"))) {
             request.getRequestDispatcher("/manager/staff").forward(request, response);
             return;
         }
         if ("/manager/rules".equals(path)) {
-            if (!authorizeManager(request, response)) return;
             showRules(request, response);
             return;
         }
         try {
             if ("/manager/catalog".equals(path)) {
-                Set<String> categories = new LinkedHashSet<>(serviceDAO.getDistinctCategories());
                 @SuppressWarnings("unchecked")
                 Set<String> custom = (Set<String>) request.getServletContext().getAttribute("customServiceCategories");
-                if (custom != null) {
-                    categories.addAll(custom);
-                }
-                request.setAttribute("services", serviceDAO.getAllServices());
-                request.setAttribute("categories", categories);
+                request.setAttribute("services", catalogService.getAllServices());
+                request.setAttribute("categories", catalogService.getMergedCategories(custom));
             } else if ("/manager/accounts".equals(path)) {
                 String q = request.getParameter("q");
                 String status = request.getParameter("status");
                 String contractType = request.getParameter("contractType");
-                String serviceIdRaw = request.getParameter("serviceId");
-                Integer serviceId = null;
-                if (serviceIdRaw != null && !serviceIdRaw.isBlank()) {
-                    try {
-                        serviceId = Integer.parseInt(serviceIdRaw.trim());
-                    } catch (NumberFormatException ignored) {
-                    }
-                }
+                Integer serviceId = caregiverService.parseServiceId(request.getParameter("serviceId"));
                 request.setAttribute("caregiverSearch", q);
                 request.setAttribute("caregiverStatusFilter", status);
                 request.setAttribute("caregiverContractFilter", contractType);
                 request.setAttribute("caregiverServiceFilter", serviceId);
-                request.setAttribute("caregivers", caregiverDAO.searchCaregivers(q, status, contractType, serviceId));
-                request.setAttribute("services", serviceDAO.getAllActiveServices());
+                request.setAttribute("caregivers", caregiverService.searchCaregivers(q, status, contractType, serviceId));
+                request.setAttribute("services", caregiverService.getAllActiveServices());
             }
         } catch (SQLException e) {
             throw new ServletException("Failed to load manager view data", e);

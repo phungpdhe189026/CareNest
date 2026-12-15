@@ -3,15 +3,21 @@ package com.carenest.health.dto;
 import com.carenest.common.entity.CareRecipient;
 import java.io.Serializable;
 
-/** DTO rút gọn cho danh sách hồ sơ người được chăm sóc trong form UC-06. */
+/**
+ * DTO rút gọn dùng trong danh sách chọn hồ sơ, ví dụ màn lịch nhắc thuốc.
+ * Chỉ gửi ID, tên và quyền thao tác; không đưa toàn bộ thông tin sức khỏe lên form chọn.
+ */
 public class CareRecipientOptionDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
+    // ID hồ sơ trong bảng CareRecipients.
     private int recipientId;
+    // Tên người được chăm sóc hiển thị cho người dùng.
     private String fullName;
+    // true nếu người đang đăng nhập được phép tạo/sửa/tắt lịch của hồ sơ này.
     private boolean manageable;
 
-    // Chỉ đưa ID và tên sang giao diện; không gửi toàn bộ entity hồ sơ sức khỏe.
+    // Tạo lựa chọn từ entity nhưng chỉ sao chép dữ liệu tối thiểu cần trên giao diện.
     public static CareRecipientOptionDTO fromEntity(CareRecipient entity) {
         CareRecipientOptionDTO dto = new CareRecipientOptionDTO();
         dto.setRecipientId(entity.getRecipientId());

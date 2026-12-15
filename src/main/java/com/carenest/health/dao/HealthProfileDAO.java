@@ -10,7 +10,11 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Tầng truy cập database của UC-05; các phương thức bên dưới làm việc với entity. */
+/**
+ * Tầng DAO của hồ sơ sức khỏe: chịu trách nhiệm chạy SQL và ánh xạ kết quả
+ * thành entity CareRecipient. Quyền sở hữu được đưa vào điều kiện SQL,
+ * không chỉ kiểm tra ở giao diện.
+ */
 public class HealthProfileDAO {
 
     // Lấy mọi hồ sơ của chủ tài khoản; cột sở hữu được chọn theo vai trò.
@@ -29,6 +33,7 @@ public class HealthProfileDAO {
     }
 
     public List<CareRecipient> findFamilyDependents(int familyUserId) throws SQLException {
+        // Chỉ lấy hồ sơ do tài khoản FAMILY tạo, chưa gắn với user ELDERLY.
         String sql = "SELECT * FROM CareRecipients WHERE guardian_user_id = ? AND is_dependent = 1 "
                 + "AND elderly_user_id IS NULL ORDER BY full_name";
         List<CareRecipient> recipients = new ArrayList<>();
@@ -42,6 +47,7 @@ public class HealthProfileDAO {
     }
 
     public CareRecipient findFamilyDependent(int recipientId, int familyUserId) throws SQLException {
+        // ID hồ sơ và ID người thân cùng xuất hiện trong WHERE để chặn truy cập chéo.
         String sql = "SELECT * FROM CareRecipients WHERE recipient_id = ? AND guardian_user_id = ? "
                 + "AND is_dependent = 1 AND elderly_user_id IS NULL";
         try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -68,6 +74,7 @@ public class HealthProfileDAO {
     }
 
     public boolean updateFamilyDependent(CareRecipient r, int familyUserId) throws SQLException {
+        // Chỉ cập nhật hồ sơ phụ thuộc thuộc FAMILY đang đăng nhập.
         String sql = "UPDATE CareRecipients SET full_name = ?, dob = ?, gender = ?, chronic_conditions = ?, "
                 + "allergies = ?, health_notes = ?, medical_examination_json = ?, address = ?, lat = ?, lng = ?, "
                 + "home_phone = ?, nearest_hospital_name = ?, nearest_hospital_phone = ? "
@@ -81,6 +88,8 @@ public class HealthProfileDAO {
     }
 
     public boolean deleteFamilyDependent(int recipientId, int familyUserId) throws SQLException {
+        // Chỉ xóa hồ sơ phụ thuộc không có booking hoặc cảnh báo SOS liên quan,
+        // nhằm tránh xóa dữ liệu đang được nghiệp vụ khác sử dụng.
         String sql = "DELETE r FROM CareRecipients r WHERE r.recipient_id = ? AND r.guardian_user_id = ? "
                 + "AND r.is_dependent = 1 AND r.elderly_user_id IS NULL "
                 + "AND NOT EXISTS (SELECT 1 FROM Bookings b WHERE b.recipient_id = r.recipient_id) "
@@ -107,6 +116,7 @@ public class HealthProfileDAO {
 
     // Tạo hồ sơ mới và gắn trực tiếp với FAMILY hoặc ELDERLY đang đăng nhập.
     public boolean create(CareRecipient r, int userId, String role) throws SQLException {
+        // Cột chủ sở hữu do role quyết định; các giá trị còn lại được truyền an toàn qua dấu ?.
         String owner = ownerColumn(role);
         String sql = "INSERT INTO CareRecipients (" + owner + ", is_dependent, link_status, full_name, dob, gender, "
                 + "chronic_conditions, allergies, health_notes, medical_examination_json, address, lat, lng, home_phone, "
@@ -122,6 +132,7 @@ public class HealthProfileDAO {
 
     // Cập nhật hồ sơ chỉ khi recipient_id và cột chủ sở hữu cùng khớp.
     public boolean update(CareRecipient r, int userId, String role) throws SQLException {
+        // Điều kiện recipient_id + owner đảm bảo người dùng chỉ sửa hồ sơ của mình.
         String sql = "UPDATE CareRecipients SET full_name = ?, dob = ?, gender = ?, chronic_conditions = ?, "
                 + "allergies = ?, health_notes = ?, medical_examination_json = ?, address = ?, lat = ?, lng = ?, "
                 + "home_phone = ?, nearest_hospital_name = ?, nearest_hospital_phone = ? WHERE recipient_id = ? AND "
@@ -137,6 +148,8 @@ public class HealthProfileDAO {
 
     // Gán các trường hồ sơ vào PreparedStatement; start cho phép dùng chung create/update.
     private void setProfileFields(PreparedStatement ps, CareRecipient r, int start) throws SQLException {
+        // start cho phép dùng chung hàm gán dữ liệu cho INSERT và UPDATE,
+        // vì vị trí các dấu ? của hai câu SQL bắt đầu ở index khác nhau.
         ps.setString(start, r.getFullName());
         if (r.getDob() == null) ps.setNull(start + 1, java.sql.Types.DATE);
         else ps.setDate(start + 1, Date.valueOf(r.getDob()));
@@ -155,6 +168,7 @@ public class HealthProfileDAO {
 
     // Chuyển một dòng CareRecipients trong ResultSet thành entity CareRecipient.
     private CareRecipient mapRow(ResultSet rs) throws SQLException {
+        // ResultSet dùng getInt nên cần kiểm tra wasNull cho các khóa ngoại nullable.
         CareRecipient r = new CareRecipient();
         r.setRecipientId(rs.getInt("recipient_id"));
         int elderlyId = rs.getInt("elderly_user_id");
@@ -182,6 +196,8 @@ public class HealthProfileDAO {
 
     // Chỉ cho phép tên cột thuộc chủ tài khoản; tránh nhận cột tùy ý từ request.
     private String ownerColumn(String role) {
+        // Tên cột không thể dùng dấu ? trong PreparedStatement,
+        // do đó chỉ chọn từ hai giá trị cố định sau khi kiểm tra role.
         if ("FAMILY".equalsIgnoreCase(role)) return "guardian_user_id";
         if ("ELDERLY".equalsIgnoreCase(role)) return "elderly_user_id";
         throw new IllegalArgumentException("Health profiles are only available to FAMILY and ELDERLY users.");

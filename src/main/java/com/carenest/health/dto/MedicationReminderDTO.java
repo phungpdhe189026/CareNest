@@ -3,16 +3,25 @@ package com.carenest.health.dto;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-/** Lời nhắc thuốc và trạng thái ghi nhận liều trong ngày. */
+/**
+ * DTO mang dữ liệu lịch thuốc giữa form JSP, Controller, Service và DAO.
+ * Đây là đối tượng truyền dữ liệu, không chứa truy vấn SQL hay quy tắc nghiệp vụ.
+ */
 public class MedicationReminderDTO {
+    // Khóa chính của lời nhắc; bằng 0 khi đang tạo lời nhắc mới.
     private int reminderId;
+    // Hồ sơ người được nhắc uống thuốc.
     private int recipientId;
+    // Tên hồ sơ để giao diện hiển thị người đang được chọn.
     private String recipientName;
+    // Thông tin thuốc, liều dùng và thời điểm nhắc.
     private String medicationName;
     private String dosageInstruction;
     private LocalTime reminderTime;
+    // Khoảng ngày áp dụng; endDate có thể null nếu không đặt ngày kết thúc.
     private LocalDate startDate;
     private LocalDate endDate;
+    // Ghi chú tùy chọn, trạng thái liều hôm nay và cờ lịch chưa bắt đầu.
     private String note;
     private String todayStatus;
     private boolean startsLater;

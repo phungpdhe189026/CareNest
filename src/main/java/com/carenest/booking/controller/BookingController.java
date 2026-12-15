@@ -2,9 +2,11 @@ package com.carenest.booking.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.booking.dao.BookingDAO;
+import com.carenest.booking.service.BookingService;
 import com.carenest.common.entity.Booking;
 import com.carenest.common.entity.CareRecipient;
 import com.carenest.common.entity.Service;
+import com.carenest.common.util.AuthUtil;
 import com.carenest.common.util.GeoUtil;
 import com.carenest.management.dao.ServiceDAO;
 import jakarta.servlet.ServletException;
@@ -29,26 +31,19 @@ public class BookingController extends HttpServlet {
 
     private final BookingDAO bookingDAO = new BookingDAO();
     private final ServiceDAO serviceDAO = new ServiceDAO();
+    private final BookingService bookingService = new BookingService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        UserSessionDTO user = getSessionUser(request);
+        UserSessionDTO user = AuthUtil.requireRole(request, response, "CUSTOMER", "FAMILY", "ELDERLY");
         if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
         try {
             request.setAttribute("currentUser", user);
-            request.setAttribute("categories", serviceDAO.getDistinctCategories());
-            request.setAttribute("services", serviceDAO.getAllActiveServices());
-            if ("FAMILY".equalsIgnoreCase(user.getRole())) {
-                List<CareRecipient> recipients = bookingDAO.getRecipientsByGuardian(user.getUserId());
-                request.setAttribute("recipients", recipients);
-            } else {
-                CareRecipient selfRecipient = bookingDAO.getRecipientByElderlyUser(user.getUserId());
-                request.setAttribute("selfRecipient", selfRecipient);
-            }
+            Map<String, Object> formData = bookingService.loadBookingFormData(user);
+            formData.forEach(request::setAttribute);
             request.getRequestDispatcher("/WEB-INF/views/customer/booking.jsp").forward(request, response);
         } catch (SQLException e) {
             throw new ServletException("Failed to load booking page", e);
@@ -58,9 +53,8 @@ public class BookingController extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        UserSessionDTO user = getSessionUser(request);
+        UserSessionDTO user = AuthUtil.requireRole(request, response, "CUSTOMER", "FAMILY", "ELDERLY");
         if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
         String action = request.getParameter("action");
