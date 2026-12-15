@@ -10,7 +10,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.SQLException;
 
-@WebServlet(name = "StaffViewController", urlPatterns = {"/staff/sos", "/staff/reviews", "/staff/incidents"})
+@WebServlet(name = "StaffViewController", urlPatterns = {"/staff/sos", "/staff/incidents"})
 public class StaffViewController extends HttpServlet {
 
     private final IncidentService incidentService = new IncidentService();
@@ -31,10 +31,7 @@ public class StaffViewController extends HttpServlet {
             request.getRequestDispatcher("/WEB-INF/views/staff/incidents.jsp").forward(request, response);
             return;
         }
-        String view = "/staff/sos".equals(path)
-                ? "/WEB-INF/views/staff/sos.jsp"
-                : "/WEB-INF/views/staff/reviews.jsp";
-        request.getRequestDispatcher(view).forward(request, response);
+        request.getRequestDispatcher("/WEB-INF/views/staff/sos.jsp").forward(request, response);
     }
 
     @Override

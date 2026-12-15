@@ -13,7 +13,7 @@ import java.sql.SQLException;
 import java.util.Set;
 
 @WebServlet(name = "ManagerViewController", urlPatterns = {
-    "/manager/reports", "/manager/catalog", "/manager/accounts"
+    "/manager/catalog", "/manager/accounts"
 })
 public class ManagerViewController extends HttpServlet {
 
@@ -54,7 +54,6 @@ public class ManagerViewController extends HttpServlet {
         }
 
         String view = switch (path) {
-            case "/manager/reports" -> "/WEB-INF/views/manager/reports.jsp";
             case "/manager/catalog" -> "/WEB-INF/views/manager/catalog.jsp";
             case "/manager/accounts" -> "/WEB-INF/views/manager/accounts.jsp";
             default -> "/WEB-INF/views/common/dashboard.jsp";

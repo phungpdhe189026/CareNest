@@ -101,13 +101,22 @@
       </c:if>
 
       <c:if test="${sessionScope.currentUser.role == 'STAFF'}">
-        <div class="bg-white rounded-2xl p-5 border border-slate-200">
-          <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center text-lg mb-3">
-            <i class="fa-solid fa-triangle-exclamation"></i>
+        <a href="${pageContext.request.contextPath}/staff/dispatch"
+           class="bg-white rounded-2xl p-5 border border-slate-200 hover:border-brand-500 hover:shadow-md transition block">
+          <div class="w-11 h-11 rounded-xl bg-brand-50 text-brand-700 flex items-center justify-center text-lg mb-3">
+            <i class="fa-solid fa-people-arrows"></i>
           </div>
-          <h3 class="font-bold text-slate-900">Xử lý SOS &amp; Khiếu nại (UC-16/17)</h3>
-          <p class="text-xs text-slate-600 mt-1">Tiếp nhận cảnh báo SOS đã sàng lọc và xử lý Ticket đánh giá / quá hạn thanh toán.</p>
-        </div>
+          <h3 class="font-bold text-slate-900">Điều phối &amp; Gán ca Thủ công</h3>
+          <p class="text-xs text-slate-600 mt-1">Gán điều dưỡng cho đơn chờ và xử lý thay thế khẩn cấp khi nhân viên bỏ ca hoặc gặp sự cố.</p>
+        </a>
+        <a href="${pageContext.request.contextPath}/staff/reviews"
+           class="bg-white rounded-2xl p-5 border border-slate-200 hover:border-brand-500 hover:shadow-md transition block">
+          <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-lg mb-3">
+            <i class="fa-solid fa-star-half-stroke"></i>
+          </div>
+          <h3 class="font-bold text-slate-900">Quản lý &amp; Xử lý Đánh giá</h3>
+          <p class="text-xs text-slate-600 mt-1">Theo dõi đánh giá sau ca, phản hồi khách hàng và kiểm duyệt nhận xét.</p>
+        </a>
       </c:if>
 
       <c:if test="${sessionScope.currentUser.role == 'MANAGER'}">
