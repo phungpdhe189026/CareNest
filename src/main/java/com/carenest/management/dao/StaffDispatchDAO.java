@@ -81,6 +81,8 @@ public class StaffDispatchDAO {
                 + "TIMESTAMPDIFF(MINUTE, b.start_time, b.checkin_time) AS checkin_late_mins, "
                 + "CASE WHEN " + CG_INCIDENT_CANCELLED_EXPR + " THEN 1 ELSE 0 END AS is_cg_cancelled, "
                 + "CASE WHEN " + LATE_SERVICE_EXPR + " THEN 1 ELSE 0 END AS is_late_service, "
+                + "CASE WHEN b.end_time <= NOW() THEN 1 ELSE 0 END AS is_past_end_time, "
+                + "EXISTS (SELECT 1 FROM PostShiftReports psr WHERE psr.booking_id = b.booking_id) AS has_report, "
                 + "s.service_id, s.service_name, s.service_type, "
                 + "cr.full_name AS recipient_name, "
                 + "cust.full_name AS customer_name, cust.phone AS customer_phone, "
@@ -166,6 +168,8 @@ public class StaffDispatchDAO {
                     row.put("checkinLateMins", rs.wasNull() ? null : chkLate);
                     row.put("cgCancelled", rs.getInt("is_cg_cancelled") == 1);
                     row.put("lateService", rs.getInt("is_late_service") == 1);
+                    row.put("pastEndTime", rs.getInt("is_past_end_time") == 1);
+                    row.put("hasReport", rs.getInt("has_report") == 1);
 
                     int cgId = rs.getInt("caregiver_id");
                     row.put("caregiverId", rs.wasNull() ? null : cgId);
@@ -440,7 +444,8 @@ public class StaffDispatchDAO {
     }
 
     public String unassignBackToMarket(int bookingId, String reason, boolean excludeCurrent) throws SQLException {
-        String lockSql = "SELECT booking_code, booking_mode, booking_status, caregiver_id, start_time "
+        String lockSql = "SELECT booking_code, booking_mode, booking_status, caregiver_id, start_time, end_time, "
+                + "EXISTS (SELECT 1 FROM PostShiftReports psr WHERE psr.booking_id = Bookings.booking_id) AS has_report "
                 + "FROM Bookings WHERE booking_id = ? FOR UPDATE";
         String exclSql = "INSERT INTO BookingExcludedCaregivers (booking_id, caregiver_id, cancel_reason, cancelled_at) "
                 + "VALUES (?, ?, ?, NOW()) "
@@ -454,6 +459,8 @@ public class StaffDispatchDAO {
                 String status;
                 Integer oldCgId;
                 Timestamp startTs;
+                Timestamp endTs;
+                boolean hasReport;
 
                 try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
                     ps.setInt(1, bookingId);
@@ -468,6 +475,8 @@ public class StaffDispatchDAO {
                         int cg = rs.getInt("caregiver_id");
                         oldCgId = rs.wasNull() ? null : cg;
                         startTs = rs.getTimestamp("start_time");
+                        endTs = rs.getTimestamp("end_time");
+                        hasReport = rs.getBoolean("has_report");
                     }
                 }
 
@@ -478,6 +487,14 @@ public class StaffDispatchDAO {
                 if ("COMPLETED".equals(status) || "CANCELLED".equals(status)) {
                     conn.rollback();
                     return "Không thể thu hồi đơn đã hoàn thành hoặc đã hủy.";
+                }
+                if (hasReport || "PENDING_FINAL_PAYMENT".equals(status) || "READY_TO_CHECKOUT".equals(status)) {
+                    conn.rollback();
+                    return "Không thể thu hồi về chợ đơn vì ca đã có báo cáo sau ca.";
+                }
+                if (endTs != null && endTs.getTime() <= System.currentTimeMillis()) {
+                    conn.rollback();
+                    return "Không thể thu hồi về chợ đơn vì ca đã quá giờ kết thúc.";
                 }
 
                 String cleanReason = (reason != null && !reason.isBlank())
@@ -497,8 +514,8 @@ public class StaffDispatchDAO {
                         && startTs != null && startTs.getTime() > System.currentTimeMillis();
                 String nextStatus = futureScheduled ? "WAIT_CAREGIVER_ACCEPT" : "SEARCHING_CAREGIVER";
                 String upSql = futureScheduled
-                        ? "UPDATE Bookings SET caregiver_id = NULL, accepted_at = NULL, checkin_time = NULL, checkin_method = NULL, booking_status = 'WAIT_CAREGIVER_ACCEPT' WHERE booking_id = ?"
-                        : "UPDATE Bookings SET caregiver_id = NULL, accepted_at = NULL, checkin_time = NULL, checkin_method = NULL, booking_status = 'SEARCHING_CAREGIVER', search_expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE booking_id = ?";
+                        ? "UPDATE Bookings SET caregiver_id = NULL, accepted_at = NULL, checkin_time = NULL, checkin_method = NULL, checkin_lat = NULL, checkin_lng = NULL, booking_status = 'WAIT_CAREGIVER_ACCEPT' WHERE booking_id = ?"
+                        : "UPDATE Bookings SET caregiver_id = NULL, accepted_at = NULL, checkin_time = NULL, checkin_method = NULL, checkin_lat = NULL, checkin_lng = NULL, booking_status = 'SEARCHING_CAREGIVER', search_expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE booking_id = ?";
 
                 try (PreparedStatement psUp = conn.prepareStatement(upSql)) {
                     psUp.setInt(1, bookingId);

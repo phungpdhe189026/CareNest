@@ -394,15 +394,26 @@
                       </c:choose>
 
                       <c:if test="${not empty b.caregiverId && !b.cgCancelled}">
-                        <button type="button"
-                                data-id="${b.bookingId}"
-                                data-code="<c:out value='${b.bookingCode}' />"
-                                data-cg-name="<c:out value='${b.caregiverName}' />"
-                                onclick="openUnassignModal(this)"
-                                class="w-full px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-300 text-xs font-bold transition inline-flex items-center justify-center gap-1.5">
-                          <i class="fa-solid fa-user-minus"></i>
-                          <span>Thu hồi về chợ đơn</span>
-                        </button>
+                        <c:choose>
+                          <c:when test="${!b.hasReport && !b.pastEndTime && b.bookingStatus != 'PENDING_FINAL_PAYMENT' && b.bookingStatus != 'READY_TO_CHECKOUT'}">
+                            <button type="button"
+                                    data-id="${b.bookingId}"
+                                    data-code="<c:out value='${b.bookingCode}' />"
+                                    data-cg-name="<c:out value='${b.caregiverName}' />"
+                                    onclick="openUnassignModal(this)"
+                                    class="w-full px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-300 text-xs font-bold transition inline-flex items-center justify-center gap-1.5">
+                              <i class="fa-solid fa-user-minus"></i>
+                              <span>Thu hồi về chợ đơn</span>
+                            </button>
+                          </c:when>
+                          <c:otherwise>
+                            <span class="w-full px-3 py-2 rounded-xl bg-slate-100 text-slate-500 border border-slate-200 text-[11px] font-semibold text-center inline-flex items-center justify-center gap-1.5"
+                                  title="Không thể thu hồi ca đã nộp báo cáo sau ca hoặc đã quá giờ kết thúc">
+                              <i class="fa-solid fa-lock"></i>
+                              <span>${b.hasReport ? 'Đã có báo cáo' : 'Quá giờ kết thúc'} &bull; Khóa thu hồi</span>
+                            </span>
+                          </c:otherwise>
+                        </c:choose>
                       </c:if>
                     </div>
                   </div>
