@@ -5,16 +5,15 @@ import com.carenest.common.util.PasswordUtil;
 import com.carenest.shift.dao.CheckinDAO;
 import com.carenest.shift.dto.CheckinDetailDTO;
 import java.sql.SQLException;
-import java.time.LocalDateTime;
 
 /**
  * Business service enforcing EVV check-in rules: shift ownership, single active shift,
- * time-window gating, GPS proximity against {@code EVV_RADIUS_METERS}, 6-digit EVV OTP,
- * and remote customer override requests.
+ * time-window gating for GPS auto check-in, customer-verified early check-in via OTP or remote approval,
+ * GPS proximity against {@code EVV_RADIUS_METERS}, and early-start schedule overlap checks.
  */
 public class CheckinService {
 
-    public static final int CHECKIN_LEAD_WINDOW_MINUTES = 30;
+    public static final int CHECKIN_LEAD_WINDOW_MINUTES = CheckinDAO.DEFAULT_LEAD_WINDOW_MINUTES;
 
     private final CheckinDAO checkinDAO;
 
@@ -27,19 +26,10 @@ public class CheckinService {
     }
 
     /**
-     * Loads EVV check-in context for {@code caregiverId} and populates time-window flags.
+     * Loads EVV check-in context for {@code caregiverId} and evaluates time-window &amp; overlap flags.
      */
     public CheckinDetailDTO loadCheckinDetail(int bookingId, int caregiverId) throws SQLException {
-        CheckinDetailDTO detail = checkinDAO.findCheckinDetail(bookingId, caregiverId);
-        if (detail == null) {
-            return null;
-        }
-        detail.setLeadWindowMinutes(CHECKIN_LEAD_WINDOW_MINUTES);
-        if (detail.getStartTime() != null) {
-            LocalDateTime earliest = detail.getStartTime().toLocalDateTime().minusMinutes(CHECKIN_LEAD_WINDOW_MINUTES);
-            detail.setTooEarlyToCheckin(LocalDateTime.now().isBefore(earliest));
-        }
-        return detail;
+        return checkinDAO.findCheckinDetail(bookingId, caregiverId, CHECKIN_LEAD_WINDOW_MINUTES);
     }
 
     public void ensureEvvOtpsForCustomer(int userId) throws SQLException {
@@ -64,21 +54,28 @@ public class CheckinService {
         if (detail.isBusyWithOtherShift()) {
             return CheckinResult.error("Bạn đang có một ca khác chưa hoàn tất Check-out. Hãy Check-out ca hiện tại trước.");
         }
-        if (detail.isTooEarlyToCheckin()) {
-            return CheckinResult.error("Chưa đến giờ Check-in. Bạn chỉ có thể Check-in trước giờ hẹn tối đa "
-                    + CHECKIN_LEAD_WINDOW_MINUTES + " phút.");
-        }
 
         Double validLat = GeoUtil.isValidCoordinates(lat, lng) ? lat : null;
         Double validLng = GeoUtil.isValidCoordinates(lat, lng) ? lng : null;
 
         if ("gps".equalsIgnoreCase(mode)) {
+            if (detail.isTooEarlyToCheckin()) {
+                return CheckinResult.error("Check-in GPS tự động chỉ mở trước giờ hẹn tối đa "
+                        + CHECKIN_LEAD_WINDOW_MINUTES
+                        + " phút. Để Check-in sớm, vui lòng nhập mã EVV OTP 6 số từ khách hàng hoặc gửi yêu cầu xác nhận từ xa.");
+            }
             return handleGpsCheckin(detail, caregiverId, validLat, validLng);
         }
         if ("otp".equalsIgnoreCase(mode)) {
+            if (detail.isEarlyScheduleConflict()) {
+                return CheckinResult.error("Không thể Check-in sớm lúc này vì ca làm nếu bắt đầu ngay sẽ trùng lịch (kèm đệm di chuyển) với một ca khác bạn đã nhận hôm nay.");
+            }
             return handleOtpCheckin(detail, caregiverId, inputOtp, validLat, validLng);
         }
         if ("remote_request".equalsIgnoreCase(mode)) {
+            if (detail.isEarlyScheduleConflict()) {
+                return CheckinResult.error("Không thể gửi yêu cầu Check-in sớm lúc này vì ca làm nếu bắt đầu ngay sẽ trùng lịch (kèm đệm di chuyển) với một ca khác bạn đã nhận hôm nay.");
+            }
             return handleRemoteRequest(detail, caregiverId, validLat, validLng);
         }
         return CheckinResult.error("Phương thức Check-in không hợp lệ.");
@@ -88,7 +85,7 @@ public class CheckinService {
      * Approves a caregiver's pending remote check-in request on behalf of the booking customer/elderly user.
      */
     public boolean approveRemoteCheckinByCustomer(int bookingId, int customerUserId) throws SQLException {
-        return checkinDAO.approveRemoteCheckinByCustomer(bookingId, customerUserId);
+        return checkinDAO.approveRemoteCheckinByCustomer(bookingId, customerUserId, CHECKIN_LEAD_WINDOW_MINUTES);
     }
 
     /**
@@ -110,7 +107,8 @@ public class CheckinService {
                     + " m (vượt giới hạn " + detail.getEvvRadiusMeters()
                     + " m). Vui lòng đến gần địa chỉ chăm sóc hoặc dùng mã EVV OTP / Xác nhận từ xa.");
         }
-        boolean ok = checkinDAO.completeCheckin(detail.getBookingId(), caregiverId, "GPS_AUTO_OVERRIDE", lat, lng);
+        boolean ok = checkinDAO.completeCheckin(
+                detail.getBookingId(), caregiverId, "GPS_AUTO_OVERRIDE", lat, lng, CHECKIN_LEAD_WINDOW_MINUTES);
         return ok
                 ? CheckinResult.completed("Check-in GPS thành công (cách điểm hẹn " + roundedMeters + " m)! Ca chăm sóc đã bắt đầu.")
                 : CheckinResult.error("Không thể hoàn tất Check-in GPS lúc này. Vui lòng tải lại trang và thử lại.");
@@ -125,10 +123,18 @@ public class CheckinService {
         if (detail.getEvvOtp() == null || !PasswordUtil.slowEquals(cleanOtp, detail.getEvvOtp())) {
             return CheckinResult.error("Mã EVV OTP không chính xác. Vui lòng kiểm tra lại với khách hàng.");
         }
-        boolean ok = checkinDAO.completeCheckin(detail.getBookingId(), caregiverId, "OTP_GPS", lat, lng);
-        return ok
-                ? CheckinResult.completed("Check-in bằng mã EVV OTP thành công! Ca chăm sóc đã bắt đầu.")
-                : CheckinResult.error("Không thể hoàn tất Check-in OTP lúc này. Vui lòng tải lại trang.");
+        boolean ok = checkinDAO.completeCheckin(
+                detail.getBookingId(), caregiverId, "OTP_GPS", lat, lng, CHECKIN_LEAD_WINDOW_MINUTES);
+        if (!ok) {
+            return CheckinResult.error("Không thể hoàn tất Check-in OTP lúc này (có thể trùng lịch với ca khác hôm nay). Vui lòng tải lại trang.");
+        }
+        if (detail.isCrossDayEarlyCheckin()) {
+            return CheckinResult.completed("Check-in sớm bằng mã EVV OTP thành công (đã cập nhật lịch ca sang bắt đầu ngay bây giờ)! Ca chăm sóc đã bắt đầu.");
+        }
+        if (detail.isTooEarlyToCheckin()) {
+            return CheckinResult.completed("Check-in sớm (" + detail.getEarlyMinutes() + " phút trước giờ hẹn) bằng mã EVV OTP thành công! Ca chăm sóc đã bắt đầu.");
+        }
+        return CheckinResult.completed("Check-in bằng mã EVV OTP thành công! Ca chăm sóc đã bắt đầu.");
     }
 
     private CheckinResult handleRemoteRequest(CheckinDetailDTO detail, int caregiverId,
@@ -136,10 +142,16 @@ public class CheckinService {
         if (detail.isPendingOverride()) {
             return CheckinResult.pending("Yêu cầu xác nhận từ xa đã được gửi trước đó. Đang chờ khách hàng bấm xác nhận trên Lịch hẹn.");
         }
-        boolean ok = checkinDAO.requestRemoteOverride(detail.getBookingId(), caregiverId, lat, lng);
-        return ok
-                ? CheckinResult.pending("Đã gửi yêu cầu xác nhận từ xa cho khách hàng. Khách hàng có thể bấm duyệt trên trang Lịch hẹn (hoặc đọc mã OTP cho bạn).")
-                : CheckinResult.error("Không thể gửi yêu cầu xác nhận từ xa.");
+        boolean ok = checkinDAO.requestRemoteOverride(
+                detail.getBookingId(), caregiverId, lat, lng, CHECKIN_LEAD_WINDOW_MINUTES);
+        if (!ok) {
+            return CheckinResult.error("Không thể gửi yêu cầu xác nhận từ xa (kiểm tra trùng lịch hoặc trạng thái đơn).");
+        }
+        if (detail.isTooEarlyToCheckin()) {
+            return CheckinResult.pending("Đã gửi yêu cầu xin Check-in sớm (trước " + detail.getEarlyMinutes()
+                    + " phút) cho khách hàng. Khách cần bấm xác nhận trên Lịch hẹn trước khi ca bắt đầu.");
+        }
+        return CheckinResult.pending("Đã gửi yêu cầu xác nhận từ xa cho khách hàng. Khách hàng có thể bấm duyệt trên trang Lịch hẹn (hoặc đọc mã OTP cho bạn).");
     }
 
     /**

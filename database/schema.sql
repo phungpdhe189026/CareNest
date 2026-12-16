@@ -751,7 +751,7 @@ CREATE INDEX idx_family_invitation_family ON FamilyLinkInvitations(family_user_i
 INSERT INTO SystemRules (rule_key, rule_value, description) VALUES
 ('MIN_BOOKING_LEAD_MIN',      '60',   'Thoi gian dat lich truoc toi thieu (phut)'),
 ('BUFFER_BETWEEN_SHIFTS_MIN', '30',   'Thoi gian dem di chuyen toi thieu giua 2 ca (phut)'),
-('EVV_RADIUS_METERS',         '200',  'Ban kinh GPS hop le khi Check-in/Check-out (met)'),
+('EVV_RADIUS_METERS',         '50',   'Ban kinh GPS hop le khi Check-in/Check-out (met)'),
 ('INSTANT_SEARCH_TIMEOUT_MIN','10',   'Thoi gian quet tim Caregiver cho don Dat ngay (phut)'),
 ('CAREGIVER_SEARCH_RADIUS_KM','15',   'Ban kinh tim kiem Caregiver phu hop (km)'),
 ('CAREGIVER_COMMISSION_PCT',  '20',   'Ty le chiet khau nen tang tren moi ca hoan thanh (%)'),

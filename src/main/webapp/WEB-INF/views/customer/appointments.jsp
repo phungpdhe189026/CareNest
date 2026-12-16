@@ -111,7 +111,7 @@
                         <c:when test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">Đang quét Điều dưỡng</c:when>
                         <c:when test="${b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT'}">Chờ Điều dưỡng nhận lịch</c:when>
                         <c:when test="${b.bookingStatus == 'CONFIRMED'}">Đã có Điều dưỡng</c:when>
-                        <c:when test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">Điều dưỡng chờ xác nhận đến nơi</c:when>
+                        <c:when test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">${b.earlyCheckinRequest ? 'Điều dưỡng xin Check-in sớm' : 'Điều dưỡng chờ xác nhận đến nơi'}</c:when>
                         <c:when test="${b.bookingStatus == 'IN_PROGRESS'}">Đang chăm sóc (Đã Check-in)</c:when>
                         <c:when test="${b.bookingStatus == 'PENDING_FINAL_PAYMENT'}">Chờ khách thanh toán sau ca</c:when>
                         <c:when test="${b.bookingStatus == 'READY_TO_CHECKOUT'}">Đã thanh toán — Chờ Điều dưỡng Check-out</c:when>
@@ -120,6 +120,11 @@
                         <c:otherwise>${b.bookingStatus}</c:otherwise>
                       </c:choose>
                     </span>
+                    <c:if test="${b.earlyCheckedInMinutes != null && b.earlyCheckedInMinutes > 30}">
+                      <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800">
+                        <i class="fa-solid fa-clock-rotate-left mr-1"></i> Check-in sớm ${b.earlyCheckedInMinutes} phút (Khách đã xác nhận)
+                      </span>
+                    </c:if>
                     <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${b.paymentStatus == 'REFUND_REQUIRED' ? 'bg-rose-100 text-rose-800' : (b.paymentStatus == 'PAID' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700')}">
                       <c:choose>
                         <c:when test="${b.paymentStatus == 'PAID'}">${b.paymentMethod} - Đã thanh toán</c:when>
@@ -175,6 +180,16 @@
                   <c:if test="${b.bookingStatus == 'CANCELLED' && not empty b.cancelReason}">
                     <div class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-1.5 w-fit">
                       <i class="fa-solid fa-circle-info mr-1"></i> <strong>Lý do hủy:</strong> <c:out value="${b.cancelReason}" />
+                    </div>
+                  </c:if>
+                  <c:if test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE' && b.earlyCheckinRequest}">
+                    <div class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                      <i class="fa-solid fa-clock mr-1"></i>
+                      Điều dưỡng xin <strong>Check-in SỚM (${b.earlyMinutes} phút trước giờ hẹn)</strong>.
+                      <c:if test="${b.crossDayEarlyRequest}">
+                        Khi bạn xác nhận, hệ thống sẽ chuyển ca này sang bắt đầu ngay bây giờ.
+                      </c:if>
+                      Chỉ bấm xác nhận nếu hai bên đã thỏa thuận.
                     </div>
                   </c:if>
                 </div>
