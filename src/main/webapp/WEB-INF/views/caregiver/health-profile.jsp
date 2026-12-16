@@ -19,9 +19,45 @@
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:py-8 space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div><h1 class="text-2xl font-extrabold text-slate-900">Hồ sơ bệnh án</h1>
-        <p class="text-slate-500">Hồ sơ đầy đủ của người bệnh trong ca được phân công. Chỉ xem được đến khi ca chăm sóc kết thúc.</p></div>
-      <a href="${pageContext.request.contextPath}/caregiver/shifts" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold">Quay lại ca làm</a>
+        <p class="text-slate-500">Hồ sơ đầy đủ của người bệnh trong ca được phân công. Chỉ điều dưỡng Hợp đồng lao động chính thức mới được xem cho đến khi ca chăm sóc kết thúc.</p></div>
+      <div class="flex flex-wrap items-center gap-2">
+        <c:if test="${param.from == 'checkin' && not empty bookingId}">
+          <a href="${pageContext.request.contextPath}/caregiver/checkin?bookingId=${bookingId}" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Quay lại Check-in</a>
+        </c:if>
+        <a href="${pageContext.request.contextPath}/caregiver/shifts" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold">Quay lại ca làm</a>
+      </div>
     </div>
+
+    <c:choose>
+      <c:when test="${accessDenied}">
+        <section class="bg-white rounded-3xl border border-rose-200 p-8 shadow-sm text-center max-w-2xl mx-auto space-y-4">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center text-2xl">
+            <i class="fa-solid fa-lock"></i>
+          </div>
+          <div class="space-y-1.5">
+            <span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+              Hợp đồng cộng tác viên · Không đủ quyền truy cập
+            </span>
+            <h2 class="text-xl font-extrabold text-slate-900">Không thể xem hồ sơ bệnh án người bệnh</h2>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Theo quy định bảo mật thông tin y tế của AnTâmCare, chỉ điều dưỡng ký <strong>Hợp đồng lao động chính thức</strong> mới được phép xem hồ sơ bệnh án chi tiết. Tài khoản hiện tại của bạn thuộc nhóm <strong>Hợp đồng cộng tác viên</strong>.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <c:if test="${not empty bookingId}">
+              <a href="${pageContext.request.contextPath}/caregiver/checkin?bookingId=${bookingId}"
+                 class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition inline-flex items-center gap-2">
+                <i class="fa-solid fa-arrow-left"></i> Quay lại màn Check-in
+              </a>
+            </c:if>
+            <a href="${pageContext.request.contextPath}/caregiver/shifts"
+               class="px-5 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">
+              Về danh sách ca làm
+            </a>
+          </div>
+        </section>
+      </c:when>
+      <c:otherwise>
     <c:if test="${param.claimed == '1'}"><div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-emerald-800 font-medium">Nhận ca thành công. Đây là hồ sơ của người bệnh trong ca vừa được giao cho bạn.</div></c:if>
 
     <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
@@ -82,6 +118,8 @@
         <p>Người kết luận: <c:out value="${e.examinerName}" default="Chưa cập nhật"/></p>
       </div></div>
     </section>
+      </c:otherwise>
+    </c:choose>
 
 </main>
 <%@ include file="/WEB-INF/jspf/footer.jspf" %>

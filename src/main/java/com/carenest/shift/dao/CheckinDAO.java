@@ -31,11 +31,13 @@ public class CheckinDAO {
                 + "b.start_time, b.end_time, b.pickup_address, b.pickup_lat, b.pickup_lng, "
                 + "b.evv_otp, b.checkin_method, b.checkin_time, b.checkin_lat, b.checkin_lng, "
                 + "s.service_name, r.full_name AS recipient_name, r.home_phone AS recipient_phone, "
-                + "u.full_name AS customer_name, u.phone AS customer_phone "
+                + "u.full_name AS customer_name, u.phone AS customer_phone, "
+                + "c.contract_type "
                 + "FROM Bookings b "
                 + "JOIN Services s ON b.service_id = s.service_id "
                 + "JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
                 + "JOIN Users u ON b.creator_user_id = u.user_id "
+                + "JOIN Caregivers c ON b.caregiver_id = c.caregiver_id "
                 + "WHERE b.booking_id = ? AND b.caregiver_id = ?";
 
         try (Connection conn = DbContext.getConnection()) {
@@ -336,6 +338,7 @@ public class CheckinDAO {
         Object lngObj = rs.getObject("checkin_lng");
         d.setCheckinLat(latObj != null ? ((Number) latObj).doubleValue() : null);
         d.setCheckinLng(lngObj != null ? ((Number) lngObj).doubleValue() : null);
+        d.setContractType(rs.getString("contract_type"));
         return d;
     }
 }

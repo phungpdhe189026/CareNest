@@ -84,9 +84,15 @@
     <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
       <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
-          <span class="px-2.5 py-1 rounded-full text-xs font-bold ${detail.bookingMode == 'INSTANT' ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700'}">
-            ${detail.bookingMode == 'INSTANT' ? 'Đặt ngay' : 'Đặt trước'}
-          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${detail.bookingMode == 'INSTANT' ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700'}">
+              ${detail.bookingMode == 'INSTANT' ? 'Đặt ngay' : 'Đặt trước'}
+            </span>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${detail.laborContract ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+              <i class="fa-solid ${detail.laborContract ? 'fa-id-card-clip' : 'fa-user-tag'} mr-1"></i>
+              ${detail.laborContract ? 'Hợp đồng lao động' : 'Hợp đồng cộng tác viên'}
+            </span>
+          </div>
           <h2 class="text-lg font-extrabold text-slate-900 mt-2"><c:out value="${detail.serviceName}" /></h2>
           <div class="text-xs text-slate-500 mt-1">
             <i class="fa-regular fa-clock text-brand-600 mr-1"></i>
@@ -118,6 +124,47 @@
             Tọa độ điểm hẹn: ${detail.pickupLat}, ${detail.pickupLng}
           </div>
         </div>
+      </div>
+
+      <!-- Quyền xem hồ sơ bệnh án theo loại hợp đồng của điều dưỡng -->
+      <div class="rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${detail.canViewHealthProfile ? 'bg-sky-50/70 border-sky-200' : 'bg-slate-50 border-slate-200'}">
+        <div class="space-y-1">
+          <div class="text-xs font-extrabold uppercase tracking-wider ${detail.canViewHealthProfile ? 'text-sky-800' : 'text-slate-600'}">
+            <i class="fa-solid fa-file-medical mr-1"></i> Hồ sơ bệnh án người bệnh
+          </div>
+          <c:choose>
+            <c:when test="${detail.canViewHealthProfile}">
+              <p class="text-xs text-sky-900/90">
+                Bạn thuộc nhóm <strong>Hợp đồng lao động chính thức</strong> — được phép xem đầy đủ hồ sơ bệnh án người bệnh trong ca này.
+              </p>
+            </c:when>
+            <c:when test="${!detail.laborContract}">
+              <p class="text-xs text-slate-600">
+                <i class="fa-solid fa-lock text-amber-600 mr-1"></i>
+                Tài khoản hiện tại thuộc <strong>Hợp đồng cộng tác viên</strong> nên <strong>không được phép xem hồ sơ bệnh án</strong>. Chỉ điều dưỡng Hợp đồng lao động chính thức mới có quyền xem thông tin y tế chi tiết.
+              </p>
+            </c:when>
+            <c:otherwise>
+              <p class="text-xs text-slate-600">
+                Hồ sơ bệnh án chỉ mở trong giai đoạn ca làm đang chờ hoặc đang thực hiện chăm sóc.
+              </p>
+            </c:otherwise>
+          </c:choose>
+        </div>
+
+        <c:choose>
+          <c:when test="${detail.canViewHealthProfile}">
+            <a href="${pageContext.request.contextPath}/caregiver/health-profile?bookingId=${detail.bookingId}&amp;from=checkin"
+               class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition inline-flex items-center justify-center gap-2 shrink-0">
+              <i class="fa-solid fa-file-medical"></i> Xem hồ sơ bệnh án
+            </a>
+          </c:when>
+          <c:when test="${!detail.laborContract}">
+            <span class="px-3.5 py-2 rounded-xl bg-slate-200/80 text-slate-600 text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 select-none">
+              <i class="fa-solid fa-lock"></i> Không có quyền xem
+            </span>
+          </c:when>
+        </c:choose>
       </div>
     </section>
 

@@ -2,6 +2,7 @@ package com.carenest.health.dao;
 
 import com.carenest.common.DbContext;
 import com.carenest.common.entity.CareRecipient;
+import com.carenest.common.entity.Caregiver;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -17,6 +18,9 @@ import java.util.List;
  * không chỉ kiểm tra ở giao diện.
  */
 public class HealthProfileDAO {
+
+    private static final String ACTIVE_CAREGIVER_BOOKING_STATUSES =
+            "'CONFIRMED', 'PENDING_PAYMENT', 'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS'";
 
     // Lấy mọi hồ sơ của chủ tài khoản; cột sở hữu được chọn theo vai trò.
     public List<CareRecipient> findAllForOwner(int userId, String role) throws SQLException {
@@ -60,16 +64,34 @@ public class HealthProfileDAO {
         }
     }
 
-    /** Caregiver chỉ đọc hồ sơ của ca còn trong giai đoạn được chăm sóc. */
+    /** Caregiver chỉ đọc hồ sơ của ca còn trong giai đoạn được chăm sóc và phải thuộc Hợp đồng lao động chính thức. */
     public CareRecipient findForAssignedCaregiver(int bookingId, int caregiverUserId) throws SQLException {
-        String sql = "SELECT r.* FROM Bookings b JOIN CareRecipients r ON r.recipient_id = b.recipient_id "
+        String sql = "SELECT r.* FROM Bookings b "
+                + "JOIN CareRecipients r ON r.recipient_id = b.recipient_id "
+                + "JOIN Caregivers c ON c.caregiver_id = b.caregiver_id "
                 + "WHERE b.booking_id = ? AND b.caregiver_id = ? "
-                + "AND b.booking_status IN ('CONFIRMED', 'PENDING_PAYMENT', 'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS')";
+                + "AND c.contract_type = '" + Caregiver.CONTRACT_LABOR + "' "
+                + "AND b.booking_status IN (" + ACTIVE_CAREGIVER_BOOKING_STATUSES + ")";
         try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, bookingId);
             ps.setInt(2, caregiverUserId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? mapRow(rs) : null;
+            }
+        }
+    }
+
+    /** Trả về loại hợp đồng của điều dưỡng phụ trách ca còn hiệu lực (null nếu ca không tồn tại hoặc không thuộc caregiver này). */
+    public String findAssignedCaregiverContractType(int bookingId, int caregiverUserId) throws SQLException {
+        String sql = "SELECT c.contract_type FROM Bookings b "
+                + "JOIN Caregivers c ON c.caregiver_id = b.caregiver_id "
+                + "WHERE b.booking_id = ? AND b.caregiver_id = ? "
+                + "AND b.booking_status IN (" + ACTIVE_CAREGIVER_BOOKING_STATUSES + ")";
+        try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            ps.setInt(2, caregiverUserId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString("contract_type") : null;
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.carenest.shift.dto;
 
+import com.carenest.common.entity.Caregiver;
 import java.sql.Timestamp;
 
 /**
@@ -26,6 +27,7 @@ public class CheckinDetailDTO {
     private Timestamp checkinTime;
     private Double checkinLat;
     private Double checkinLng;
+    private String contractType;
 
     private int evvRadiusMeters;
     private int leadWindowMinutes;
@@ -232,5 +234,24 @@ public class CheckinDetailDTO {
         return ("CONFIRMED".equals(bookingStatus) || "CHECKIN_PENDING_OVERRIDE".equals(bookingStatus))
                 && !busyWithOtherShift
                 && !tooEarlyToCheckin;
+    }
+
+    public String getContractType() {
+        return contractType;
+    }
+
+    public void setContractType(String contractType) {
+        this.contractType = contractType;
+    }
+
+    public boolean isLaborContract() {
+        return Caregiver.isLaborContract(contractType);
+    }
+
+    public boolean isCanViewHealthProfile() {
+        return isLaborContract() && ("CONFIRMED".equals(bookingStatus)
+                || "PENDING_PAYMENT".equals(bookingStatus)
+                || "CHECKIN_PENDING_OVERRIDE".equals(bookingStatus)
+                || "IN_PROGRESS".equals(bookingStatus));
     }
 }
