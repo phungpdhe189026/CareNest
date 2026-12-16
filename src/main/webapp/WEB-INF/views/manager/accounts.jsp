@@ -6,7 +6,7 @@
 <head>
   <%@ include file="/WEB-INF/jspf/head.jspf" %>
   <c:if test="${activeTab == 'staff'}">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff-management.css" />
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff-management.css?v=20261217" />
   </c:if>
   <style>html { scrollbar-gutter: stable; }</style>
 </head>
@@ -21,6 +21,7 @@
       <c:if test="${activeTab == 'staff'}">
         <c:param name="q" value="${staffSearch}" />
         <c:param name="status" value="${staffStatusFilter}" />
+        <c:if test="${pagination.currentPage > 1}"><c:param name="page" value="${pagination.currentPage}" /></c:if>
       </c:if>
     </c:url>
     <div id="employeeHeader" class="flex flex-wrap items-center justify-between gap-4">
@@ -31,7 +32,7 @@
       <div class="flex flex-wrap items-center gap-3">
         <div class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 shadow-sm">
           <i class="fa-solid fa-users text-brand-600" aria-hidden="true"></i>
-          <span>${activeTab == 'staff' and (not empty staffSearch or not empty staffStatusFilter) ? 'Kết quả' : 'Tổng số'} ${employeeRoleLabel}: <strong class="text-slate-900">${activeTab == 'staff' ? staffMembers.size() : caregivers.size()}</strong></span>
+          <span>${activeTab == 'staff' and (not empty staffSearch or not empty staffStatusFilter) ? 'Kết quả' : 'Tổng số'} ${employeeRoleLabel}: <strong class="text-slate-900">${activeTab == 'staff' ? pagination.totalItems : caregivers.size()}</strong></span>
         </div>
         <a id="employeeAddButton" href="<c:out value='${employeeCreateUrl}'/>" aria-haspopup="dialog"
            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">

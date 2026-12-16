@@ -2,6 +2,7 @@ package com.carenest.management.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.common.entity.User;
+import com.carenest.common.util.Pagination;
 import com.carenest.common.util.PasswordUtil;
 import com.carenest.management.dao.StaffManagementDAO;
 import com.carenest.management.service.StaffManagementService;
@@ -36,7 +37,8 @@ public class ManagerStaffController extends HttpServlet {
         }
         request.setAttribute("activeTab", "staff");
         request.setAttribute("staffDateFormatter", DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-        request.setAttribute("staffSearch", value(request, "q"));
+        String search = value(request, "q");
+        request.setAttribute("staffSearch", search);
         String filter = value(request, "status");
         if (!StaffManagementService.isValidStatus(filter)) filter = "";
         request.setAttribute("staffStatusFilter", filter);
@@ -45,8 +47,11 @@ public class ManagerStaffController extends HttpServlet {
             session.removeAttribute(key);
         }
         try {
-            request.setAttribute("staffCounts", dao.getStaffCounts());
-            request.setAttribute("staffMembers", dao.findStaff(value(request, "q"), filter));
+            var counts = dao.getStaffCounts(search, filter);
+            var pagination = new Pagination(Pagination.parsePage(request.getParameter("page")), counts.get("matched").intValue());
+            request.setAttribute("staffMembers", dao.findStaff(search, filter, pagination));
+            request.setAttribute("staffCounts", counts);
+            request.setAttribute("pagination", pagination);
             String selected = value(request, "staffId");
             String mode = value(request, "mode");
             if (!selected.isEmpty() && ("edit".equals(mode) || "status".equals(mode))) {
@@ -130,9 +135,11 @@ public class ManagerStaffController extends HttpServlet {
     }
 
     private String listUrl(HttpServletRequest request) {
+        int page = Pagination.parsePage(request.getParameter("page"));
         return request.getContextPath() + "/manager/accounts?tab=staff&q="
                 + URLEncoder.encode(value(request, "q"), StandardCharsets.UTF_8)
-                + "&status=" + URLEncoder.encode(value(request, "status"), StandardCharsets.UTF_8);
+                + "&status=" + URLEncoder.encode(value(request, "status"), StandardCharsets.UTF_8)
+                + (page > 1 ? "&page=" + page : "");
     }
 
     private static String value(HttpServletRequest request, String name) {
