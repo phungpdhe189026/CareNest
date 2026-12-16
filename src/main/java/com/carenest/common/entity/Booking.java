@@ -249,6 +249,17 @@ public class Booking implements Serializable {
         return bookingStatus;
     }
 
+    public boolean isCreatorOrPayer(int userId) {
+        return creatorUserId == userId || payerUserId == userId;
+    }
+
+    public boolean isPayLaterStage() {
+        return switch (bookingStatus) {
+            case "IN_PROGRESS", "WAIT_REPORT", "PENDING_FINAL_PAYMENT", "READY_TO_CHECKOUT" -> true;
+            default -> false;
+        };
+    }
+
     public void setBookingStatus(String bookingStatus) {
         this.bookingStatus = bookingStatus;
     }
