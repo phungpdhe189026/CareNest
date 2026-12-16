@@ -43,6 +43,47 @@ public class BookingController extends HttpServlet {
         }
         try {
             request.setAttribute("currentUser", user);
+            String action = request.getParameter("action");
+            String bookingIdParam = request.getParameter("bookingId");
+            if ("status".equals(action) && bookingIdParam != null && !bookingIdParam.isBlank()) {
+                int bookingId = Integer.parseInt(bookingIdParam.trim());
+                Booking b = bookingDAO.getBookingById(bookingId);
+                response.setContentType("application/json; charset=UTF-8");
+                if (!isOwner(b, user)) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.getWriter().write("{\"error\":\"forbidden\"}");
+                    return;
+                }
+                StringBuilder json = new StringBuilder("{");
+                json.append("\"bookingStatus\":\"").append(escapeJson(b.getBookingStatus())).append("\",");
+                json.append("\"cancelReason\":\"").append(escapeJson(b.getCancelReason())).append("\",");
+                json.append("\"evvOtp\":\"").append(escapeJson(b.getEvvOtp())).append("\"");
+                if (b.getCaregiverId() != null) {
+                    Map<String, Object> cg = bookingDAO.getCaregiverInfoById(b.getCaregiverId());
+                    if (cg != null) {
+                        json.append(",\"caregiver\":{");
+                        json.append("\"fullName\":\"").append(escapeJson(String.valueOf(cg.get("fullName")))).append("\",");
+                        json.append("\"phone\":\"").append(escapeJson(String.valueOf(cg.get("phone")))).append("\",");
+                        json.append("\"ratingAvg\":\"").append(escapeJson(String.valueOf(cg.get("ratingAvg")))).append("\",");
+                        json.append("\"totalReviews\":").append(cg.get("totalReviews")).append(",");
+                        json.append("\"experienceYears\":").append(cg.get("experienceYears")).append(",");
+                        json.append("\"bio\":\"").append(escapeJson(String.valueOf(cg.get("bio")))).append("\"");
+                        json.append("}");
+                    }
+                }
+                json.append("}");
+                response.getWriter().write(json.toString());
+                return;
+            }
+            if (bookingIdParam != null && !bookingIdParam.isBlank()) {
+                int bookingId = Integer.parseInt(bookingIdParam.trim());
+                Booking b = bookingDAO.getBookingById(bookingId);
+                if (isOwner(b, user)) {
+                    Service service = bookingService.getActiveServiceById(b.getServiceId());
+                    forwardConfirmView(request, response, b, service);
+                    return;
+                }
+            }
             Map<String, Object> formData = bookingService.loadBookingFormData(user);
             formData.forEach(request::setAttribute);
             request.getRequestDispatcher("/WEB-INF/views/customer/booking.jsp").forward(request, response);
@@ -118,7 +159,7 @@ public class BookingController extends HttpServlet {
                 return;
             }
         }
-        LocalDateTime endTime = startTime.plusHours(service.getDurationHours());
+        LocalDateTime endTime = startTime.plusMinutes(Math.round(service.getDurationHours() * 60));
 
         CareRecipient recipient;
         if ("FAMILY".equalsIgnoreCase(user.getRole())) {
@@ -260,6 +301,11 @@ public class BookingController extends HttpServlet {
             request.setAttribute("assignedCaregiver", bookingDAO.getCaregiverInfoById(booking.getCaregiverId()));
         }
         request.getRequestDispatcher("/WEB-INF/views/customer/booking-confirm.jsp").forward(request, response);
+    }
+
+    private String escapeJson(String s) {
+        if (s == null || "null".equals(s)) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
     }
 
     private boolean isOwner(Booking b, UserSessionDTO user) {

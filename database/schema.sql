@@ -283,7 +283,7 @@ CREATE TABLE Services (
     service_type         VARCHAR(30)    NOT NULL,
     description          VARCHAR(500)   NULL,
     base_price           DECIMAL(12,2)  NOT NULL,
-    duration_hours       INT            NOT NULL,
+    duration_hours       DECIMAL(5,2)   NOT NULL,
     target_conditions    VARCHAR(255)   NULL,
     late_cancel_fee_pct  INT            NOT NULL DEFAULT 20,
     is_active            TINYINT(1)     NOT NULL DEFAULT 1,

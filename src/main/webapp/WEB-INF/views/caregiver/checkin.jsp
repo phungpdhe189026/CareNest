@@ -70,7 +70,7 @@
         <div>
           <i class="fa-regular fa-hourglass-half mr-1.5"></i>
           Hiện còn sớm <strong>${detail.earlyMinutes} phút</strong> so với giờ hẹn
-          (<fmt:formatDate value="${detail.startTime}" pattern="HH:mm dd/MM/yyyy" />).
+          (<fmt:formatDate value="${detail.startTime}" pattern="dd/MM/yyyy  HH:mm" />).
           Nút <strong>Check-in GPS tự động (&le; ${detail.evvRadiusMeters} m)</strong> chỉ mở trong vòng <strong>${detail.leadWindowMinutes} phút</strong> trước giờ hẹn để tránh tự ý check-in một phía.
         </div>
         <p class="text-xs text-amber-800">

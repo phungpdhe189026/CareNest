@@ -211,7 +211,16 @@
                   <td class="px-4 py-3 font-semibold text-slate-900 text-right whitespace-nowrap">
                     <fmt:formatNumber value="${s.basePrice}" type="number" maxFractionDigits="0" /> VNĐ
                   </td>
-                  <td class="px-4 py-3 whitespace-nowrap">${s.durationHours} giờ</td>
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    <c:choose>
+                      <c:when test="${s.durationHours < 1}">
+                        <fmt:formatNumber value="${s.durationHours * 60}" maxFractionDigits="0" /> phút
+                      </c:when>
+                      <c:otherwise>
+                        <fmt:formatNumber value="${s.durationHours}" maxFractionDigits="2" /> giờ
+                      </c:otherwise>
+                    </c:choose>
+                  </td>
                   <td class="px-4 py-3 whitespace-nowrap">
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${s.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
                       <span class="w-1.5 h-1.5 rounded-full ${s.active ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
@@ -288,7 +297,7 @@
           </div>
           <div class="col-span-12 sm:col-span-4">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Thời gian làm (giờ)</label>
-            <input id="modalDuration" type="number" name="durationHours" min="1" required
+            <input id="modalDuration" type="number" name="durationHours" min="0.01" step="any" required
                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div class="col-span-12 sm:col-span-4">

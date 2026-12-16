@@ -316,7 +316,7 @@
                       <div class="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600">
                         <span>
                           <i class="fa-regular fa-clock text-brand-600 mr-1"></i>
-                          Lịch hẹn: <strong><fmt:formatDate value="${b.startTime}" pattern="HH:mm dd/MM/yyyy" /> &ndash; <fmt:formatDate value="${b.endTime}" pattern="HH:mm" /></strong>
+                          Lịch hẹn: <strong><fmt:formatDate value="${b.startTime}" pattern="dd/MM/yyyy  HH:mm" /> - <fmt:formatDate value="${b.endTime}" pattern="HH:mm" /></strong>
                           <c:if test="${not empty b.checkinTime}">
                             <span class="text-emerald-700 font-semibold ml-1">(Check-in: <fmt:formatDate value="${b.checkinTime}" pattern="HH:mm" />)</span>
                           </c:if>

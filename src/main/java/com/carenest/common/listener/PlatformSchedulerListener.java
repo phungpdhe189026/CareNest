@@ -29,7 +29,7 @@ public class PlatformSchedulerListener implements ServletContextListener {
             t.setDaemon(true);
             return t;
         });
-        scheduler.scheduleWithFixedDelay(this::runTickSafely, 10, 15, TimeUnit.SECONDS);
+        scheduler.scheduleWithFixedDelay(this::runTickSafely, 5, 5, TimeUnit.SECONDS);
     }
 
     private void runTickSafely() {

@@ -280,7 +280,7 @@
                       <i class="fa-regular fa-clock text-brand-600"></i>
                       <span class="font-semibold">
                         <span class="text-slate-500 font-normal">Lịch đặt (dự kiến):</span>
-                        <fmt:formatDate value="${s.startTime}" pattern="HH:mm dd/MM/yyyy"/> &ndash; <fmt:formatDate value="${s.endTime}" pattern="HH:mm"/>
+                        <fmt:formatDate value="${s.startTime}" pattern="dd/MM/yyyy  HH:mm"/> - <fmt:formatDate value="${s.endTime}" pattern="HH:mm"/>
                       </span>
                     </div>
                     <c:if test="${not empty s.pickupAddress}">
@@ -437,8 +437,8 @@
         </c:when>
         <c:otherwise>
           <c:forEach var="job" items="${openScheduledJobs}">
-            <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+              <div class="space-y-2.5 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="font-mono text-xs font-bold text-slate-500">#${job.bookingCode}</span>
                   <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">Đặt trước</span>
@@ -446,23 +446,23 @@
                     ${job.paymentStatus == 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán'}
                   </span>
                 </div>
-                <span class="text-sm font-bold text-slate-700">
+                <div class="text-lg font-extrabold text-slate-900">${job.serviceName} &bull; ${job.recipientDisplay}</div>
+                <div class="flex flex-wrap items-center gap-4 text-sm text-slate-600">
+                  <div class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-location-dot text-rose-500"></i>
+                    <span>${job.pickupAddress}</span>
+                    <c:if test="${not empty job.distanceKm}"> (<fmt:formatNumber value="${job.distanceKm}" maxFractionDigits="1"/> km)</c:if>
+                  </div>
+                  <div class="flex items-center gap-1.5 font-bold text-teal-700">
+                    <i class="fa-solid fa-coins"></i> Giá đơn: <fmt:formatNumber value="${job.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> VNĐ
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-col items-start sm:items-end gap-2 shrink-0">
+                <span class="text-base font-extrabold text-slate-800">
                   <i class="fa-regular fa-clock mr-1 text-brand-600"></i>
-                  <fmt:formatDate value="${job.startTime}" pattern="HH:mm dd/MM"/> - <fmt:formatDate value="${job.endTime}" pattern="HH:mm"/>
+                  <fmt:formatDate value="${job.startTime}" pattern="dd/MM  HH:mm"/> - <fmt:formatDate value="${job.endTime}" pattern="HH:mm"/>
                 </span>
-              </div>
-              <div class="text-lg font-extrabold text-slate-900">${job.serviceName} &bull; ${job.recipientDisplay}</div>
-              <div class="flex flex-wrap items-center gap-4 text-sm text-slate-600">
-                <div class="flex items-center gap-1.5">
-                  <i class="fa-solid fa-location-dot text-rose-500"></i>
-                  <span>${job.pickupAddress}</span>
-                  <c:if test="${not empty job.distanceKm}"> (<fmt:formatNumber value="${job.distanceKm}" maxFractionDigits="1"/> km)</c:if>
-                </div>
-                <div class="flex items-center gap-1.5 font-bold text-teal-700">
-                  <i class="fa-solid fa-coins"></i> Giá đơn: <fmt:formatNumber value="${job.totalAmount}" type="number" maxFractionDigits="0" /> VNĐ
-                </div>
-              </div>
-              <div class="flex justify-end pt-1">
                 <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST">
                   <input type="hidden" name="bookingId" value="${job.bookingId}" />
                   <button type="submit" name="action" value="accept"

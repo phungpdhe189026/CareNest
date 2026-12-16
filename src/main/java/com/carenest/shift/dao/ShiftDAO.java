@@ -194,7 +194,7 @@ public class ShiftDAO {
             if (cgLoc == null || !cgLoc.online || !cgLoc.available || hasOngoingUncheckedOutShift(conn, caregiverId, null)) {
                 return List.of();
             }
-            int bufferMin = getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", BookingDAO.DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN);
+            int bufferMin = 0;
             int radiusKm = getRuleInt(conn, "CAREGIVER_SEARCH_RADIUS_KM", BookingDAO.DEFAULT_SEARCH_RADIUS_KM);
 
             String sql = openMarketBaseSelect()
@@ -248,7 +248,7 @@ public class ShiftDAO {
             if (cgLoc == null || !cgLoc.available) {
                 return List.of();
             }
-            int bufferMin = getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", BookingDAO.DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN);
+            int bufferMin = 0;
 
             String sql = openMarketBaseSelect()
                     + "JOIN CaregiverServices cgs ON b.service_id = cgs.service_id AND cgs.caregiver_id = ? "
@@ -357,7 +357,7 @@ public class ShiftDAO {
                     return "not_eligible";
                 }
 
-                int bufferMin = getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", BookingDAO.DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN);
+                int bufferMin = 0;
                 if (hasScheduleOverlap(conn, caregiverId, bookingId, startTs, endTs, bufferMin)) {
                     conn.rollback();
                     return "schedule_conflict";

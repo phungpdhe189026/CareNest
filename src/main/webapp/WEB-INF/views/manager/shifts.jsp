@@ -244,7 +244,7 @@
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="text-xs font-semibold text-slate-800">
                         <span class="text-slate-500 font-normal">Dự kiến:</span>
-                        <fmt:formatDate value="${s.startTime}" pattern="HH:mm dd/MM/yyyy" />
+                        <fmt:formatDate value="${s.startTime}" pattern="dd/MM/yyyy  HH:mm" />
                         &ndash;
                         <fmt:formatDate value="${s.endTime}" pattern="HH:mm" />
                       </div>

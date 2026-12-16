@@ -142,11 +142,11 @@
                       <i class="fa-regular fa-clock mr-1 text-slate-400"></i>
                       <span class="text-slate-500">Lịch hẹn (dự kiến):</span>
                       <strong class="font-semibold text-slate-800">
-                        <fmt:formatDate value="${b.startTimeTs}" pattern="HH:mm dd/MM/yyyy"/> &ndash; <fmt:formatDate value="${b.endTimeTs}" pattern="HH:mm"/>
+                        <fmt:formatDate value="${b.startTimeTs}" pattern="dd/MM/yyyy  HH:mm"/> - <fmt:formatDate value="${b.endTimeTs}" pattern="HH:mm"/>
                       </strong>
                     </span>
                     <span><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i> ${b.pickupAddress}</span>
-                    <span class="font-semibold text-brand-700">${b.totalAmount} VNĐ</span>
+                    <span class="font-semibold text-brand-700"><fmt:formatNumber value="${b.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> VNĐ</span>
                   </div>
 
                   <c:if test="${not empty b.checkinTimeTs}">
@@ -193,8 +193,7 @@
                       </c:when>
                       <c:when test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">
                         <span class="text-amber-700 font-medium">
-                          <i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang quét tìm Điều dưỡng đang Online quanh điểm hẹn...
-                          <c:if test="${not empty b.searchExpiresAt}"> (Hạn quét: ${b.searchExpiresAt})</c:if>
+                          <i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang tìm người chăm sóc đang hoạt động gần bạn
                         </span>
                       </c:when>
                       <c:when test="${b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT'}">
@@ -225,17 +224,6 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
-                  <%-- Quét lại điều dưỡng (action=rescan) gửi POST tới BookingController (/customer/booking) --%>
-                  <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">
-                    <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
-                      <input type="hidden" name="action" value="rescan" />
-                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
-                      <button type="submit" class="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100 text-xs font-semibold transition">
-                        <i class="fa-solid fa-radar mr-1"></i> Quét lại ngay
-                      </button>
-                    </form>
-                  </c:if>
-
                   <c:if test="${b.bookingStatus == 'PENDING_PAYMENT'}">
                     <a href="${pageContext.request.contextPath}/payment/vnpay/create?bookingId=${b.bookingId}"
                        class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
