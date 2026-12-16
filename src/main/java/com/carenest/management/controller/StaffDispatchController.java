@@ -36,7 +36,9 @@ public class StaffDispatchController extends HttpServlet {
                     request.getParameter("tab"),
                     request.getParameter("mode"),
                     request.getParameter("slaFilter"),
-                    request.getParameter("q"));
+                    request.getParameter("date"),
+                    request.getParameter("q"),
+                    request.getParameter("page"));
             model.forEach(request::setAttribute);
         } catch (SQLException | NumberFormatException e) {
             throw new ServletException("Failed to load staff dispatch dashboard", e);
@@ -72,6 +74,16 @@ public class StaffDispatchController extends HttpServlet {
                 String res = dispatchService.unassignBackToMarket(bookingId, reason, excludeCurrent);
                 if ("OK".equals(res)) {
                     response.sendRedirect(baseRedirect + "&unassigned=1");
+                } else {
+                    response.sendRedirect(baseRedirect + "&error=" + URLEncoder.encode(res, StandardCharsets.UTF_8));
+                }
+            } else if ("cancel_instant".equals(action)) {
+                int bookingId = Integer.parseInt(request.getParameter("bookingId"));
+                String reason = request.getParameter("reason");
+                boolean excludeCurrent = !"0".equals(request.getParameter("excludeCurrent"));
+                String res = dispatchService.cancelInstantOrder(bookingId, reason, excludeCurrent);
+                if ("OK".equals(res)) {
+                    response.sendRedirect(baseRedirect + "&cancelled=1");
                 } else {
                     response.sendRedirect(baseRedirect + "&error=" + URLEncoder.encode(res, StandardCharsets.UTF_8));
                 }

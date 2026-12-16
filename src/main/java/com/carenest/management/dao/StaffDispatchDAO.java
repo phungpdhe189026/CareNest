@@ -2,10 +2,12 @@ package com.carenest.management.dao;
 
 import com.carenest.common.DbContext;
 import java.sql.Connection;
+import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -68,8 +70,33 @@ public class StaffDispatchDAO {
         return kpis;
     }
 
+    public int countDispatchBookings(
+            String tabFilter, String modeFilter, String slaFilter, LocalDate dateFilter, String keyword)
+            throws SQLException {
+        List<Object> params = new ArrayList<>();
+        String where = buildDispatchWhere(tabFilter, modeFilter, slaFilter, dateFilter, keyword, params);
+        String sql = "SELECT COUNT(*) "
+                + "FROM Bookings b "
+                + "JOIN Services s ON b.service_id = s.service_id "
+                + "JOIN CareRecipients cr ON b.recipient_id = cr.recipient_id "
+                + "JOIN Users cust ON b.creator_user_id = cust.user_id "
+                + "LEFT JOIN Users cg ON b.caregiver_id = cg.user_id "
+                + where;
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
     public List<Map<String, Object>> searchDispatchBookings(
-            String tabFilter, String modeFilter, String slaFilter, String keyword) throws SQLException {
+            String tabFilter, String modeFilter, String slaFilter, LocalDate dateFilter,
+            String keyword, int page, int pageSize) throws SQLException {
+
+        List<Object> params = new ArrayList<>();
+        String where = buildDispatchWhere(tabFilter, modeFilter, slaFilter, dateFilter, keyword, params);
 
         StringBuilder sql = new StringBuilder(
                 "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, "
@@ -97,54 +124,21 @@ public class StaffDispatchDAO {
                 + "JOIN Services s ON b.service_id = s.service_id "
                 + "JOIN CareRecipients cr ON b.recipient_id = cr.recipient_id "
                 + "JOIN Users cust ON b.creator_user_id = cust.user_id "
-                + "LEFT JOIN Users cg ON b.caregiver_id = cg.user_id "
-                + "WHERE 1=1 ");
+                + "LEFT JOIN Users cg ON b.caregiver_id = cg.user_id ");
 
-        List<Object> params = new ArrayList<>();
-        if ("UNASSIGNED".equals(tabFilter)) {
-            sql.append("AND b.booking_status IN ('SEARCHING_CAREGIVER', 'WAIT_CAREGIVER_ACCEPT') ");
-        } else if ("ASSIGNED".equals(tabFilter)) {
-            sql.append("AND b.booking_status IN ('CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM', 'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS') ");
-        } else if ("CG_CANCELLED".equals(tabFilter)) {
-            sql.append("AND ").append(CG_INCIDENT_CANCELLED_EXPR).append(' ');
-        } else {
-            sql.append("AND (b.booking_status IN (").append(DISPATCHABLE_STATUSES).append(") OR ")
-               .append(CG_INCIDENT_CANCELLED_EXPR).append(") ");
-        }
-
-        if ("INSTANT".equals(modeFilter) || "SCHEDULED".equals(modeFilter)) {
-            sql.append("AND b.booking_mode = ? ");
-            params.add(modeFilter);
-        }
-
-        if ("LATE".equals(slaFilter)) {
-            sql.append("AND ").append(LATE_SERVICE_EXPR).append(' ');
-        } else if ("URGENT_SOON".equals(slaFilter)) {
-            sql.append("AND b.booking_status != 'CANCELLED' AND b.start_time BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 60 MINUTE) ");
-        } else if ("CG_INCIDENT".equals(slaFilter)) {
-            sql.append("AND (EXISTS (SELECT 1 FROM BookingExcludedCaregivers bec WHERE bec.booking_id = b.booking_id) OR ")
-               .append(CG_INCIDENT_CANCELLED_EXPR).append(") ");
-        }
-
-        if (keyword != null && !keyword.isBlank()) {
-            String like = "%" + keyword.trim() + "%";
-            sql.append("AND (b.booking_code LIKE ? OR cr.full_name LIKE ? OR cust.full_name LIKE ? "
-                    + "OR cust.phone LIKE ? OR COALESCE(cg.full_name, '') LIKE ? OR b.pickup_address LIKE ?) ");
-            for (int i = 0; i < 6; i++) {
-                params.add(like);
-            }
-        }
-
+        sql.append(where);
         sql.append("ORDER BY CASE WHEN ").append(LATE_SERVICE_EXPR).append(" THEN 0 ")
            .append("WHEN ").append(CG_INCIDENT_CANCELLED_EXPR).append(" THEN 1 ")
-           .append("WHEN b.caregiver_id IS NULL THEN 2 ELSE 3 END, b.start_time ASC");
+           .append("WHEN b.caregiver_id IS NULL THEN 2 ELSE 3 END, b.start_time ASC ")
+           .append("LIMIT ? OFFSET ?");
+
+        params.add(pageSize);
+        params.add((page - 1) * pageSize);
 
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql.toString())) {
-            for (int i = 0; i < params.size(); i++) {
-                ps.setString(i + 1, String.valueOf(params.get(i)));
-            }
+            bindParams(ps, params);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new HashMap<>();
@@ -484,6 +478,10 @@ public class StaffDispatchDAO {
                     conn.rollback();
                     return "Đơn này hiện chưa có điều dưỡng để thu hồi.";
                 }
+                if (!"SCHEDULED".equalsIgnoreCase(mode)) {
+                    conn.rollback();
+                    return "Chỉ đơn Đặt trước (SCHEDULED) mới được thu hồi về chợ đơn. Với đơn Đặt ngay, vui lòng đổi điều dưỡng hoặc hủy đơn.";
+                }
                 if ("COMPLETED".equals(status) || "CANCELLED".equals(status)) {
                     conn.rollback();
                     return "Không thể thu hồi đơn đã hoàn thành hoặc đã hủy.";
@@ -538,32 +536,145 @@ public class StaffDispatchDAO {
         }
     }
 
-    public List<Map<String, Object>> getExclusionLogs(String keyword) throws SQLException {
-        StringBuilder sql = new StringBuilder(
-                "SELECT bec.booking_id, bec.caregiver_id, bec.cancel_reason, bec.cancelled_at, "
+    public String cancelInstantOrderByStaff(int bookingId, String reason, boolean excludeCurrent) throws SQLException {
+        String lockSql = "SELECT booking_code, booking_mode, booking_status, payment_status, "
+                + "creator_user_id, caregiver_id, "
+                + "EXISTS (SELECT 1 FROM PostShiftReports psr WHERE psr.booking_id = Bookings.booking_id) AS has_report "
+                + "FROM Bookings WHERE booking_id = ? FOR UPDATE";
+        String exclSql = "INSERT INTO BookingExcludedCaregivers (booking_id, caregiver_id, cancel_reason, cancelled_at) "
+                + "VALUES (?, ?, ?, NOW()) "
+                + "ON DUPLICATE KEY UPDATE cancel_reason = VALUES(cancel_reason), cancelled_at = NOW()";
+        String cancelSql = "UPDATE Bookings SET booking_status = 'CANCELLED', "
+                + "payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
+                + "caregiver_id = NULL, cancel_reason = ?, cancelled_at = NOW() "
+                + "WHERE booking_id = ?";
+
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String bookingCode;
+                String mode;
+                String status;
+                String paymentStatus;
+                int creatorUserId;
+                Integer oldCgId;
+                boolean hasReport;
+
+                try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
+                    ps.setInt(1, bookingId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            conn.rollback();
+                            return "Không tìm thấy đơn đặt lịch.";
+                        }
+                        bookingCode = rs.getString("booking_code");
+                        mode = rs.getString("booking_mode");
+                        status = rs.getString("booking_status");
+                        paymentStatus = rs.getString("payment_status");
+                        creatorUserId = rs.getInt("creator_user_id");
+                        int cg = rs.getInt("caregiver_id");
+                        oldCgId = rs.wasNull() ? null : cg;
+                        hasReport = rs.getBoolean("has_report");
+                    }
+                }
+
+                if (!"INSTANT".equalsIgnoreCase(mode)) {
+                    conn.rollback();
+                    return "Thao tác hủy nhanh chỉ áp dụng cho đơn Đặt ngay (INSTANT).";
+                }
+                if ("COMPLETED".equals(status) || "CANCELLED".equals(status)) {
+                    conn.rollback();
+                    return "Đơn này đã hoàn thành hoặc đã hủy trước đó.";
+                }
+                if (hasReport || "PENDING_FINAL_PAYMENT".equals(status) || "READY_TO_CHECKOUT".equals(status)) {
+                    conn.rollback();
+                    return "Không thể hủy đơn vì điều dưỡng đã nộp báo cáo sau ca.";
+                }
+
+                String cleanReason = (reason != null && !reason.isBlank())
+                        ? reason.trim()
+                        : "Hủy đơn Đặt ngay do điều dưỡng báo sự cố";
+
+                if (oldCgId != null && excludeCurrent) {
+                    try (PreparedStatement psEx = conn.prepareStatement(exclSql)) {
+                        psEx.setInt(1, bookingId);
+                        psEx.setInt(2, oldCgId);
+                        psEx.setString(3, cleanReason);
+                        psEx.executeUpdate();
+                    }
+                }
+
+                try (PreparedStatement psCancel = conn.prepareStatement(cancelSql)) {
+                    psCancel.setString(1, cleanReason);
+                    psCancel.setInt(2, bookingId);
+                    psCancel.executeUpdate();
+                }
+
+                if (oldCgId != null) {
+                    insertNotification(conn, oldCgId, bookingId, "STAFF_DISPATCH_CANCELLED",
+                            "Đơn Đặt ngay #" + bookingCode + " đã được hủy",
+                            "Điều phối viên đã hủy đơn #" + bookingCode + " do sự cố: " + cleanReason,
+                            "/caregiver/shifts");
+                }
+
+                String custMsg = "PAID".equals(paymentStatus)
+                        ? "Đơn Đặt ngay #" + bookingCode + " đã được hủy do sự cố (" + cleanReason + "). Bộ phận CSKH sẽ liên hệ hoàn tiền cho quý khách."
+                        : "Đơn Đặt ngay #" + bookingCode + " đã được hủy do sự cố (" + cleanReason + "). Quý khách có thể đặt lại lịch mới.";
+                insertNotification(conn, creatorUserId, bookingId, "STAFF_DISPATCH_CANCELLED_CUST",
+                        "Đơn Đặt ngay #" + bookingCode + " đã hủy do sự cố",
+                        custMsg,
+                        "/customer/appointments");
+
+                conn.commit();
+                return "OK";
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    public int countExclusionLogs(LocalDate dateFilter, String keyword) throws SQLException {
+        List<Object> params = new ArrayList<>();
+        String where = buildExclusionWhere(dateFilter, keyword, params);
+        String sql = "SELECT COUNT(*) "
+                + "FROM BookingExcludedCaregivers bec "
+                + "JOIN Bookings b ON bec.booking_id = b.booking_id "
+                + "JOIN Users cg ON bec.caregiver_id = cg.user_id "
+                + where;
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
+    public List<Map<String, Object>> getExclusionLogs(
+            LocalDate dateFilter, String keyword, int page, int pageSize) throws SQLException {
+        List<Object> params = new ArrayList<>();
+        String where = buildExclusionWhere(dateFilter, keyword, params);
+
+        String sql = "SELECT bec.booking_id, bec.caregiver_id, bec.cancel_reason, bec.cancelled_at, "
                 + "b.booking_code, b.booking_status, s.service_name, "
                 + "cg.full_name AS caregiver_name, cg.phone AS caregiver_phone "
                 + "FROM BookingExcludedCaregivers bec "
                 + "JOIN Bookings b ON bec.booking_id = b.booking_id "
                 + "JOIN Services s ON b.service_id = s.service_id "
-                + "JOIN Users cg ON bec.caregiver_id = cg.user_id ");
+                + "JOIN Users cg ON bec.caregiver_id = cg.user_id "
+                + where
+                + "ORDER BY bec.cancelled_at DESC LIMIT ? OFFSET ?";
 
-        List<String> params = new ArrayList<>();
-        if (keyword != null && !keyword.isBlank()) {
-            String like = "%" + keyword.trim() + "%";
-            sql.append("WHERE b.booking_code LIKE ? OR cg.full_name LIKE ? OR COALESCE(bec.cancel_reason, '') LIKE ? ");
-            params.add(like);
-            params.add(like);
-            params.add(like);
-        }
-        sql.append("ORDER BY bec.cancelled_at DESC LIMIT 100");
+        params.add(pageSize);
+        params.add((page - 1) * pageSize);
 
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
-            for (int i = 0; i < params.size(); i++) {
-                ps.setString(i + 1, params.get(i));
-            }
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            bindParams(ps, params);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new HashMap<>();
@@ -590,6 +701,80 @@ public class StaffDispatchDAO {
             ps.setInt(1, bookingId);
             ps.setInt(2, caregiverId);
             return ps.executeUpdate() > 0;
+        }
+    }
+
+    private String buildDispatchWhere(
+            String tabFilter, String modeFilter, String slaFilter, LocalDate dateFilter,
+            String keyword, List<Object> params) {
+        StringBuilder sb = new StringBuilder("WHERE 1=1 ");
+        if ("UNASSIGNED".equals(tabFilter)) {
+            sb.append("AND b.booking_status IN ('SEARCHING_CAREGIVER', 'WAIT_CAREGIVER_ACCEPT') ");
+        } else if ("ASSIGNED".equals(tabFilter)) {
+            sb.append("AND b.booking_status IN ('CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM', 'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS') ");
+        } else if ("CG_CANCELLED".equals(tabFilter)) {
+            sb.append("AND ").append(CG_INCIDENT_CANCELLED_EXPR).append(' ');
+        } else {
+            sb.append("AND (b.booking_status IN (").append(DISPATCHABLE_STATUSES).append(") OR ")
+              .append(CG_INCIDENT_CANCELLED_EXPR).append(") ");
+        }
+
+        if ("INSTANT".equals(modeFilter) || "SCHEDULED".equals(modeFilter)) {
+            sb.append("AND b.booking_mode = ? ");
+            params.add(modeFilter);
+        }
+
+        if (dateFilter != null) {
+            sb.append("AND DATE(b.start_time) = ? ");
+            params.add(Date.valueOf(dateFilter));
+        }
+
+        if ("LATE".equals(slaFilter)) {
+            sb.append("AND ").append(LATE_SERVICE_EXPR).append(' ');
+        } else if ("URGENT_SOON".equals(slaFilter)) {
+            sb.append("AND b.booking_status != 'CANCELLED' AND b.start_time BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 60 MINUTE) ");
+        } else if ("CG_INCIDENT".equals(slaFilter)) {
+            sb.append("AND (EXISTS (SELECT 1 FROM BookingExcludedCaregivers bec WHERE bec.booking_id = b.booking_id) OR ")
+              .append(CG_INCIDENT_CANCELLED_EXPR).append(") ");
+        }
+
+        if (keyword != null && !keyword.isBlank()) {
+            String like = "%" + keyword.trim() + "%";
+            sb.append("AND (b.booking_code LIKE ? OR cr.full_name LIKE ? OR cust.full_name LIKE ? "
+                    + "OR cust.phone LIKE ? OR COALESCE(cg.full_name, '') LIKE ? OR b.pickup_address LIKE ?) ");
+            for (int i = 0; i < 6; i++) {
+                params.add(like);
+            }
+        }
+        return sb.toString();
+    }
+
+    private String buildExclusionWhere(LocalDate dateFilter, String keyword, List<Object> params) {
+        StringBuilder sb = new StringBuilder("WHERE 1=1 ");
+        if (dateFilter != null) {
+            sb.append("AND DATE(bec.cancelled_at) = ? ");
+            params.add(Date.valueOf(dateFilter));
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            String like = "%" + keyword.trim() + "%";
+            sb.append("AND (b.booking_code LIKE ? OR cg.full_name LIKE ? OR COALESCE(bec.cancel_reason, '') LIKE ?) ");
+            params.add(like);
+            params.add(like);
+            params.add(like);
+        }
+        return sb.toString();
+    }
+
+    private void bindParams(PreparedStatement ps, List<Object> params) throws SQLException {
+        for (int i = 0; i < params.size(); i++) {
+            Object val = params.get(i);
+            if (val instanceof Date d) {
+                ps.setDate(i + 1, d);
+            } else if (val instanceof Integer iv) {
+                ps.setInt(i + 1, iv);
+            } else {
+                ps.setString(i + 1, String.valueOf(val));
+            }
         }
     }
 

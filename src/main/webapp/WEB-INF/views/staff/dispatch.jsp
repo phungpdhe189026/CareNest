@@ -35,7 +35,13 @@
     <c:if test="${param.unassigned == '1'}">
       <div data-auto-dismiss="5000" class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-medium text-amber-800 flex items-center gap-2">
         <i class="fa-solid fa-rotate-left"></i>
-        <span>Đã thu hồi phân công ca và đưa đơn quay lại chợ đơn chờ nhận!</span>
+        <span>Đã thu hồi phân công ca và đưa đơn Đặt trước quay lại chợ đơn chờ nhận!</span>
+      </div>
+    </c:if>
+    <c:if test="${param.cancelled == '1'}">
+      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800 flex items-center gap-2">
+        <i class="fa-solid fa-ban"></i>
+        <span>Đã hủy đơn Đặt ngay do sự cố và gửi thông báo tới các bên liên quan!</span>
       </div>
     </c:if>
     <c:if test="${param.unlocked == '1'}">
@@ -110,9 +116,10 @@
     </div>
 
     <!-- Thanh Tabs & Bộ lọc -->
-    <form action="${pageContext.request.contextPath}/staff/dispatch" method="GET"
+    <form id="dispatchFilterForm" action="${pageContext.request.contextPath}/staff/dispatch" method="GET"
           class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4">
       <input type="hidden" name="tab" value="${tab}" />
+      <input type="hidden" name="page" id="pageInput" value="1" />
 
       <!-- Tabs chuyển chế độ -->
       <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-4">
@@ -161,6 +168,10 @@
             <option value="SCHEDULED" ${mode == 'SCHEDULED' ? 'selected' : ''}>Đặt trước (SCHEDULED)</option>
           </select>
         </c:if>
+
+        <input type="date" name="date" value="${date}"
+               title="${tab == 'EXCLUSIONS' ? 'Lọc theo ngày ghi nhận' : 'Lọc theo ngày hẹn'}"
+               class="rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700" />
 
         <a href="${pageContext.request.contextPath}/staff/dispatch?tab=${tab}"
            class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
@@ -235,6 +246,29 @@
               </tbody>
             </table>
           </div>
+          <c:if test="${totalPages > 1}">
+            <div class="px-6 py-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div class="text-xs text-slate-500">
+                Hiển thị <strong>${startItem}&ndash;${endItem}</strong> / <strong>${totalRows}</strong> bản ghi &bull; Trang <strong>${page}</strong>/${totalPages}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <c:if test="${page > 1}">
+                  <button type="button" onclick="goToPage(${page - 1})"
+                          class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">&laquo; Trước</button>
+                </c:if>
+                <c:forEach var="p" begin="1" end="${totalPages}">
+                  <c:if test="${p == 1 || p == totalPages || (p >= page - 2 && p <= page + 2)}">
+                    <button type="button" onclick="goToPage(${p})"
+                            class="px-3 py-1.5 rounded-xl border text-xs font-bold transition ${p == page ? 'bg-brand-600 text-white border-brand-600' : 'border-slate-200 text-slate-700 hover:bg-slate-100'}">${p}</button>
+                  </c:if>
+                </c:forEach>
+                <c:if test="${page < totalPages}">
+                  <button type="button" onclick="goToPage(${page + 1})"
+                          class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">Sau &raquo;</button>
+                </c:if>
+              </div>
+            </div>
+          </c:if>
         </div>
       </c:when>
 
@@ -244,7 +278,7 @@
           <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <h2 class="text-base font-bold text-slate-900">Danh sách đơn đặt lịch &amp; Tiến độ dịch vụ</h2>
             <span class="text-xs font-semibold text-slate-500">
-              Tìm thấy <strong>${bookings.size()}</strong> đơn (Ưu tiên hiển thị các ca trễ giờ &amp; sự cố lên đầu)
+              Hiển thị <strong>${startItem}&ndash;${endItem}</strong> / <strong>${totalRows}</strong> đơn (20 đơn/trang &bull; Ưu tiên trễ giờ &amp; sự cố)
             </span>
           </div>
 
@@ -393,7 +427,8 @@
                         </c:otherwise>
                       </c:choose>
 
-                      <c:if test="${not empty b.caregiverId && !b.cgCancelled}">
+                      <%-- Chỉ đơn Đặt trước (SCHEDULED) mới được Thu hồi về chợ đơn --%>
+                      <c:if test="${b.bookingMode == 'SCHEDULED' && not empty b.caregiverId && !b.cgCancelled}">
                         <c:choose>
                           <c:when test="${!b.hasReport && !b.pastEndTime && b.bookingStatus != 'PENDING_FINAL_PAYMENT' && b.bookingStatus != 'READY_TO_CHECKOUT'}">
                             <button type="button"
@@ -415,12 +450,59 @@
                           </c:otherwise>
                         </c:choose>
                       </c:if>
+
+                      <%-- Đơn Đặt ngay (INSTANT): không thu hồi về chợ đơn, cho phép Hủy đơn khi có sự cố --%>
+                      <c:if test="${b.bookingMode == 'INSTANT' && !b.cgCancelled && b.bookingStatus != 'CANCELLED'}">
+                        <c:choose>
+                          <c:when test="${!b.hasReport && b.bookingStatus != 'PENDING_FINAL_PAYMENT' && b.bookingStatus != 'READY_TO_CHECKOUT'}">
+                            <button type="button"
+                                    data-id="${b.bookingId}"
+                                    data-code="<c:out value='${b.bookingCode}' />"
+                                    data-has-cg="${not empty b.caregiverId}"
+                                    data-cg-name="<c:out value='${b.caregiverName}' />"
+                                    onclick="openCancelInstantModal(this)"
+                                    class="w-full px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-300 text-xs font-bold transition inline-flex items-center justify-center gap-1.5">
+                              <i class="fa-solid fa-ban"></i>
+                              <span>Hủy đơn (Sự cố)</span>
+                            </button>
+                          </c:when>
+                          <c:otherwise>
+                            <span class="w-full px-3 py-2 rounded-xl bg-slate-100 text-slate-500 border border-slate-200 text-[11px] font-semibold text-center inline-flex items-center justify-center gap-1.5">
+                              <i class="fa-solid fa-lock"></i>
+                              <span>Đã có báo cáo &bull; Khóa hủy</span>
+                            </span>
+                          </c:otherwise>
+                        </c:choose>
+                      </c:if>
                     </div>
                   </div>
                 </c:forEach>
               </div>
             </c:otherwise>
           </c:choose>
+          <c:if test="${totalPages > 1}">
+            <div class="px-6 py-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div class="text-xs text-slate-500">
+                Hiển thị <strong>${startItem}&ndash;${endItem}</strong> / <strong>${totalRows}</strong> đơn &bull; Trang <strong>${page}</strong>/${totalPages}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <c:if test="${page > 1}">
+                  <button type="button" onclick="goToPage(${page - 1})"
+                          class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">&laquo; Trước</button>
+                </c:if>
+                <c:forEach var="p" begin="1" end="${totalPages}">
+                  <c:if test="${p == 1 || p == totalPages || (p >= page - 2 && p <= page + 2)}">
+                    <button type="button" onclick="goToPage(${p})"
+                            class="px-3 py-1.5 rounded-xl border text-xs font-bold transition ${p == page ? 'bg-brand-600 text-white border-brand-600' : 'border-slate-200 text-slate-700 hover:bg-slate-100'}">${p}</button>
+                  </c:if>
+                </c:forEach>
+                <c:if test="${page < totalPages}">
+                  <button type="button" onclick="goToPage(${page + 1})"
+                          class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">Sau &raquo;</button>
+                </c:if>
+              </div>
+            </div>
+          </c:if>
         </div>
       </c:otherwise>
     </c:choose>
@@ -519,6 +601,46 @@
           <button type="submit"
                   class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm">
             Xác nhận thu hồi
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL HỦY ĐƠN ĐẶT NGAY DO SỰ CỐ ==================== -->
+  <div id="cancelInstantModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-lg font-extrabold text-slate-900">Hủy đơn Đặt ngay <span id="cancelInstantCodeLabel" class="text-rose-600"></span></h3>
+        <button type="button" onclick="closeModal('cancelInstantModal')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+      </div>
+      <form action="${pageContext.request.contextPath}/staff/dispatch" method="POST" class="space-y-4">
+        <input type="hidden" name="action" value="cancel_instant" />
+        <input type="hidden" name="tab" value="${tab}" />
+        <input type="hidden" name="bookingId" id="cancelInstantBookingId" />
+
+        <p id="cancelInstantDesc" class="text-xs text-slate-600"></p>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Lý do hủy đơn do sự cố <span class="text-rose-500">*</span></label>
+          <input type="text" name="reason" id="cancelInstantReason" required maxlength="240"
+                 value="Điều dưỡng gặp sự cố không thể thực hiện đơn Đặt ngay"
+                 class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+        </div>
+
+        <label id="cancelInstantExcludeWrap" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+          <input type="checkbox" name="excludeCurrent" value="1" checked class="rounded text-rose-600" />
+          <span>Ghi nhận điều dưỡng hiện tại vào nhật ký sự cố / loại trừ</span>
+        </label>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('cancelInstantModal')"
+                  class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700">
+            Đóng
+          </button>
+          <button type="submit"
+                  class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm">
+            Xác nhận hủy đơn
           </button>
         </div>
       </form>
@@ -667,6 +789,25 @@
       const m = document.getElementById('unassignModal');
       m.classList.remove('hidden');
       m.classList.add('flex');
+    }
+
+    function openCancelInstantModal(btn) {
+      document.getElementById('cancelInstantBookingId').value = btn.dataset.id;
+      document.getElementById('cancelInstantCodeLabel').textContent = '#' + btn.dataset.code;
+      const hasCg = btn.dataset.hasCg === 'true';
+      const cgName = btn.dataset.cgName || '';
+      document.getElementById('cancelInstantDesc').textContent = hasCg
+        ? ('Đơn Đặt ngay đang gán cho ' + cgName + '. Nếu hủy do sự cố, đơn sẽ chuyển CANCELLED (và đánh dấu hoàn tiền nếu đã thanh toán).')
+        : 'Đơn Đặt ngay hiện chưa có điều dưỡng nhận. Nếu hủy, đơn sẽ chuyển CANCELLED (và đánh dấu hoàn tiền nếu đã thanh toán).';
+      document.getElementById('cancelInstantExcludeWrap').style.display = hasCg ? 'inline-flex' : 'none';
+      const m = document.getElementById('cancelInstantModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function goToPage(p) {
+      document.getElementById('pageInput').value = p;
+      document.getElementById('dispatchFilterForm').submit();
     }
 
     function closeModal(id) {
