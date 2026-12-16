@@ -40,7 +40,8 @@ public class AuthFilter implements Filter {
             "/customer/", Set.of("ELDERLY", "FAMILY"),
             "/caregiver/", Set.of("CAREGIVER"),
             "/staff/", Set.of("STAFF"),
-            "/manager/", Set.of("MANAGER")
+            "/manager/", Set.of("MANAGER"),
+            "/admin/", Set.of("ADMIN")
     );
 
     private final AuthDAO authDAO = new AuthDAO();

@@ -7,6 +7,7 @@
 <%@ attribute name="email" %>
 <%@ attribute name="staffPolicy" type="java.lang.Boolean" %>
 <%@ attribute name="initialPassword" %>
+<%@ attribute name="hidePassword" type="java.lang.Boolean" %>
 <%-- Common account fields. Limits remain specific to each controller's validation policy.
      initialPassword is only for the existing Caregiver creation default, never a saved password. --%>
 <div class="grid sm:grid-cols-2 gap-4">
@@ -28,6 +29,7 @@
            value="<c:out value='${email}'/>"
            class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
   </div>
+  <c:if test="${not hidePassword}">
   <div class="sm:col-span-2">
     <label for="${prefix}Password" class="block text-sm font-semibold text-slate-600 mb-1">${creating ? 'Mật khẩu' : 'Mật khẩu mới'} <c:if test="${creating}"><span class="text-red-500">*</span></c:if></label>
     <input id="${prefix}Password" name="password" type="password" autocomplete="new-password"
@@ -36,4 +38,5 @@
            class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
     <p id="${prefix}PasswordHint" class="mt-1 text-xs text-slate-500"><c:if test="${staffPolicy}">Tối thiểu 8 ký tự, gồm chữ cái và chữ số. </c:if><c:if test="${not creating}">Để trống nếu giữ nguyên.</c:if></p>
   </div>
+  </c:if>
 </div>

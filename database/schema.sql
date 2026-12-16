@@ -64,7 +64,7 @@ CREATE TABLE Users (
     created_at         DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT chk_users_role
-        CHECK (role IN ('ELDERLY', 'FAMILY', 'CAREGIVER', 'STAFF', 'MANAGER')),
+        CHECK (role IN ('ELDERLY', 'FAMILY', 'CAREGIVER', 'STAFF', 'MANAGER', 'ADMIN')),
     CONSTRAINT chk_users_status
         CHECK (status IN ('ACTIVE', 'INACTIVE', 'BLOCKED')),
     CONSTRAINT chk_users_late_cancel_nonneg

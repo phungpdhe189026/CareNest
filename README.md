@@ -10,11 +10,11 @@
 | :--- | :--- |
 | **Ngôn ngữ & Runtime** | Java 17, Jakarta EE 10 (`jakarta.servlet`, `jakarta.servlet.jsp.jstl` 3.0) |
 | **Web Server / Build** | Apache Tomcat 10.1, Maven (`war` packaging — `CareNest.war`) |
-| **Cơ sở dữ liệu** | MySQL 8.0 / 8.4 (`carenest`, InnoDB, `utf8mb4_unicode_ci`, **20 bảng**) |
+| **Cơ sở dữ liệu** | MySQL 8.0 / 8.4 (`carenest`, InnoDB, `utf8mb4_unicode_ci`, **27 bảng khi khởi tạo mới**) |
 | **Giao diện (View)** | JSP + JSTL + Tailwind CSS CDN + FontAwesome + Custom Easy Mode (`app.css`) |
 | **Tích hợp & Tiện ích** | VNPAY Sandbox (`VnpayConfig`), Gmail SMTP OTP (`jakarta.mail`), Gson `2.10.1`, IoT ESP32 HTTP JSON (`/api/iot-telemetry`) |
 | **Tác vụ nền** | `PlatformSchedulerListener` (`@WebListener`) quét điều phối đơn & xử lý leo thang định kỳ 30 giây/lần |
-| **Bảo mật & Phân quyền** | `AuthFilter` (RBAC cho `ELDERLY`, `FAMILY`, `CAREGIVER`, `STAFF`, `MANAGER`), PBKDF2WithHmacSHA256 (`PasswordUtil`), Remember Me cookie ký HMAC |
+| **Bảo mật & Phân quyền** | `AuthFilter` (RBAC cho `ELDERLY`, `FAMILY`, `CAREGIVER`, `STAFF`, `MANAGER`, `ADMIN`), PBKDF2WithHmacSHA256 (`PasswordUtil`), Remember Me cookie ký HMAC |
 
 ---
 
@@ -167,9 +167,11 @@ CONFIRMED
 - **MySQL Server 8.0 / 8.4**
 
 ### 5.2. Khởi tạo Cơ sở dữ liệu
-Chạy lần lượt 2 file SQL trong thư mục `database/`:
-1. [database/schema.sql](database/schema.sql) — tạo toàn bộ 20 bảng, ràng buộc `CHECK`, index và `SystemRules` mặc định.
-2. [database/seed1.sql](database/seed1.sql) — nạp dữ liệu mẫu (dịch vụ, 6 điều dưỡng tại Hà Nội, hồ sơ người nhận chăm sóc và 2 booking đặt trước mẫu `CN-FUT-001`, `CN-FUT-002`).
+**Nếu đã có dữ liệu**, kiểm tra ràng buộc `chk_users_role` của bảng `Users`. Nếu thiếu `ADMIN`, cập nhật riêng ràng buộc này theo định nghĩa trong [database/schema.sql](database/schema.sql). Chạy lại toàn bộ `schema.sql` sẽ xóa dữ liệu cũ.
+
+**Nếu khởi tạo mới**, chạy lần lượt hai file sau.
+1. [database/schema.sql](database/schema.sql) — tạo 27 bảng, ràng buộc `CHECK`, index và `SystemRules` mặc định.
+2. [database/seed1.sql](database/seed1.sql) — chỉ dùng cho môi trường phát triển và kiểm thử. File nạp dữ liệu mẫu, bao gồm tài khoản Admin dùng mật khẩu chung nếu chưa có Admin.
 
 ### 5.3. Cấu hình kết nối DB & Email OTP
 Tạo/chỉnh sửa file cấu hình trong `src/main/resources/`:
@@ -188,10 +190,17 @@ mvn clean package
 ```
 Hoặc mở dự án bằng Apache NetBeans 17, chọn **Run** với Tomcat 10.1 tại `http://localhost:9999/CareNest/`.
 
+#### Quản lý tài khoản hệ thống
+
+Nếu đã nạp `seed1.sql` trên DB mới, dùng tài khoản ở mục 5.5. Nếu DB đã có Admin, `seed1.sql` giữ nguyên thông tin đăng nhập của Admin đó.
+
+Sau khi đăng nhập, Admin vào `/admin/accounts` để tạo Manager, tìm kiếm, sửa họ tên, số điện thoại, email và đổi trạng thái của Manager, Staff, Caregiver, Elderly hoặc Family. Danh sách và thống kê chỉ gồm năm nhóm này. Mỗi trang hiển thị tối đa 20 tài khoản.
+
 ### 5.5. Tài khoản mẫu (`seed1.sql` — Mật khẩu chung: `AnTam2026`)
 
 | Vai trò | SĐT | Email | Ghi chú nhanh |
 | :--- | :--- | :--- | :--- |
+| **ADMIN** | `0901000000` | `admin@antamcare.vn` | Quản lý tài khoản hệ thống tại `/admin/accounts` |
 | **MANAGER** | `0901000001` | `manager@antamcare.vn` | Quản trị dịch vụ, nhân sự, cấu hình rule, live shifts |
 | **STAFF** | `0901000002` | `staff@antamcare.vn` | Xử lý hoàn tiền ngoài (`/staff/incidents`), SOS, ticket |
 | **CAREGIVER** | `0901000003` | `caregiver1@antamcare.vn` | Vào `/caregiver/shifts` bấm **Bật Online ngay** để nhận quét Đặt ngay |
