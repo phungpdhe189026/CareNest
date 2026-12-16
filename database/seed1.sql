@@ -11,7 +11,7 @@ INSERT IGNORE INTO SystemRules (rule_key, rule_value, description) VALUES
 ('CAREGIVER_SEARCH_RADIUS_KM', '15', 'Bán kính tìm kiếm Caregiver phù hợp (km)'),
 ('PAY_LATER_DEADLINE_HOURS', '2', 'Hạn thanh toán sau khi hoàn thành ca (giờ)');
 
--- 2. Users (MANAGER, STAFF, FAMILY, ELDERLY, CAREGIVERs)
+-- 2. Users (MANAGER, STAFF, FAMILY, ELDERLY, CAREGIVER, ADMIN)
 INSERT IGNORE INTO Users (phone, email, password_hash, full_name, role, status, easy_mode) VALUES
 -- Quản lý & Điều phối
 ('0901000001', 'manager@antamcare.vn',    'pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Quản Lý Điều Hành',      'MANAGER',   'ACTIVE',  FALSE),
@@ -46,6 +46,11 @@ INSERT IGNORE INTO Users (phone, email, password_hash, full_name, role, status, 
 ('0901000034', 'caregiver11@antamcare.vn','pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Lý Thị Hằng',            'CAREGIVER', 'ACTIVE',  FALSE),
 ('0901000016', 'caregiver8@antamcare.vn', 'pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Hoàng Văn Đức',          'CAREGIVER', 'BLOCKED', FALSE),
 ('0901000035', 'caregiver12@antamcare.vn','pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Ngô Văn Kiên',           'CAREGIVER', 'BLOCKED', FALSE);
+
+-- Admin mẫu chỉ dùng khi phát triển. Giữ nguyên Admin đã tạo riêng nếu có.
+INSERT IGNORE INTO Users (phone, email, password_hash, full_name, role, status, easy_mode)
+SELECT '0901000000', 'admin@antamcare.vn', 'pbkdf2$65536$9cPeFdQSGFIN57TWN7/rEg==$VsGWDLEgLe0gM1nnap9Sgr4y7N9QdYJxgoCHqvMixIs=', 'Quản Trị Hệ Thống', 'ADMIN', 'ACTIVE', FALSE
+WHERE NOT EXISTS (SELECT 1 FROM Users WHERE role = 'ADMIN');
 
 -- 3. Services (Danh mục & Dịch vụ)
 INSERT INTO Services (service_name, service_type, description, base_price, duration_hours, target_conditions, late_cancel_fee_pct, is_active)

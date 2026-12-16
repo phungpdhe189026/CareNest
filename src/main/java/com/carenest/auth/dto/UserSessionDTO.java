@@ -46,6 +46,7 @@ public class UserSessionDTO implements Serializable {
             case "CAREGIVER" -> "/caregiver/dashboard";
             case "STAFF" -> "/staff/dashboard";
             case "MANAGER" -> "/manager/dashboard";
+            case "ADMIN" -> "/admin/accounts";
             default -> "/home";
         };
     }
@@ -60,6 +61,7 @@ public class UserSessionDTO implements Serializable {
             case "CAREGIVER" -> "Điều dưỡng (Caregiver)";
             case "STAFF" -> "Nhân viên CSKH (Staff)";
             case "MANAGER" -> "Quản lý vận hành (Manager)";
+            case "ADMIN" -> "Quản trị hệ thống (Admin)";
             default -> role;
         };
     }

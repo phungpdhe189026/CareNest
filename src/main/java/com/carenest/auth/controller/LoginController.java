@@ -80,7 +80,7 @@ public class LoginController extends HttpServlet {
             }
 
             if (user.isBlocked() || "BLOCKED".equals(user.getStatus())) {
-                request.setAttribute("errorMessage", "Tài khoản này đang bị tạm khóa do vi phạm chính sách thanh toán. Vui lòng liên hệ CSKH.");
+                request.setAttribute("errorMessage", "Tài khoản này đang bị khóa. Vui lòng liên hệ bộ phận hỗ trợ.");
                 AuthSessionHelper.forwardAuth(request, response, "login");
                 return;
             }
