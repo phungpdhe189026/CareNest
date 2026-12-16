@@ -3,6 +3,7 @@ package com.carenest.management.dao;
 import static com.carenest.auth.dao.AuthDAO.normalizePhone;
 import com.carenest.common.DbContext;
 import com.carenest.common.entity.User;
+import com.carenest.common.util.Pagination;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -19,32 +20,42 @@ public class StaffManagementDAO {
     private static final String STAFF_SELECT = "SELECT user_id, full_name, phone, email, role, status, "
             + "is_blocked, created_at FROM Users WHERE role = 'STAFF' ";
 
-    public Map<String, Long> getStaffCounts() throws SQLException {
-        String sql = "SELECT COUNT(*) AS total, "
+    private static final String STAFF_FILTER =
+            "(? = '' OR LOCATE(?, full_name) > 0 OR LOCATE(?, email) > 0 "
+            + "OR LOCATE(?, phone) > 0 OR CAST(user_id AS CHAR) = ?) "
+            + "AND (? = '' OR (CASE WHEN is_blocked = 1 THEN 'BLOCKED' ELSE status END) = ?)";
+
+    private static void bindFilter(PreparedStatement ps, String search, String status) throws SQLException {
+        for (int i = 1; i <= 5; i++) ps.setString(i, search);
+        ps.setString(6, status);
+        ps.setString(7, status);
+    }
+
+    public Map<String, Long> getStaffCounts(String search, String status) throws SQLException {
+        String sql = "SELECT COUNT(*) AS total, COUNT(CASE WHEN " + STAFF_FILTER + " THEN 1 END) AS matched, "
                 + "COALESCE(SUM(is_blocked = 0 AND status = 'ACTIVE'), 0) AS active, "
                 + "COALESCE(SUM(is_blocked = 0 AND status = 'INACTIVE'), 0) AS inactive, "
                 + "COALESCE(SUM(is_blocked = 1 OR status = 'BLOCKED'), 0) AS blocked "
                 + "FROM Users WHERE role = 'STAFF'";
         try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            rs.next();
-            return Map.of("total", rs.getLong("total"), "active", rs.getLong("active"),
-                    "inactive", rs.getLong("inactive"), "blocked", rs.getLong("blocked"));
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            bindFilter(ps, search, status);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return Map.of("total", rs.getLong("total"), "active", rs.getLong("active"),
+                        "inactive", rs.getLong("inactive"), "blocked", rs.getLong("blocked"),
+                        "matched", rs.getLong("matched"));
+            }
         }
     }
 
-    public List<User> findStaff(String search, String status) throws SQLException {
-        String sql = STAFF_SELECT
-                + "AND (? = '' OR LOCATE(?, full_name) > 0 OR LOCATE(?, email) > 0 "
-                + "OR LOCATE(?, phone) > 0 OR CAST(user_id AS CHAR) = ?) "
-                + "AND (? = '' OR (CASE WHEN is_blocked = 1 THEN 'BLOCKED' ELSE status END) = ?) "
-                + "ORDER BY user_id DESC";
+    public List<User> findStaff(String search, String status, Pagination pagination) throws SQLException {
+        String sql = STAFF_SELECT + "AND " + STAFF_FILTER + " ORDER BY user_id DESC LIMIT ? OFFSET ?";
         List<User> users = new ArrayList<>();
         try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            for (int i = 1; i <= 5; i++) ps.setString(i, search);
-            ps.setString(6, status);
-            ps.setString(7, status);
+            bindFilter(ps, search, status);
+            ps.setInt(8, Pagination.PAGE_SIZE);
+            ps.setInt(9, pagination.getOffset());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) users.add(mapStaff(rs));
             }

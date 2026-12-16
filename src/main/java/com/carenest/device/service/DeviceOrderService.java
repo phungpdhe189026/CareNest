@@ -29,9 +29,10 @@ public class DeviceOrderService {
 
     public Map<String, Object> getProduct() throws SQLException { return dao.getProduct(); }
 
-    public List<Map<String, Object>> getInventory(UserSessionDTO user) throws SQLException {
+    public DeviceOrderDAO.InventoryPage getInventory(UserSessionDTO user, String search, String status,
+                                                      int page, Integer viewId, boolean importing) throws SQLException {
         require(isManager(user));
-        return dao.getInventory();
+        return dao.getInventory(search, status, page, viewId, importing);
     }
 
     public long getAvailableDeviceCount(UserSessionDTO user) throws SQLException {

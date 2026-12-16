@@ -1,10 +1,14 @@
 <%@ page pageEncoding="UTF-8" %>
 <c:set var="staffCreating" value="${param.mode == 'create' or staffEntered.action == 'create'}" />
-<c:url var="staffListUrl" value="/manager/accounts">
+<c:url var="staffFilterUrl" value="/manager/accounts">
   <c:param name="tab" value="staff" />
   <c:param name="q" value="${staffSearch}" />
   <c:param name="status" value="${staffStatusFilter}" />
 </c:url>
+<c:set var="staffListUrl" value="${staffFilterUrl}" />
+<c:if test="${pagination.currentPage > 1}">
+  <c:set var="staffListUrl" value="${staffFilterUrl}&page=${pagination.currentPage}" />
+</c:if>
 
 <section class="staff-panel staff-overview" aria-label="Tổng quan nhân viên Staff">
   <dl class="staff-stats" aria-label="Thống kê toàn bộ tài khoản Staff">
@@ -43,7 +47,7 @@
       <a href="${pageContext.request.contextPath}/manager/accounts?tab=staff" class="staff-clear">Xóa bộ lọc</a>
     </c:if>
   </form>
-  <p class="staff-result-count" role="status">${empty staffCounts ? '—' : staffMembers.size()} nhân viên</p>
+  <p class="staff-result-count" role="status">${empty staffCounts ? '—' : pagination.totalItems} nhân viên</p>
 </section>
 
 <section class="staff-panel staff-table-panel" aria-label="Danh sách tài khoản Staff">
@@ -76,11 +80,9 @@
               <span class="staff-badge ${staff.blocked or staff.status == 'BLOCKED' ? 'staff-badge-blocked' : (staff.status == 'ACTIVE' ? 'staff-badge-active' : 'staff-badge-inactive')}">${staff.blocked or staff.status == 'BLOCKED' ? 'Đã khóa' : (staff.status == 'ACTIVE' ? 'Đang kích hoạt' : 'Vô hiệu hóa')}</span>
             </td>
             <td>
-              <c:url var="staffEditUrl" value="/manager/accounts"><c:param name="tab" value="staff" /><c:param name="staffId" value="${staff.userId}" /><c:param name="mode" value="edit" /><c:param name="q" value="${staffSearch}" /><c:param name="status" value="${staffStatusFilter}" /></c:url>
-              <c:url var="staffStatusUrl" value="/manager/accounts"><c:param name="tab" value="staff" /><c:param name="staffId" value="${staff.userId}" /><c:param name="mode" value="status" /><c:param name="q" value="${staffSearch}" /><c:param name="status" value="${staffStatusFilter}" /></c:url>
               <div class="staff-actions">
-                <a href="<c:out value='${staffEditUrl}'/>" aria-label="Sửa nhân viên <c:out value='${staff.fullName}'/>">Sửa</a>
-                <a href="<c:out value='${staffStatusUrl}'/>" class="staff-status-action" aria-label="Đổi trạng thái nhân viên <c:out value='${staff.fullName}'/>">Đổi trạng thái</a>
+                <a href="<c:out value='${staffListUrl}'/>&amp;staffId=${staff.userId}&amp;mode=edit" aria-label="Sửa nhân viên <c:out value='${staff.fullName}'/>">Sửa</a>
+                <a href="<c:out value='${staffListUrl}'/>&amp;staffId=${staff.userId}&amp;mode=status" class="staff-status-action" aria-label="Đổi trạng thái nhân viên <c:out value='${staff.fullName}'/>">Đổi trạng thái</a>
               </div>
             </td>
           </tr>
@@ -91,6 +93,7 @@
       </tbody>
     </table>
   </div>
+  <employee:pagination pagination="${pagination}" filterUrl="${staffFilterUrl}" />
 </section>
 
 <c:if test="${staffCreating or (not empty selectedStaff and (staffEditing or param.mode == 'status'))}">
@@ -102,6 +105,7 @@
                            submitLabel="${staffCreating ? 'Thêm nhân sự' : 'Lưu cập nhật'}"
                            confirmMessage="${staffStatusChanging ? 'Bạn có chắc muốn thay đổi trạng thái tài khoản Staff này?' : ''}">
     <c:if test="${not empty staffError}"><p role="alert" class="text-sm text-red-700"><c:out value="${staffError}" /></p></c:if>
+    <input type="hidden" name="page" value="${pagination.currentPage}" />
     <c:choose>
       <c:when test="${staffStatusChanging}">
         <input type="hidden" name="action" value="status" />

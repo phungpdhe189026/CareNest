@@ -1,6 +1,7 @@
 package com.carenest.device.dao;
 
 import com.carenest.common.DbContext;
+import com.carenest.common.util.Pagination;
 import java.math.BigDecimal;
 import java.sql.*;
 import java.time.LocalDate;
@@ -39,10 +40,34 @@ public class DeviceOrderDAO {
         }
     }
 
-    public List<Map<String, Object>> getInventory() throws SQLException {
+    public record InventoryPage(Pagination pagination, Map<String, Object> counts,
+                                List<Map<String, Object>> rows, Map<String, Object> selected,
+                                Map<String, Object> stockProduct) {}
+
+    public InventoryPage getInventory(String search, String status, int requestedPage, Integer viewId,
+                                      boolean importing) throws SQLException {
+        String keyword = search.toLowerCase(Locale.ROOT);
+        String filter = "(? = '' OR status = ?) AND (? = '' "
+                + "OR LOCATE(?, LOWER(device_code) COLLATE utf8mb4_bin) > 0 "
+                + "OR LOCATE(?, LOWER(device_name) COLLATE utf8mb4_bin) > 0 "
+                + "OR LOCATE(?, LOWER(model) COLLATE utf8mb4_bin) > 0)";
+        String select = "SELECT device_id, device_code, device_name, model, sale_price, status, import_date, notes "
+                + "FROM Devices WHERE " + filter;
         try (Connection c = DbContext.getConnection()) {
-            return rows(c, "SELECT device_id, device_code, device_name, model, sale_price, status, import_date, notes "
-                    + "FROM Devices ORDER BY import_date, device_id");
+            var counts = one(c, "SELECT COUNT(*) AS total, COUNT(CASE WHEN " + filter + " THEN 1 END) AS matched, "
+                    + "COUNT(CASE WHEN status = 'AVAILABLE' THEN 1 END) AS available, "
+                    + "COUNT(CASE WHEN status = 'RESERVED' THEN 1 END) AS reserved_count, "
+                    + "COUNT(CASE WHEN status = 'SOLD' THEN 1 END) AS sold FROM Devices",
+                    status, status, keyword, keyword, keyword, keyword);
+            var pagination = new Pagination(requestedPage, ((Number) counts.get("matched")).intValue());
+            var items = rows(c, select + " ORDER BY import_date, device_id LIMIT ? OFFSET ?",
+                    status, status, keyword, keyword, keyword, keyword, Pagination.PAGE_SIZE, pagination.getOffset());
+            var selected = viewId == null ? null : one(c, select + " AND device_id = ?",
+                    status, status, keyword, keyword, keyword, keyword, viewId);
+            // The import defaults come from the first product in the whole inventory, even on a filtered page.
+            var product = importing ? one(c, "SELECT device_name, model, sale_price FROM Devices "
+                    + "ORDER BY import_date, device_id LIMIT 1") : null;
+            return new InventoryPage(pagination, counts, items, selected, product);
         }
     }
 

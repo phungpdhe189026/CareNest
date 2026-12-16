@@ -2,6 +2,7 @@ package com.carenest.device.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.common.util.AuthUtil;
+import com.carenest.common.util.Pagination;
 import com.carenest.device.service.DeviceOrderService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -11,10 +12,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -46,40 +43,31 @@ public class DeviceInventoryController extends HttpServlet {
     }
 
     private void prepareInventory(HttpServletRequest req, UserSessionDTO user) throws SQLException {
-        var rows = service.getInventory(user);
-        var searchFields = List.of("device_code", "device_name", "model");
         String query = parameter(req, "q");
-        String keyword = query.toLowerCase(Locale.ROOT);
         String status = parameter(req, "status");
         String selected = parameter(req, "viewId");
-        Map<String, Integer> counts = new HashMap<>();
-        List<Map<String, Object>> matches = new ArrayList<>();
-        for (var row : rows) {
-            String state = (String) row.get("status");
-            counts.put(state, counts.getOrDefault(state, 0) + 1);
-            if (!status.isEmpty() && !state.equals(status)) continue;
-            if (!keyword.isEmpty() && !matchesSearch(row, searchFields, keyword)) continue;
-            matches.add(row);
-            if (selected.equals(String.valueOf(row.get("device_id")))) req.setAttribute("selectedRow", row);
+        Integer viewId = null;
+        if (!selected.isEmpty()) {
+            try {
+                viewId = Integer.valueOf(selected);
+            } catch (NumberFormatException ignored) {
+                // An invalid detail link still opens the list.
+            }
         }
-        req.setAttribute("stockProduct", rows.isEmpty() ? null : rows.get(0));
+        boolean importing = "create".equals(req.getParameter("mode")) || "import".equals(req.getParameter("action"));
+        var inventory = service.getInventory(user, query, status, Pagination.parsePage(req.getParameter("page")),
+                viewId, importing);
+        req.setAttribute("stockProduct", inventory.stockProduct());
+        req.setAttribute("selectedRow", inventory.selected());
+        req.setAttribute("pagination", inventory.pagination());
         req.setAttribute("maxImportQuantity", DeviceOrderService.MAX_IMPORT_QUANTITY);
         req.setAttribute("today", LocalDate.now());
-        req.setAttribute("listRows", matches);
-        req.setAttribute("listTotal", rows.size());
-        req.setAttribute("counts", counts);
+        req.setAttribute("listRows", inventory.rows());
+        req.setAttribute("counts", inventory.counts());
         req.setAttribute("search", query);
         req.setAttribute("statusFilter", status);
         req.setAttribute("stockLabels", Map.of("AVAILABLE", "Có sẵn", "RESERVED", "Đã giữ", "SOLD", "Đã bán",
                 "MAINTENANCE", "Bảo trì", "DAMAGED", "Hư hỏng", "RETIRED", "Ngừng sử dụng"));
-    }
-
-    private static boolean matchesSearch(Map<String, Object> row, List<String> fields, String keyword) {
-        for (String field : fields) {
-            Object value = row.get(field);
-            if (value != null && value.toString().toLowerCase(Locale.ROOT).contains(keyword)) return true;
-        }
-        return false;
     }
 
     private static String parameter(HttpServletRequest req, String name) {
@@ -106,9 +94,11 @@ public class DeviceInventoryController extends HttpServlet {
                     req.getParameter("importDate"), req.getParameter("notes"));
             req.getSession().setAttribute("deviceMessage", "Đã nhập " + imported + " thiết bị vào kho.");
             String redirect = req.getContextPath() + req.getServletPath();
-            if (!parameter(req, "q").isEmpty() || !parameter(req, "status").isEmpty()) {
+            int page = Pagination.parsePage(req.getParameter("page"));
+            if (page > 1 || !parameter(req, "q").isEmpty() || !parameter(req, "status").isEmpty()) {
                 redirect += "?q=" + URLEncoder.encode(parameter(req, "q"), StandardCharsets.UTF_8)
-                        + "&status=" + URLEncoder.encode(parameter(req, "status"), StandardCharsets.UTF_8);
+                        + "&status=" + URLEncoder.encode(parameter(req, "status"), StandardCharsets.UTF_8)
+                        + (page > 1 ? "&page=" + page : "");
             }
             res.sendRedirect(redirect);
         } catch (SecurityException ex) {
