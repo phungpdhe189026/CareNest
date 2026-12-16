@@ -314,9 +314,29 @@
           <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700" id="telemetryCountBadge">${overview.recentTelemetry.size()} mẫu gần nhất</span>
         </div>
 
-        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3">
-          <svg id="hrSparkline" viewBox="0 0 600 110" class="w-full h-28 overflow-visible">
-            <text x="300" y="58" text-anchor="middle" fill="#94a3b8" font-size="12">Đang chờ dữ liệu nhịp tim từ ESP32...</text>
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 px-1">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-4 border-t-2 border-dashed border-rose-600 inline-block"></span>
+                <span class="text-rose-700">Ngưỡng tối đa (<span id="chartMaxHrLegend">${overview.thresholds.effectiveMaxHeartRate}</span> bpm)</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-4 border-t-2 border-dashed border-amber-600 inline-block"></span>
+                <span class="text-amber-700">Ngưỡng tối thiểu (<span id="chartMinHrLegend">${overview.thresholds.minHeartRate}</span> bpm)</span>
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-teal-700 inline-block"></span> Trong ngưỡng
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span> Vượt ngưỡng
+              </span>
+            </div>
+          </div>
+          <svg id="hrSparkline" viewBox="0 0 640 164" class="w-full h-40 overflow-hidden">
+            <text x="336" y="86" text-anchor="middle" fill="#94a3b8" font-size="12">Đang chờ dữ liệu nhịp tim từ ESP32...</text>
           </svg>
         </div>
 
@@ -418,28 +438,66 @@
     function renderSparkline(items) {
       const svg = document.getElementById('hrSparkline');
       if (!svg) return;
-      if (!items || items.length === 0) {
-        svg.innerHTML = '<text x="300" y="58" text-anchor="middle" fill="#94a3b8" font-size="12">Chưa có dữ liệu nhịp tim từ ESP32...</text>';
+      const ordered = (items || []).slice().reverse().filter(it => Number.isFinite(Number(it.heartRate)));
+      const hrs = ordered.map(it => Number(it.heartRate));
+      const minV = Math.min(40, MIN_HR - 10, ...hrs);
+      const maxV = Math.max(140, MAX_HR + 10, ...hrs);
+      const span = Math.max(20, maxV - minV);
+      const plotLeft = 42, plotRight = 546, plotTop = 22, plotBottom = 142;
+      const plotW = plotRight - plotLeft;
+      const plotH = plotBottom - plotTop;
+      const dataLeft = plotLeft + 10, dataRight = plotRight - 10;
+      const dataW = dataRight - dataLeft;
+      const yOf = val => plotBottom - ((val - minV) * plotH) / span;
+
+      const yMax = yOf(MAX_HR);
+      const yMin = yOf(MIN_HR);
+      const safeH = Math.max(1, yMin - yMax);
+
+      const guides = ''
+        + '<rect x="' + plotLeft + '" y="' + yMax.toFixed(1) + '" width="' + plotW + '" height="' + safeH.toFixed(1) + '" fill="#ecfdf5" opacity="0.7" />'
+        + '<line x1="' + plotLeft + '" y1="' + plotTop + '" x2="' + plotLeft + '" y2="' + plotBottom + '" stroke="#cbd5e1" stroke-width="1" />'
+        + '<line x1="' + plotLeft + '" y1="' + yMax.toFixed(1) + '" x2="' + plotRight + '" y2="' + yMax.toFixed(1) + '" stroke="#e11d48" stroke-width="1.6" stroke-dasharray="6 4" />'
+        + '<text x="' + (plotLeft - 6) + '" y="' + (yMax + 3.5).toFixed(1) + '" text-anchor="end" fill="#be123c" font-size="11" font-weight="700">' + MAX_HR + '</text>'
+        + '<rect x="552" y="' + (yMax - 9).toFixed(1) + '" width="84" height="18" rx="6" fill="#fff1f2" stroke="#fecdd3" stroke-width="1" />'
+        + '<text x="594" y="' + (yMax + 3.5).toFixed(1) + '" text-anchor="middle" fill="#be123c" font-size="10" font-weight="700">Tối đa: ' + MAX_HR + '</text>'
+        + '<line x1="' + plotLeft + '" y1="' + yMin.toFixed(1) + '" x2="' + plotRight + '" y2="' + yMin.toFixed(1) + '" stroke="#d97706" stroke-width="1.6" stroke-dasharray="6 4" />'
+        + '<text x="' + (plotLeft - 6) + '" y="' + (yMin + 3.5).toFixed(1) + '" text-anchor="end" fill="#b45309" font-size="11" font-weight="700">' + MIN_HR + '</text>'
+        + '<rect x="552" y="' + (yMin - 9).toFixed(1) + '" width="84" height="18" rx="6" fill="#fffbeb" stroke="#fde68a" stroke-width="1" />'
+        + '<text x="594" y="' + (yMin + 3.5).toFixed(1) + '" text-anchor="middle" fill="#b45309" font-size="10" font-weight="700">Tối thiểu: ' + MIN_HR + '</text>';
+
+      if (ordered.length === 0) {
+        const midY = ((yMax + yMin) / 2 + 4).toFixed(1);
+        svg.innerHTML = guides
+          + '<text x="' + ((plotLeft + plotRight) / 2) + '" y="' + midY + '" text-anchor="middle" fill="#94a3b8" font-size="12">Chưa có dữ liệu nhịp tim từ ESP32...</text>';
         return;
       }
-      const ordered = items.slice().reverse();
-      const hrs = ordered.map(it => it.heartRate);
-      const minV = Math.min(40, ...hrs);
-      const maxV = Math.max(140, ...hrs);
-      const span = Math.max(20, maxV - minV);
-      const w = 600, h = 100, pad = 16;
-      const pts = ordered.map((it, idx) => {
-        const x = ordered.length === 1 ? w / 2 : pad + (idx * (w - pad * 2)) / (ordered.length - 1);
-        const y = h - pad - ((it.heartRate - minV) * (h - pad * 2)) / span;
-        return x.toFixed(1) + ',' + y.toFixed(1);
+
+      const pts = [];
+      let dots = '';
+      let alertLabels = '';
+      let lastLabelX = -999;
+
+      ordered.forEach((it, idx) => {
+        const hr = Number(it.heartRate);
+        const x = ordered.length === 1 ? dataLeft + dataW / 2 : dataLeft + (idx * dataW) / (ordered.length - 1);
+        const y = yOf(hr);
+        const abnormal = hr < MIN_HR || hr > MAX_HR;
+        pts.push(x.toFixed(1) + ',' + y.toFixed(1));
+        dots += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (abnormal ? '4.6' : '3.8') + '" fill="' + (abnormal ? '#e11d48' : '#0f766e') + '" stroke="#ffffff" stroke-width="1.2">'
+          + '<title>' + hr + ' bpm' + (it.recordedAt ? ' (' + escapeText(it.recordedAt) + ')' : '') + '</title></circle>';
+
+        if (abnormal && (x - lastLabelX >= 30 || idx === ordered.length - 1)) {
+          lastLabelX = x;
+          const labelY = hr > MAX_HR ? Math.max(12, y - 7) : Math.min(158, y + 13);
+          alertLabels += '<text x="' + x.toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="middle" fill="#be123c" font-size="10" font-weight="800">' + hr + '</text>';
+        }
       });
-      const dots = ordered.map((it, idx) => {
-        const x = ordered.length === 1 ? w / 2 : pad + (idx * (w - pad * 2)) / (ordered.length - 1);
-        const y = h - pad - ((it.heartRate - minV) * (h - pad * 2)) / span;
-        const abnormal = it.heartRate < MIN_HR || it.heartRate > MAX_HR;
-        return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4" fill="' + (abnormal ? '#e11d48' : '#0f766e') + '"></circle>';
-      }).join('');
-      svg.innerHTML = '<polyline fill="none" stroke="#0d9488" stroke-width="2.5" points="' + pts.join(' ') + '" />' + dots;
+
+      const line = ordered.length > 1
+        ? '<polyline fill="none" stroke="#0d9488" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="' + pts.join(' ') + '" />'
+        : '';
+      svg.innerHTML = guides + line + dots + alertLabels;
     }
 
     function escapeText(str) {
@@ -460,6 +518,10 @@
             MAX_HR = data.thresholds.effectiveMaxHeartRate;
             MIN_SPO2 = data.thresholds.minSpo2;
             REC_SPO2 = data.thresholds.safeRecoveryMinSpo2;
+            const minLeg = document.getElementById('chartMinHrLegend');
+            const maxLeg = document.getElementById('chartMaxHrLegend');
+            if (minLeg) minLeg.textContent = MIN_HR;
+            if (maxLeg) maxLeg.textContent = MAX_HR;
             const hdrSum = document.getElementById('headerThresholdSummary');
             if (hdrSum && data.thresholds.summaryText) {
               hdrSum.textContent = data.thresholds.summaryText;

@@ -33,6 +33,10 @@ public class CheckinDetailDTO {
     private int leadWindowMinutes;
     private boolean busyWithOtherShift;
     private boolean tooEarlyToCheckin;
+    private long earlyMinutes;
+    private boolean crossDayEarlyCheckin;
+    private boolean earlyScheduleConflict;
+    private int bufferBetweenShiftsMinutes;
 
     public int getBookingId() {
         return bookingId;
@@ -214,12 +218,52 @@ public class CheckinDetailDTO {
         return tooEarlyToCheckin;
     }
 
+    public boolean isEarlyCheckin() {
+        return tooEarlyToCheckin;
+    }
+
     public void setTooEarlyToCheckin(boolean tooEarlyToCheckin) {
         this.tooEarlyToCheckin = tooEarlyToCheckin;
     }
 
+    public long getEarlyMinutes() {
+        return earlyMinutes;
+    }
+
+    public void setEarlyMinutes(long earlyMinutes) {
+        this.earlyMinutes = earlyMinutes;
+    }
+
+    public boolean isCrossDayEarlyCheckin() {
+        return crossDayEarlyCheckin;
+    }
+
+    public void setCrossDayEarlyCheckin(boolean crossDayEarlyCheckin) {
+        this.crossDayEarlyCheckin = crossDayEarlyCheckin;
+    }
+
+    public boolean isEarlyScheduleConflict() {
+        return earlyScheduleConflict;
+    }
+
+    public void setEarlyScheduleConflict(boolean earlyScheduleConflict) {
+        this.earlyScheduleConflict = earlyScheduleConflict;
+    }
+
+    public int getBufferBetweenShiftsMinutes() {
+        return bufferBetweenShiftsMinutes;
+    }
+
+    public void setBufferBetweenShiftsMinutes(int bufferBetweenShiftsMinutes) {
+        this.bufferBetweenShiftsMinutes = bufferBetweenShiftsMinutes;
+    }
+
     public boolean isPendingOverride() {
         return "CHECKIN_PENDING_OVERRIDE".equals(bookingStatus);
+    }
+
+    public boolean isActivePreCheckinStatus() {
+        return "CONFIRMED".equals(bookingStatus) || "CHECKIN_PENDING_OVERRIDE".equals(bookingStatus);
     }
 
     public boolean isCheckedInAlready() {
@@ -230,10 +274,20 @@ public class CheckinDetailDTO {
                 || "COMPLETED".equals(bookingStatus);
     }
 
-    public boolean isCheckinWindowReady() {
-        return ("CONFIRMED".equals(bookingStatus) || "CHECKIN_PENDING_OVERRIDE".equals(bookingStatus))
+    public boolean isGpsCheckinReady() {
+        return isActivePreCheckinStatus()
                 && !busyWithOtherShift
                 && !tooEarlyToCheckin;
+    }
+
+    public boolean isCustomerVerifiedCheckinReady() {
+        return isActivePreCheckinStatus()
+                && !busyWithOtherShift
+                && !earlyScheduleConflict;
+    }
+
+    public boolean isCheckinWindowReady() {
+        return isGpsCheckinReady();
     }
 
     public String getContractType() {

@@ -11,6 +11,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -480,7 +481,8 @@ public class BookingDAO {
                     row.put("bookingStatus", rs.getString("booking_status"));
                     row.put("paymentMethod", rs.getString("payment_method"));
                     row.put("paymentStatus", rs.getString("payment_status"));
-                    row.put("startTime", rs.getTimestamp("start_time").toLocalDateTime().toString().replace('T', ' '));
+                    LocalDateTime startLdt = rs.getTimestamp("start_time").toLocalDateTime();
+                    row.put("startTime", startLdt.toString().replace('T', ' '));
                     row.put("endTime", rs.getTimestamp("end_time").toLocalDateTime().toString().replace('T', ' '));
                     Timestamp exp = rs.getTimestamp("search_expires_at");
                     row.put("searchExpiresAt", exp != null ? exp.toLocalDateTime().toString().replace('T', ' ') : null);
@@ -491,6 +493,18 @@ public class BookingDAO {
                     row.put("checkinMethod", rs.getString("checkin_method"));
                     Timestamp ci = rs.getTimestamp("checkin_time");
                     row.put("checkinTime", ci != null ? ci.toLocalDateTime().toString().replace('T', ' ') : null);
+
+                    LocalDateTime now = LocalDateTime.now();
+                    boolean earlyReq = "CHECKIN_PENDING_OVERRIDE".equals(rs.getString("booking_status"))
+                            && now.isBefore(startLdt.minusMinutes(30));
+                    long earlyMin = earlyReq ? Math.max(1L, Duration.between(now, startLdt).toMinutes()) : 0L;
+                    boolean crossDayEarly = earlyReq && startLdt.toLocalDate().isAfter(now.toLocalDate());
+                    long earlyCheckedInMin = (ci != null && ci.toLocalDateTime().isBefore(startLdt.minusMinutes(30)))
+                            ? Duration.between(ci.toLocalDateTime(), startLdt).toMinutes() : 0L;
+                    row.put("earlyCheckinRequest", earlyReq);
+                    row.put("earlyMinutes", earlyMin);
+                    row.put("crossDayEarlyRequest", crossDayEarly);
+                    row.put("earlyCheckedInMinutes", earlyCheckedInMin);
                     row.put("serviceName", rs.getString("service_name"));
                     row.put("caregiverId", rs.getObject("caregiver_id"));
                     row.put("caregiverName", rs.getString("caregiver_name"));

@@ -65,11 +65,27 @@
       </div>
     </c:if>
 
-    <c:if test="${detail.tooEarlyToCheckin && !detail.checkedInAlready}">
-      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-medium text-amber-900">
-        <i class="fa-regular fa-hourglass-half mr-1.5"></i>
-        Chưa đến khung giờ Check-in. Hệ thống chỉ mở Check-in trước giờ hẹn <strong>${detail.leadWindowMinutes} phút</strong>
-        (từ <fmt:formatDate value="${detail.startTime}" pattern="HH:mm dd/MM/yyyy" /> trở về trước ${detail.leadWindowMinutes} phút).
+    <c:if test="${detail.earlyCheckin && !detail.checkedInAlready}">
+      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-medium text-amber-900 space-y-1">
+        <div>
+          <i class="fa-regular fa-hourglass-half mr-1.5"></i>
+          Hiện còn sớm <strong>${detail.earlyMinutes} phút</strong> so với giờ hẹn
+          (<fmt:formatDate value="${detail.startTime}" pattern="HH:mm dd/MM/yyyy" />).
+          Nút <strong>Check-in GPS tự động (&le; ${detail.evvRadiusMeters} m)</strong> chỉ mở trong vòng <strong>${detail.leadWindowMinutes} phút</strong> trước giờ hẹn để tránh tự ý check-in một phía.
+        </div>
+        <p class="text-xs text-amber-800">
+          Nếu bạn đã liên hệ và được khách hàng đồng ý làm sớm, hãy dùng <strong>Mã EVV OTP 6 số</strong> do khách cung cấp hoặc gửi <strong>Yêu cầu khách xác nhận từ xa</strong> ở cột bên phải.
+          <c:if test="${detail.crossDayEarlyCheckin}">
+            <strong>Lưu ý:</strong> Ca này thuộc lịch ngày khác — khi khách đồng ý Check-in sớm, hệ thống sẽ tự cập nhật giờ ca sang bắt đầu ngay bây giờ.
+          </c:if>
+        </p>
+      </div>
+    </c:if>
+
+    <c:if test="${detail.earlyScheduleConflict && !detail.checkedInAlready}">
+      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
+        <i class="fa-solid fa-calendar-xmark mr-1.5"></i>
+        Không thể Check-in sớm lúc này vì ca làm nếu bắt đầu ngay sẽ bị trùng lịch (kèm đệm di chuyển ${detail.bufferBetweenShiftsMinutes} phút) với một ca khác bạn đã nhận.
       </div>
     </c:if>
 
@@ -213,6 +229,12 @@
             <input type="hidden" id="gpsLat" name="lat" />
             <input type="hidden" id="gpsLng" name="lng" />
 
+            <c:if test="${detail.earlyCheckin}">
+              <div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-semibold text-amber-800">
+                <i class="fa-solid fa-lock mr-1"></i> Tạm khóa Check-in GPS tự động vì còn sớm &gt; ${detail.leadWindowMinutes} phút trước giờ hẹn.
+              </div>
+            </c:if>
+
             <button id="gpsSubmitBtn" type="submit" disabled
                     class="w-full px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
               <i class="fa-solid fa-location-crosshairs"></i> Xác nhận Check-in GPS (&le; ${detail.evvRadiusMeters} m)
@@ -227,7 +249,7 @@
               <i class="fa-solid fa-key text-brand-600 mr-1.5"></i> 2. Nhập mã EVV OTP hoặc Xác nhận từ xa
             </h2>
             <p class="text-xs text-slate-500 mt-1">
-              Dùng khi đang ở trong nhà sóng GPS yếu hoặc thiết bị chưa mở định vị.
+              ${detail.earlyCheckin ? 'Bắt buộc dùng 1 trong 2 cách có sự xác nhận của khách khi Check-in sớm (&gt; 30 phút trước giờ hẹn).' : 'Dùng khi đang ở trong nhà sóng GPS yếu hoặc thiết bị chưa mở định vị.'}
             </p>
           </div>
 
@@ -243,12 +265,12 @@
               </label>
               <input id="evvOtpInput" type="text" name="evvOtp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required
                      placeholder="Nhập 6 chữ số OTP..."
-                     ${detail.checkinWindowReady ? '' : 'disabled'}
+                     ${detail.customerVerifiedCheckinReady ? '' : 'disabled'}
                      class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono tracking-widest focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:bg-slate-100" />
             </div>
-            <button type="submit" ${detail.checkinWindowReady ? '' : 'disabled'}
+            <button type="submit" ${detail.customerVerifiedCheckinReady ? '' : 'disabled'}
                     class="w-full px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold transition flex items-center justify-center gap-2">
-              <i class="fa-solid fa-shield-check"></i> Check-in bằng mã OTP
+              <i class="fa-solid fa-shield-check"></i> ${detail.earlyCheckin ? 'Check-in sớm bằng mã OTP' : 'Check-in bằng mã OTP'}
             </button>
           </form>
 
@@ -259,12 +281,16 @@
             <input type="hidden" class="shared-lng" name="lng" />
 
             <p class="text-xs text-slate-600">
-              Hoặc gửi thông báo để Người cao tuổi / Người nhà bấm xác nhận từ xa:
+              ${detail.earlyCheckin ? 'Hoặc gửi yêu cầu để Người cao tuổi / Người nhà bấm xác nhận đồng ý cho Check-in sớm:' : 'Hoặc gửi thông báo để Người cao tuổi / Người nhà bấm xác nhận từ xa:'}
             </p>
-            <button type="submit" ${detail.checkinWindowReady && !detail.pendingOverride ? '' : 'disabled'}
+            <button type="submit" ${detail.customerVerifiedCheckinReady && !detail.pendingOverride ? '' : 'disabled'}
                     class="w-full px-4 py-2.5 rounded-xl border border-amber-400 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed text-amber-900 text-xs font-bold transition flex items-center justify-center gap-2">
               <i class="fa-solid fa-user-check"></i>
-              ${detail.pendingOverride ? 'Đã gửi yêu cầu — Chờ khách duyệt' : 'Gửi yêu cầu khách xác nhận từ xa'}
+              <c:choose>
+                <c:when test="${detail.pendingOverride}">Đã gửi yêu cầu — Chờ khách duyệt</c:when>
+                <c:when test="${detail.earlyCheckin}">Gửi yêu cầu xin Check-in sớm (trước ${detail.earlyMinutes} phút)</c:when>
+                <c:otherwise>Gửi yêu cầu khách xác nhận từ xa</c:otherwise>
+              </c:choose>
             </button>
           </form>
         </section>
@@ -276,7 +302,8 @@
     const PICKUP_LAT = Number('${detail.pickupLat}');
     const PICKUP_LNG = Number('${detail.pickupLng}');
     const EVV_RADIUS_M = Number('${detail.evvRadiusMeters}');
-    const WINDOW_READY = ${detail.checkinWindowReady};
+    const GPS_WINDOW_READY = ${detail.gpsCheckinReady};
+    const EARLY_CHECKIN = ${detail.earlyCheckin};
 
     let checkinMap = null;
     let caregiverPin = null;
@@ -334,7 +361,7 @@
         box.innerHTML = html;
       }
       if (btn) {
-        btn.disabled = !(allowSubmit && WINDOW_READY);
+        btn.disabled = !(allowSubmit && GPS_WINDOW_READY);
       }
     }
 
@@ -367,10 +394,14 @@
           const inRange = distM <= EVV_RADIUS_M;
 
           if (inRange) {
+            const earlyHint = EARLY_CHECKIN
+              ? '<div class="text-amber-800 font-semibold">Vì đang Check-in sớm (&gt; 30 phút trước giờ hẹn), nút Check-in GPS tự động tạm khóa — vui lòng dùng mã EVV OTP hoặc gửi yêu cầu khách duyệt.</div>'
+              : '';
             renderGpsState(
               '<div class="font-bold text-emerald-800"><i class="fa-solid fa-circle-check mr-1"></i> Vị trí hợp lệ trong vùng EVV!</div>'
               + '<div>Tọa độ của bạn: <span class="font-mono">' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '</span> (&plusmn;' + acc + ' m)</div>'
-              + '<div>Khoảng cách tới điểm hẹn: <strong>' + distM + ' m</strong> / ' + EVV_RADIUS_M + ' m</div>',
+              + '<div>Khoảng cách tới điểm hẹn: <strong>' + distM + ' m</strong> / ' + EVV_RADIUS_M + ' m</div>'
+              + earlyHint,
               'border-emerald-200 bg-emerald-50 text-emerald-900',
               true
             );
