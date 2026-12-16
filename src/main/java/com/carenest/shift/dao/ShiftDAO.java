@@ -2,6 +2,7 @@ package com.carenest.shift.dao;
 
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.DbContext;
+import com.carenest.common.entity.Caregiver;
 import com.carenest.common.entity.PostShiftReport;
 import com.carenest.common.entity.Review;
 import com.carenest.common.util.GeoUtil;
@@ -39,6 +40,17 @@ public class ShiftDAO {
             ps.setInt(1, caregiverId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() && rs.getBoolean("is_online");
+            }
+        }
+    }
+
+    public String getCaregiverContractType(int caregiverId) throws SQLException {
+        String sql = "SELECT contract_type FROM Caregivers WHERE caregiver_id = ?";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString("contract_type") : null;
             }
         }
     }
@@ -146,6 +158,7 @@ public class ShiftDAO {
                 + "LEFT JOIN BookingExcludedCaregivers bec ON b.booking_id = bec.booking_id AND bec.caregiver_id = ? "
                 + "WHERE (b.caregiver_id = ? OR bec.caregiver_id IS NOT NULL) "
                 + "ORDER BY b.start_time ASC";
+        boolean canViewHealthProfile = Caregiver.isLaborContract(getCaregiverContractType(caregiverId));
         List<CaregiverShiftDTO> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -155,6 +168,10 @@ public class ShiftDAO {
                 while (rs.next()) {
                     CaregiverShiftDTO dto = mapShiftDto(rs);
                     dto.setHasReport(rs.getBoolean("has_report"));
+                    if (!canViewHealthProfile) {
+                        dto.setChronicConditions(null);
+                        dto.setHealthNotes(null);
+                    }
                     list.add(dto);
                 }
             }

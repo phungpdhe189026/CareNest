@@ -17,7 +17,15 @@
     <!-- Header & Online/Offline Be-style Toggle -->
     <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-extrabold text-slate-900">Trạm Điều phối &amp; Ca làm việc</h1>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-2xl font-extrabold text-slate-900">Trạm Điều phối &amp; Ca làm việc</h1>
+          <c:if test="${not empty contractType}">
+            <span class="px-3 py-1 rounded-full text-xs font-bold ${canViewHealthProfile ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+              <i class="fa-solid ${canViewHealthProfile ? 'fa-id-card-clip' : 'fa-user-tag'} mr-1"></i>
+              ${canViewHealthProfile ? 'Hợp đồng lao động (Xem được bệnh án)' : 'Hợp đồng cộng tác viên (Không xem bệnh án)'}
+            </span>
+          </c:if>
+        </div>
         <p class="text-sm text-slate-500 mt-0.5">
           Bật <strong>Online</strong> để nhận quét đơn Đặt ngay. Sau Check-out mới quay lại danh sách rảnh nhận đơn mới.
         </p>
@@ -288,25 +296,45 @@
                     </div>
                   </c:if>
 
-                  <div class="grid sm:grid-cols-2 gap-3 pt-1">
-                    <div class="rounded-2xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
-                      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Bệnh nền</div>
-                      <div class="text-sm text-slate-800 font-medium mt-0.5"><c:out value="${not empty s.chronicConditions ? s.chronicConditions : 'Không ghi nhận'}"/></div>
-                    </div>
-                    <div class="rounded-2xl bg-amber-50/60 border border-amber-200/70 px-3.5 py-2.5">
-                      <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700/80">Ghi chú chăm sóc</div>
-                      <div class="text-sm text-slate-800 mt-0.5"><c:out value="${not empty s.healthNotes ? s.healthNotes : 'Không có ghi chú thêm'}"/></div>
-                    </div>
-                  </div>
+                  <c:choose>
+                    <c:when test="${canViewHealthProfile}">
+                      <div class="grid sm:grid-cols-2 gap-3 pt-1">
+                        <div class="rounded-2xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
+                          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Bệnh nền</div>
+                          <div class="text-sm text-slate-800 font-medium mt-0.5"><c:out value="${not empty s.chronicConditions ? s.chronicConditions : 'Không ghi nhận'}"/></div>
+                        </div>
+                        <div class="rounded-2xl bg-amber-50/60 border border-amber-200/70 px-3.5 py-2.5">
+                          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700/80">Ghi chú chăm sóc</div>
+                          <div class="text-sm text-slate-800 mt-0.5"><c:out value="${not empty s.healthNotes ? s.healthNotes : 'Không có ghi chú thêm'}"/></div>
+                        </div>
+                      </div>
+                    </c:when>
+                    <c:otherwise>
+                      <div class="rounded-2xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 text-xs text-slate-600 flex items-center gap-2">
+                        <i class="fa-solid fa-lock text-amber-600"></i>
+                        <span>Thông tin bệnh nền và hồ sơ bệnh án được ẩn đối với điều dưỡng <strong>Hợp đồng cộng tác viên</strong>.</span>
+                      </div>
+                    </c:otherwise>
+                  </c:choose>
                 </div>
 
                 <!-- Cột phải: Xem bệnh án + Vòng đời Check-in -> Báo cáo sau ca -> (Chờ trả sau) -> Check-out -->
                 <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 lg:w-56 shrink-0 justify-end">
                   <c:if test="${s.bookingStatus != 'CANCELLED' && s.bookingStatus != 'WAIT_REPORT' && s.bookingStatus != 'PENDING_FINAL_PAYMENT' && s.bookingStatus != 'READY_TO_CHECKOUT' && s.bookingStatus != 'COMPLETED'}">
-                    <a href="${pageContext.request.contextPath}/caregiver/health-profile?bookingId=${s.bookingId}"
-                       class="w-full px-4 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-sm font-bold transition flex items-center justify-center gap-2">
-                      <i class="fa-solid fa-file-medical"></i> Xem hồ sơ bệnh án
-                    </a>
+                    <c:choose>
+                      <c:when test="${canViewHealthProfile}">
+                        <a href="${pageContext.request.contextPath}/caregiver/health-profile?bookingId=${s.bookingId}"
+                           class="w-full px-4 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-sm font-bold transition flex items-center justify-center gap-2">
+                          <i class="fa-solid fa-file-medical"></i> Xem hồ sơ bệnh án
+                        </a>
+                      </c:when>
+                      <c:otherwise>
+                        <div class="w-full px-4 py-2.5 rounded-xl bg-slate-100 text-slate-500 border border-slate-200 text-xs font-bold flex items-center justify-center gap-2 select-none"
+                             title="Chỉ điều dưỡng Hợp đồng lao động chính thức mới được xem hồ sơ bệnh án">
+                          <i class="fa-solid fa-lock"></i> Chỉ HĐ lao động xem bệnh án
+                        </div>
+                      </c:otherwise>
+                    </c:choose>
                   </c:if>
 
                   <c:choose>

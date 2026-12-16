@@ -96,7 +96,7 @@ public class HealthProfileService {
 
     /**
      * Tải hồ sơ cho điều dưỡng dựa trên booking và caregiver đang đăng nhập.
-     * DAO chỉ trả hồ sơ nếu booking đang ở trạng thái cho phép xem.
+     * DAO chỉ trả hồ sơ nếu caregiver thuộc Hợp đồng lao động chính thức và booking đang ở trạng thái cho phép xem.
      */
     public HealthProfileDTO findForAssignedCaregiver(int bookingId, int caregiverUserId, String role)
             throws SQLException {
@@ -105,6 +105,15 @@ public class HealthProfileService {
         }
         CareRecipient profile = profileDAO.findForAssignedCaregiver(bookingId, caregiverUserId);
         return profile == null ? null : HealthProfileDTO.fromEntity(profile);
+    }
+
+    /** Kiểm tra loại hợp đồng của điều dưỡng phụ trách ca còn hiệu lực để phân biệt từ chối quyền (403) và không tìm thấy (404). */
+    public String findAssignedCaregiverContractType(int bookingId, int caregiverUserId, String role)
+            throws SQLException {
+        if (!"CAREGIVER".equalsIgnoreCase(role)) {
+            throw new IllegalArgumentException("Only caregivers may view assigned-care health profiles.");
+        }
+        return profileDAO.findAssignedCaregiverContractType(bookingId, caregiverUserId);
     }
 
     /** Người cao tuổi chỉ tạo được hồ sơ nếu chưa có hồ sơ cá nhân. */

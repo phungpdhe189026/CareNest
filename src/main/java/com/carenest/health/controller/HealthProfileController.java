@@ -1,6 +1,7 @@
 package com.carenest.health.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
+import com.carenest.common.entity.Caregiver;
 import com.carenest.health.dto.HealthExaminationDTO;
 import com.carenest.health.dto.HealthProfileDTO;
 import com.carenest.health.service.MedicationReminderService;
@@ -196,12 +197,23 @@ if ("/family/recipients".equals(request.getServletPath())) {
             HealthProfileDTO profile = profileService.findForAssignedCaregiver(
                     bookingId, user.getUserId(), user.getRole());
             if (profile == null) {
+                String contractType = profileService.findAssignedCaregiverContractType(
+                        bookingId, user.getUserId(), user.getRole());
+                if (contractType != null && !Caregiver.isLaborContract(contractType)) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    request.setAttribute("accessDenied", true);
+                    request.setAttribute("bookingId", bookingId);
+                    request.setAttribute("contractType", contractType);
+                    request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp")
+                            .forward(request, response);
+                    return;
+                }
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
             }
             request.setAttribute("profile", profile);
             request.setAttribute("bookingId", bookingId);
-request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forward(request, response);
+            request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forward(request, response);
         } catch (NumberFormatException e) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
         } catch (SQLException e) {
