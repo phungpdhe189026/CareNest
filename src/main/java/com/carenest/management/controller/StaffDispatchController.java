@@ -87,6 +87,26 @@ public class StaffDispatchController extends HttpServlet {
                 } else {
                     response.sendRedirect(baseRedirect + "&error=" + URLEncoder.encode(res, StandardCharsets.UTF_8));
                 }
+            } else if ("force_close".equals(action)) {
+                int bookingId = Integer.parseInt(request.getParameter("bookingId"));
+                String reason = request.getParameter("reason");
+                boolean markPaidExternal = "MARK_PAID_AND_COMPLETE".equals(request.getParameter("closeMode"));
+                String res = dispatchService.forceCloseOverdueShift(bookingId, reason, markPaidExternal);
+                if ("OK".equals(res)) {
+                    response.sendRedirect(baseRedirect + "&closed=1");
+                } else {
+                    response.sendRedirect(baseRedirect + "&error=" + URLEncoder.encode(res, StandardCharsets.UTF_8));
+                }
+            } else if ("cancel_overdue".equals(action)) {
+                int bookingId = Integer.parseInt(request.getParameter("bookingId"));
+                String reason = request.getParameter("reason");
+                boolean excludeCurrent = !"0".equals(request.getParameter("excludeCurrent"));
+                String res = dispatchService.cancelOverdueNoShowOrder(bookingId, reason, excludeCurrent);
+                if ("OK".equals(res)) {
+                    response.sendRedirect(baseRedirect + "&overdueCancelled=1");
+                } else {
+                    response.sendRedirect(baseRedirect + "&error=" + URLEncoder.encode(res, StandardCharsets.UTF_8));
+                }
             } else if ("remove_exclusion".equals(action)) {
                 int bookingId = Integer.parseInt(request.getParameter("bookingId"));
                 int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
