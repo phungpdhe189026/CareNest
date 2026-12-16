@@ -1,5 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<fmt:setLocale value="vi_VN" />
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -58,8 +60,7 @@
                   <h3 class="text-base font-bold text-slate-900">${inc.serviceName}</h3>
                   <div class="text-sm text-slate-600 flex flex-wrap gap-x-5 gap-y-1">
                     <span><i class="fa-solid fa-user mr-1 text-slate-400"></i> ${inc.customerName} (${inc.customerPhone})</span>
-                    <span><i class="fa-solid fa-money-bill-wave mr-1 text-slate-400"></i> Tổng tiền: <strong>${inc.totalAmount} VNĐ</strong></span>
-                    <span><i class="fa-solid fa-rotate-left mr-1 text-slate-400"></i> Đã thu cổng TT: <strong>${inc.gatewayPaid} VNĐ</strong></span>
+                    <span><i class="fa-solid fa-money-bill-wave mr-1 text-slate-400"></i> Tổng tiền: <strong><fmt:formatNumber value="${inc.totalAmount}" type="number" maxFractionDigits="0" /> VNĐ</strong></span>
                   </div>
                   <div class="text-xs text-slate-500">
                     <span><strong>Lý do hủy:</strong> ${not empty inc.cancelReason ? inc.cancelReason : 'Không có'}</span>

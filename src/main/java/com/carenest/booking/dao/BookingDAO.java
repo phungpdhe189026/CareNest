@@ -29,7 +29,7 @@ public class BookingDAO {
     public static final String MODE_INSTANT = "INSTANT";
     public static final String MODE_SCHEDULED = "SCHEDULED";
 
-    public static final int DEFAULT_SEARCH_TIMEOUT_MIN = 10;
+    public static final int DEFAULT_SEARCH_TIMEOUT_MIN = 15;
     public static final int DEFAULT_SEARCH_RADIUS_KM = 15;
     public static final int DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN = 0;
 
@@ -337,6 +337,31 @@ public class BookingDAO {
                     + "  AND caregiver_id IS NULL "
                     + "  AND start_time <= NOW()";
             try (PreparedStatement ps = conn.prepareStatement(promoteSql)) {
+                ps.setInt(1, timeoutMin);
+                ps.executeUpdate();
+            }
+
+            // Step 1b: Revoke CONFIRMED scheduled jobs at start_time if assigned caregiver has not checked out previous shift
+            String revokeSql = "UPDATE Bookings b "
+                    + "JOIN ( "
+                    + "    SELECT DISTINCT b1.booking_id "
+                    + "    FROM Bookings b1 "
+                    + "    WHERE b1.booking_status = 'CONFIRMED' "
+                    + "      AND b1.caregiver_id IS NOT NULL "
+                    + "      AND b1.start_time <= NOW() "
+                    + "      AND EXISTS ( "
+                    + "          SELECT 1 FROM Bookings bAct "
+                    + "          WHERE bAct.caregiver_id = b1.caregiver_id "
+                    + "            AND bAct.booking_id <> b1.booking_id "
+                    + "            AND bAct.booking_status IN (" + ONGOING_UNCHECKED_OUT_STATUSES + ") "
+                    + "      ) "
+                    + ") target ON b.booking_id = target.booking_id "
+                    + "SET b.caregiver_id = NULL, "
+                    + "    b.accepted_at = NULL, "
+                    + "    b.evv_otp = NULL, "
+                    + "    b.booking_status = 'SEARCHING_CAREGIVER', "
+                    + "    b.search_expires_at = DATE_ADD(NOW(), INTERVAL ? MINUTE)";
+            try (PreparedStatement ps = conn.prepareStatement(revokeSql)) {
                 ps.setInt(1, timeoutMin);
                 ps.executeUpdate();
             }
