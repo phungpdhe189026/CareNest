@@ -237,6 +237,16 @@ public class StaffDispatchDAO {
                     + "      SELECT bec.caregiver_id FROM BookingExcludedCaregivers bec WHERE bec.booking_id = ?"
                     + "  ) "
                     + "  AND NOT EXISTS ("
+                    + "      SELECT 1 FROM Bookings bActive "
+                    + "      WHERE bActive.caregiver_id = c.caregiver_id "
+                    + "        AND bActive.booking_id <> ? "
+                    + "        AND ("
+                    + "            bActive.booking_status IN ('IN_PROGRESS', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT') "
+                    + "            OR (bActive.checkin_time IS NOT NULL AND bActive.checkout_time IS NULL "
+                    + "                AND bActive.booking_status NOT IN ('COMPLETED', 'CANCELLED'))"
+                    + "        )"
+                    + "  ) "
+                    + "  AND NOT EXISTS ("
                     + "      SELECT 1 FROM Bookings bOther "
                     + "      WHERE bOther.caregiver_id = c.caregiver_id "
                     + "        AND bOther.booking_id <> ? "
@@ -256,6 +266,7 @@ public class StaffDispatchDAO {
                 if (currentCgId != null) {
                     ps.setInt(idx++, currentCgId);
                 }
+                ps.setInt(idx++, bookingId);
                 ps.setInt(idx++, bookingId);
                 ps.setInt(idx++, bookingId);
                 ps.setTimestamp(idx++, endTs);
@@ -306,12 +317,19 @@ public class StaffDispatchDAO {
 
     public String assignOrReplaceCaregiver(int bookingId, int newCaregiverId, String reason) throws SQLException {
         String lockBookingSql = "SELECT booking_code, booking_status, payment_status, creator_user_id, service_id, "
-                + "caregiver_id, start_time, end_time FROM Bookings WHERE booking_id = ? FOR UPDATE";
+                + "caregiver_id, start_time, end_time, "
+                + "CASE WHEN end_time <= NOW() THEN 1 ELSE 0 END AS is_past_end_time, "
+                + "EXISTS (SELECT 1 FROM PostShiftReports psr WHERE psr.booking_id = Bookings.booking_id) AS has_report "
+                + "FROM Bookings WHERE booking_id = ? FOR UPDATE";
         String verifyCgSql = "SELECT u.full_name FROM Caregivers c "
                 + "JOIN Users u ON c.caregiver_id = u.user_id "
                 + "JOIN CaregiverServices cs ON c.caregiver_id = cs.caregiver_id "
                 + "WHERE c.caregiver_id = ? AND cs.service_id = ? "
                 + "AND u.status = 'ACTIVE' AND u.is_blocked = 0 AND c.is_available = 1";
+        String activeShiftSql = "SELECT 1 FROM Bookings WHERE caregiver_id = ? AND booking_id <> ? "
+                + "AND (booking_status IN ('IN_PROGRESS', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT') "
+                + "OR (checkin_time IS NOT NULL AND checkout_time IS NULL AND booking_status NOT IN ('COMPLETED', 'CANCELLED'))) "
+                + "LIMIT 1";
         String conflictSql = "SELECT 1 FROM Bookings WHERE caregiver_id = ? AND booking_id <> ? "
                 + "AND booking_status IN ('CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM', 'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT') "
                 + "AND start_time < DATE_ADD(?, INTERVAL 30 MINUTE) AND end_time > DATE_SUB(?, INTERVAL 30 MINUTE) LIMIT 1";
@@ -335,6 +353,8 @@ public class StaffDispatchDAO {
                 Integer oldCaregiverId;
                 Timestamp startTs;
                 Timestamp endTs;
+                boolean pastEndTime;
+                boolean hasReport;
 
                 try (PreparedStatement ps = conn.prepareStatement(lockBookingSql)) {
                     ps.setInt(1, bookingId);
@@ -352,12 +372,27 @@ public class StaffDispatchDAO {
                         oldCaregiverId = rs.wasNull() ? null : cg;
                         startTs = rs.getTimestamp("start_time");
                         endTs = rs.getTimestamp("end_time");
+                        pastEndTime = rs.getInt("is_past_end_time") == 1;
+                        hasReport = rs.getInt("has_report") == 1;
                     }
                 }
 
                 if ("COMPLETED".equals(status)) {
                     conn.rollback();
                     return "Không thể điều phối đơn đã hoàn thành.";
+                }
+                if (hasReport) {
+                    conn.rollback();
+                    return "Ca làm việc này đã nộp Báo cáo sau ca, không thể đổi điều dưỡng.";
+                }
+                if (pastEndTime) {
+                    conn.rollback();
+                    return "Ca làm việc này đã quá giờ thực hiện, không thể gán hoặc đổi điều dưỡng.";
+                }
+                if ("WAIT_REPORT".equals(status) || "PENDING_FINAL_PAYMENT".equals(status)
+                        || "READY_TO_CHECKOUT".equals(status)) {
+                    conn.rollback();
+                    return "Ca đang ở giai đoạn chờ báo cáo sau ca hoặc chờ thanh toán cuối, không thể đổi điều dưỡng.";
                 }
                 if ("CANCELLED".equals(status) && "REFUNDED_EXTERNAL".equals(paymentStatus)) {
                     conn.rollback();
@@ -374,6 +409,17 @@ public class StaffDispatchDAO {
                             return "Điều dưỡng được chọn không hỗ trợ dịch vụ này hoặc đang tạm ngưng hoạt động.";
                         }
                         newCgName = rs.getString("full_name");
+                    }
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(activeShiftSql)) {
+                    ps.setInt(1, newCaregiverId);
+                    ps.setInt(2, bookingId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            conn.rollback();
+                            return "Điều dưỡng này hiện đang Check-in trong một ca làm việc khác chưa hoàn tất.";
+                        }
                     }
                 }
 
@@ -622,6 +668,203 @@ public class StaffDispatchDAO {
                         : "Đơn Đặt ngay #" + bookingCode + " đã được hủy do sự cố (" + cleanReason + "). Quý khách có thể đặt lại lịch mới.";
                 insertNotification(conn, creatorUserId, bookingId, "STAFF_DISPATCH_CANCELLED_CUST",
                         "Đơn Đặt ngay #" + bookingCode + " đã hủy do sự cố",
+                        custMsg,
+                        "/customer/appointments");
+
+                conn.commit();
+                return "OK";
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
+     * Force-closes an overdue IN_PROGRESS shift when caregiver forgot to check out.
+     * - If already PAID or markPaidExternal=true: marks COMPLETED (and PAID) with checkout_time = end_time.
+     * - If UNPAID and markPaidExternal=false: moves to PENDING_FINAL_PAYMENT with checkout_time = end_time.
+     */
+    public String forceCloseOverdueShift(int bookingId, String reason, boolean markPaidExternal) throws SQLException {
+        String lockSql = "SELECT booking_code, booking_status, payment_status, creator_user_id, caregiver_id, "
+                + "CASE WHEN end_time <= NOW() THEN 1 ELSE 0 END AS is_past_end_time "
+                + "FROM Bookings WHERE booking_id = ? FOR UPDATE";
+        String completeSql = "UPDATE Bookings "
+                + "SET booking_status = 'COMPLETED', "
+                + "payment_status = 'PAID', "
+                + "gateway_paid = CASE WHEN payment_status = 'PAID' THEN gateway_paid ELSE total_amount END, "
+                + "checkout_time = COALESCE(end_time, NOW()) "
+                + "WHERE booking_id = ?";
+        String pendingPaySql = "UPDATE Bookings "
+                + "SET booking_status = 'PENDING_FINAL_PAYMENT', "
+                + "checkout_time = COALESCE(end_time, NOW()) "
+                + "WHERE booking_id = ?";
+
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String bookingCode;
+                String status;
+                String paymentStatus;
+                int creatorUserId;
+                Integer caregiverId;
+                boolean pastEndTime;
+
+                try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
+                    ps.setInt(1, bookingId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            conn.rollback();
+                            return "Không tìm thấy đơn đặt lịch.";
+                        }
+                        bookingCode = rs.getString("booking_code");
+                        status = rs.getString("booking_status");
+                        paymentStatus = rs.getString("payment_status");
+                        creatorUserId = rs.getInt("creator_user_id");
+                        int cg = rs.getInt("caregiver_id");
+                        caregiverId = rs.wasNull() ? null : cg;
+                        pastEndTime = rs.getInt("is_past_end_time") == 1;
+                    }
+                }
+
+                if (!"IN_PROGRESS".equals(status)) {
+                    conn.rollback();
+                    return "Chỉ có thể đóng ca quá hạn cho đơn đang ở trạng thái Đang thực hiện.";
+                }
+                if (!pastEndTime) {
+                    conn.rollback();
+                    return "Ca làm việc này chưa quá giờ kết thúc.";
+                }
+
+                String cleanReason = (reason != null && !reason.isBlank())
+                        ? reason.trim()
+                        : "Đã xác minh hoàn thành ca — Đóng ca quá hạn do điều dưỡng quên Check-out";
+
+                boolean willComplete = "PAID".equals(paymentStatus) || markPaidExternal;
+                try (PreparedStatement psUp = conn.prepareStatement(willComplete ? completeSql : pendingPaySql)) {
+                    psUp.setInt(1, bookingId);
+                    psUp.executeUpdate();
+                }
+
+                if (caregiverId != null) {
+                    String cgMsg = willComplete
+                            ? "Điều phối viên đã đóng ca quá hạn #" + bookingCode + " sang Đã hoàn thành. Lý do: " + cleanReason
+                            : "Điều phối viên đã đóng ca quá hạn #" + bookingCode + " sang Chờ thanh toán cuối. Lý do: " + cleanReason;
+                    insertNotification(conn, caregiverId, bookingId, "STAFF_FORCE_CLOSE_CG",
+                            "Ca quá hạn #" + bookingCode + " đã được đóng bởi điều phối viên",
+                            cgMsg,
+                            "/caregiver/shifts");
+                }
+
+                String custMsg = willComplete
+                        ? "Ca chăm sóc #" + bookingCode + " đã được điều phối viên xác nhận hoàn thành (" + cleanReason + "). Quý khách có thể đánh giá chất lượng dịch vụ."
+                        : "Ca chăm sóc #" + bookingCode + " đã được chốt hoàn tất (" + cleanReason + "). Vui lòng hoàn tất thanh toán cuối cho đơn đặt lịch.";
+                insertNotification(conn, creatorUserId, bookingId, "STAFF_FORCE_CLOSE_CUST",
+                        willComplete ? "Ca #" + bookingCode + " đã được xác nhận hoàn thành" : "Ca #" + bookingCode + " chờ thanh toán cuối",
+                        custMsg,
+                        "/customer/appointments");
+
+                conn.commit();
+                return "OK";
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
+     * Cancels an overdue un-checked-in booking (No-show / expired past end_time) for both SCHEDULED and INSTANT modes.
+     * Marks PAID orders as REFUND_REQUIRED and optionally logs assigned caregiver in BookingExcludedCaregivers.
+     */
+    public String cancelOverdueNoShowOrder(int bookingId, String reason, boolean excludeCurrent) throws SQLException {
+        String lockSql = "SELECT booking_code, booking_status, payment_status, creator_user_id, caregiver_id, "
+                + "CASE WHEN end_time <= NOW() THEN 1 ELSE 0 END AS is_past_end_time "
+                + "FROM Bookings WHERE booking_id = ? FOR UPDATE";
+        String exclSql = "INSERT INTO BookingExcludedCaregivers (booking_id, caregiver_id, cancel_reason, cancelled_at) "
+                + "VALUES (?, ?, ?, NOW()) "
+                + "ON DUPLICATE KEY UPDATE cancel_reason = VALUES(cancel_reason), cancelled_at = NOW()";
+        String cancelSql = "UPDATE Bookings SET booking_status = 'CANCELLED', "
+                + "payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
+                + "caregiver_id = NULL, cancel_reason = ?, cancelled_at = NOW() "
+                + "WHERE booking_id = ?";
+
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String bookingCode;
+                String status;
+                String paymentStatus;
+                int creatorUserId;
+                Integer oldCgId;
+                boolean pastEndTime;
+
+                try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
+                    ps.setInt(1, bookingId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            conn.rollback();
+                            return "Không tìm thấy đơn đặt lịch.";
+                        }
+                        bookingCode = rs.getString("booking_code");
+                        status = rs.getString("booking_status");
+                        paymentStatus = rs.getString("payment_status");
+                        creatorUserId = rs.getInt("creator_user_id");
+                        int cg = rs.getInt("caregiver_id");
+                        oldCgId = rs.wasNull() ? null : cg;
+                        pastEndTime = rs.getInt("is_past_end_time") == 1;
+                    }
+                }
+
+                boolean isUncheckedIn = "SEARCHING_CAREGIVER".equals(status)
+                        || "WAIT_CAREGIVER_ACCEPT".equals(status)
+                        || "CONFIRMED".equals(status)
+                        || "WAIT_REPLACEMENT_CONFIRM".equals(status)
+                        || "CHECKIN_PENDING_OVERRIDE".equals(status);
+                if (!isUncheckedIn) {
+                    conn.rollback();
+                    return "Chỉ có thể hủy đơn quá hạn cho các ca chưa từng Check-in.";
+                }
+                if (!pastEndTime) {
+                    conn.rollback();
+                    return "Đơn này chưa quá giờ kết thúc ca.";
+                }
+
+                String cleanReason = (reason != null && !reason.isBlank())
+                        ? reason.trim()
+                        : "Hủy đơn quá hạn do không Check-in / bỏ ca (No-show)";
+
+                if (oldCgId != null && excludeCurrent) {
+                    try (PreparedStatement psEx = conn.prepareStatement(exclSql)) {
+                        psEx.setInt(1, bookingId);
+                        psEx.setInt(2, oldCgId);
+                        psEx.setString(3, cleanReason);
+                        psEx.executeUpdate();
+                    }
+                }
+
+                try (PreparedStatement psCancel = conn.prepareStatement(cancelSql)) {
+                    psCancel.setString(1, cleanReason);
+                    psCancel.setInt(2, bookingId);
+                    psCancel.executeUpdate();
+                }
+
+                if (oldCgId != null) {
+                    insertNotification(conn, oldCgId, bookingId, "STAFF_OVERDUE_CANCEL_CG",
+                            "Đơn quá hạn #" + bookingCode + " đã bị hủy",
+                            "Điều phối viên đã hủy đơn #" + bookingCode + " do quá giờ thực hiện chưa Check-in: " + cleanReason,
+                            "/caregiver/shifts");
+                }
+
+                String custMsg = "PAID".equals(paymentStatus)
+                        ? "Đơn #" + bookingCode + " đã được hủy do quá giờ thực hiện chưa Check-in (" + cleanReason + "). Bộ phận CSKH sẽ tiến hành hoàn tiền cho quý khách."
+                        : "Đơn #" + bookingCode + " đã được hủy do quá giờ thực hiện (" + cleanReason + "). Quý khách có thể đặt lại lịch mới.";
+                insertNotification(conn, creatorUserId, bookingId, "STAFF_OVERDUE_CANCEL_CUST",
+                        "Đơn #" + bookingCode + " đã hủy do quá hạn thực hiện",
                         custMsg,
                         "/customer/appointments");
 
