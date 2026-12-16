@@ -29,7 +29,7 @@ public class BookingDAO {
 
     public static final int DEFAULT_SEARCH_TIMEOUT_MIN = 10;
     public static final int DEFAULT_SEARCH_RADIUS_KM = 15;
-    public static final int DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN = 30;
+    public static final int DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN = 0;
 
     private static final String ONGOING_UNCHECKED_OUT_STATUSES =
             "'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT'";
@@ -189,19 +189,7 @@ public class BookingDAO {
                 }
 
                 if (isInstant) {
-                    Map<String, Object> matched = tryAssignBestOnlineCaregiver(conn, bookingId);
-                    if (matched == null) {
-                        String cancelSql = "UPDATE Bookings "
-                                + "SET booking_status = 'CANCELLED', "
-                                + "    payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
-                                + "    cancel_reason = 'NO_CAREGIVER_AVAILABLE', "
-                                + "    cancelled_at = NOW() "
-                                + "WHERE booking_id = ? AND caregiver_id IS NULL";
-                        try (PreparedStatement psCancel = conn.prepareStatement(cancelSql)) {
-                            psCancel.setInt(1, bookingId);
-                            psCancel.executeUpdate();
-                        }
-                    }
+                    tryAssignBestOnlineCaregiver(conn, bookingId);
                 }
                 conn.commit();
             } catch (SQLException ex) {
@@ -285,18 +273,6 @@ public class BookingDAO {
                 Map<String, Object> replacement = null;
                 if (scanNow) {
                     replacement = tryAssignBestOnlineCaregiver(conn, bookingId);
-                    if (replacement == null) {
-                        String cancelSql = "UPDATE Bookings "
-                                + "SET booking_status = 'CANCELLED', "
-                                + "    payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
-                                + "    cancel_reason = 'NO_CAREGIVER_AVAILABLE', "
-                                + "    cancelled_at = NOW() "
-                                + "WHERE booking_id = ? AND caregiver_id IS NULL";
-                        try (PreparedStatement psCancel = conn.prepareStatement(cancelSql)) {
-                            psCancel.setInt(1, bookingId);
-                            psCancel.executeUpdate();
-                        }
-                    }
                 }
                 conn.commit();
                 return replacement;
@@ -377,19 +353,7 @@ public class BookingDAO {
                 }
             }
             for (int id : openScanIds) {
-                Map<String, Object> matched = scanAndAssignInstantBooking(id);
-                if (matched == null) {
-                    String cancelSql = "UPDATE Bookings "
-                            + "SET booking_status = 'CANCELLED', "
-                            + "    payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
-                            + "    cancel_reason = 'NO_CAREGIVER_AVAILABLE', "
-                            + "    cancelled_at = NOW() "
-                            + "WHERE booking_id = ? AND caregiver_id IS NULL AND booking_status = 'SEARCHING_CAREGIVER'";
-                    try (PreparedStatement psCancel = conn.prepareStatement(cancelSql)) {
-                        psCancel.setInt(1, id);
-                        psCancel.executeUpdate();
-                    }
-                }
+                scanAndAssignInstantBooking(id);
             }
 
             // Step 3: Expire timed-out searches
@@ -521,7 +485,7 @@ public class BookingDAO {
             return null;
         }
 
-        int bufferMin = Math.max(getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN), 120);
+        int bufferMin = 0;
         int radiusKm = getRuleInt(conn, "CAREGIVER_SEARCH_RADIUS_KM", DEFAULT_SEARCH_RADIUS_KM);
 
         String candidateSql = "SELECT u.user_id, u.full_name, u.phone, u.email, c.bio, c.experience_years, "

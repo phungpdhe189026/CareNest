@@ -15,7 +15,7 @@ public class Service implements Serializable {
     private String serviceType;
     private String description;
     private BigDecimal basePrice;
-    private int durationHours;
+    private double durationHours;
     private String targetConditions;
     private int lateCancelFeePct;
     /** Maps to column {@code is_active}. */
@@ -64,11 +64,11 @@ public class Service implements Serializable {
         this.basePrice = basePrice;
     }
 
-    public int getDurationHours() {
+    public double getDurationHours() {
         return durationHours;
     }
 
-    public void setDurationHours(int durationHours) {
+    public void setDurationHours(double durationHours) {
         this.durationHours = durationHours;
     }
 

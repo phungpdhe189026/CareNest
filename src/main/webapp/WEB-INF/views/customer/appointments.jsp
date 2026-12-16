@@ -1,5 +1,6 @@
-﻿<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -111,7 +112,7 @@
                         <c:when test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">Đang quét Điều dưỡng</c:when>
                         <c:when test="${b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT'}">Chờ Điều dưỡng nhận lịch</c:when>
                         <c:when test="${b.bookingStatus == 'CONFIRMED'}">Đã có Điều dưỡng</c:when>
-                        <c:when test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">Điều dưỡng chờ xác nhận đến nơi</c:when>
+                        <c:when test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">${b.earlyCheckinRequest ? 'Điều dưỡng xin Check-in sớm' : 'Điều dưỡng chờ xác nhận đến nơi'}</c:when>
                         <c:when test="${b.bookingStatus == 'IN_PROGRESS'}">Đang chăm sóc (Đã Check-in)</c:when>
                         <c:when test="${b.bookingStatus == 'PENDING_FINAL_PAYMENT'}">Chờ khách thanh toán sau ca</c:when>
                         <c:when test="${b.bookingStatus == 'READY_TO_CHECKOUT'}">Đã thanh toán — Chờ Điều dưỡng Check-out</c:when>
@@ -120,6 +121,11 @@
                         <c:otherwise>${b.bookingStatus}</c:otherwise>
                       </c:choose>
                     </span>
+                    <c:if test="${b.earlyCheckedInMinutes != null && b.earlyCheckedInMinutes > 30}">
+                      <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800">
+                        <i class="fa-solid fa-clock-rotate-left mr-1"></i> Check-in sớm ${b.earlyCheckedInMinutes} phút (Khách đã xác nhận)
+                      </span>
+                    </c:if>
                     <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${b.paymentStatus == 'REFUND_REQUIRED' ? 'bg-rose-100 text-rose-800' : (b.paymentStatus == 'PAID' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700')}">
                       <c:choose>
                         <c:when test="${b.paymentStatus == 'PAID'}">${b.paymentMethod} - Đã thanh toán</c:when>
@@ -132,10 +138,39 @@
 
                   <h3 class="text-base font-bold text-slate-900">${b.serviceName}</h3>
                   <div class="text-sm text-slate-600 flex flex-wrap gap-x-5 gap-y-1">
-                    <span><i class="fa-regular fa-clock mr-1 text-slate-400"></i> ${b.startTime} - ${b.endTime}</span>
+                    <span>
+                      <i class="fa-regular fa-clock mr-1 text-slate-400"></i>
+                      <span class="text-slate-500">Lịch hẹn (dự kiến):</span>
+                      <strong class="font-semibold text-slate-800">
+                        <fmt:formatDate value="${b.startTimeTs}" pattern="dd/MM/yyyy  HH:mm"/> - <fmt:formatDate value="${b.endTimeTs}" pattern="HH:mm"/>
+                      </strong>
+                    </span>
                     <span><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i> ${b.pickupAddress}</span>
-                    <span class="font-semibold text-brand-700">${b.totalAmount} VNĐ</span>
+                    <span class="font-semibold text-brand-700"><fmt:formatNumber value="${b.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> VNĐ</span>
                   </div>
+
+                  <c:if test="${not empty b.checkinTimeTs}">
+                    <div class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs text-emerald-900">
+                      <span class="font-bold">
+                        <i class="fa-solid fa-stopwatch text-emerald-600 mr-1"></i>Thực tế chăm sóc:
+                        <fmt:formatDate value="${b.checkinTimeTs}" pattern="HH:mm dd/MM"/>
+                        <c:choose>
+                          <c:when test="${not empty b.checkoutTimeTs}">
+                            &ndash; <fmt:formatDate value="${b.checkoutTimeTs}" pattern="HH:mm dd/MM"/>
+                            <c:if test="${not empty b.actualDurationDisplay}">
+                              <span class="text-emerald-700 font-semibold">(${b.actualDurationDisplay})</span>
+                            </c:if>
+                          </c:when>
+                          <c:otherwise>
+                            &ndash; đang thực hiện
+                          </c:otherwise>
+                        </c:choose>
+                      </span>
+                      <c:if test="${not empty b.checkinMethodDisplay}">
+                        <span class="text-emerald-700">&bull; <c:out value="${b.checkinMethodDisplay}" /></span>
+                      </c:if>
+                    </div>
+                  </c:if>
 
                   <div class="mt-2 rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-1">
                     <div class="font-bold text-slate-900">Thông tin Điều dưỡng:</div>
@@ -158,8 +193,7 @@
                       </c:when>
                       <c:when test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">
                         <span class="text-amber-700 font-medium">
-                          <i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang quét tìm Điều dưỡng đang Online quanh điểm hẹn...
-                          <c:if test="${not empty b.searchExpiresAt}"> (Hạn quét: ${b.searchExpiresAt})</c:if>
+                          <i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang tìm người chăm sóc đang hoạt động gần bạn
                         </span>
                       </c:when>
                       <c:when test="${b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT'}">
@@ -177,20 +211,19 @@
                       <i class="fa-solid fa-circle-info mr-1"></i> <strong>Lý do hủy:</strong> <c:out value="${b.cancelReason}" />
                     </div>
                   </c:if>
+                  <c:if test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE' && b.earlyCheckinRequest}">
+                    <div class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                      <i class="fa-solid fa-clock mr-1"></i>
+                      Điều dưỡng xin <strong>Check-in SỚM (${b.earlyMinutes} phút trước giờ hẹn)</strong>.
+                      <c:if test="${b.crossDayEarlyRequest}">
+                        Khi bạn xác nhận, hệ thống sẽ chuyển ca này sang bắt đầu ngay bây giờ.
+                      </c:if>
+                      Chỉ bấm xác nhận nếu hai bên đã thỏa thuận.
+                    </div>
+                  </c:if>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
-                  <%-- Quét lại điều dưỡng (action=rescan) gửi POST tới BookingController (/customer/booking) --%>
-                  <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">
-                    <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
-                      <input type="hidden" name="action" value="rescan" />
-                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
-                      <button type="submit" class="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100 text-xs font-semibold transition">
-                        <i class="fa-solid fa-radar mr-1"></i> Quét lại ngay
-                      </button>
-                    </form>
-                  </c:if>
-
                   <c:if test="${b.bookingStatus == 'PENDING_PAYMENT'}">
                     <a href="${pageContext.request.contextPath}/payment/vnpay/create?bookingId=${b.bookingId}"
                        class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
@@ -347,13 +380,6 @@
           card.style.display = (s === 'CANCELLED' || s === 'CHECKIN_PENDING_OVERRIDE') ? '' : 'none';
         });
       }
-      document.querySelectorAll('#apptToastContainer > div').forEach(toast => {
-        toast.classList.add('pointer-events-auto', 'shadow-lg', 'transition-opacity', 'duration-500');
-        setTimeout(() => {
-          toast.classList.add('opacity-0');
-          setTimeout(() => toast.remove(), 500);
-        }, 4000);
-      });
     });
   </script>
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>

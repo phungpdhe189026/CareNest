@@ -95,7 +95,7 @@ public class ManagerServiceController extends HttpServlet {
             s.setServiceType(request.getParameter("serviceType"));
             s.setDescription(request.getParameter("description"));
             s.setBasePrice(new BigDecimal(request.getParameter("basePrice")));
-            s.setDurationHours(Integer.parseInt(request.getParameter("durationHours")));
+            s.setDurationHours(Double.parseDouble(request.getParameter("durationHours")));
             s.setTargetConditions(request.getParameter("targetConditions"));
             String feeStr = request.getParameter("lateCancelFeePct");
             s.setLateCancelFeePct(feeStr != null && !feeStr.isBlank() ? Integer.parseInt(feeStr) : 20);

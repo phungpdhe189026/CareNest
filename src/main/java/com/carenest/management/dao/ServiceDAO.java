@@ -76,7 +76,7 @@ public class ServiceDAO {
             ps.setString(2, s.getServiceType());
             ps.setString(3, s.getDescription());
             ps.setBigDecimal(4, s.getBasePrice());
-            ps.setInt(5, s.getDurationHours());
+            ps.setDouble(5, s.getDurationHours());
             ps.setString(6, s.getTargetConditions());
             ps.setInt(7, s.getLateCancelFeePct());
             ps.setBoolean(8, s.isActive());
@@ -100,7 +100,7 @@ public class ServiceDAO {
             ps.setString(2, s.getServiceType());
             ps.setString(3, s.getDescription());
             ps.setBigDecimal(4, s.getBasePrice());
-            ps.setInt(5, s.getDurationHours());
+            ps.setDouble(5, s.getDurationHours());
             ps.setString(6, s.getTargetConditions());
             ps.setInt(7, s.getLateCancelFeePct());
             ps.setBoolean(8, s.isActive());
@@ -148,7 +148,7 @@ public class ServiceDAO {
         s.setServiceType(rs.getString("service_type"));
         s.setDescription(rs.getString("description"));
         s.setBasePrice(rs.getBigDecimal("base_price"));
-        s.setDurationHours(rs.getInt("duration_hours"));
+        s.setDurationHours(rs.getDouble("duration_hours"));
         s.setTargetConditions(rs.getString("target_conditions"));
         s.setLateCancelFeePct(rs.getInt("late_cancel_fee_pct"));
         s.setActive(rs.getBoolean("is_active"));

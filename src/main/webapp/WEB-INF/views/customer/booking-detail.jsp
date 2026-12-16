@@ -50,7 +50,7 @@
           <div class="font-semibold text-slate-800 mt-1">
             <fmt:parseDate value="${booking.startTime}" pattern="yyyy-MM-dd'T'HH:mm" var="parsedStartTime" type="both"/>
             <fmt:parseDate value="${booking.endTime}" pattern="yyyy-MM-dd'T'HH:mm" var="parsedEndTime" type="both"/>
-            <fmt:formatDate value="${parsedStartTime}" pattern="HH:mm dd/MM/yyyy"/>
+            <fmt:formatDate value="${parsedStartTime}" pattern="dd/MM/yyyy  HH:mm"/>
             &ndash;
             <fmt:formatDate value="${parsedEndTime}" pattern="HH:mm"/>
           </div>

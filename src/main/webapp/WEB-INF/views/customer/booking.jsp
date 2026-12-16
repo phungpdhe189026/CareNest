@@ -1,5 +1,6 @@
 ﻿<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -16,54 +17,55 @@
     </div>
 
     <c:if test="${not empty error}">
-      <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
         <i class="fa-solid fa-circle-exclamation mr-1.5"></i> ${error}
       </div>
     </c:if>
     <c:if test="${param.cancelled == '1'}">
-      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 font-medium">
         Đã hủy yêu cầu đặt lịch.
       </div>
     </c:if>
     <c:if test="${param.confirmed == '1' || param.payment == 'success'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
         <i class="fa-solid fa-circle-check mr-1.5"></i> Đặt lịch thành công!
       </div>
     </c:if>
     <c:if test="${param.payment == 'failed'}">
-      <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
         Thanh toán VNPAY thất bại. Vui lòng thử lại hoặc chọn Thanh toán sau.
       </div>
     </c:if>
+
+    <div>
+      <label class="block text-sm font-semibold text-slate-700 mb-2">Hình thức đặt dịch vụ</label>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <label class="flex items-start gap-3 p-4 rounded-2xl border-2 border-brand-500 bg-brand-50/40 cursor-pointer transition bg-white" id="cardModeInstant">
+          <input type="radio" name="bookingModeRadio" value="INSTANT" checked onchange="toggleBookingMode()" class="mt-1 text-brand-600 focus:ring-brand-500" />
+          <div>
+            <div class="text-sm font-extrabold text-slate-900">
+              <i class="fa-solid fa-bolt text-amber-500 mr-1"></i> Đặt ngay (Quét tìm tức thì)
+            </div>
+            <div class="text-xs text-slate-600 mt-0.5">Hệ thống quét Điều dưỡng đang Online, gần nhất và không kẹt ca ngay lập tức.</div>
+          </div>
+        </label>
+        <label class="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 cursor-pointer hover:border-brand-400 transition bg-white" id="cardModeScheduled">
+          <input type="radio" name="bookingModeRadio" value="SCHEDULED" onchange="toggleBookingMode()" class="mt-1 text-brand-600 focus:ring-brand-500" />
+          <div>
+            <div class="text-sm font-extrabold text-slate-900">
+              <i class="fa-regular fa-calendar-check text-brand-600 mr-1"></i> Đặt trước (Theo lịch hẹn)
+            </div>
+            <div class="text-xs text-slate-600 mt-0.5">Đăng lịch lên Danh sách đơn để Điều dưỡng chủ động nhận; đến giờ chưa có người nhận sẽ tự động quét.</div>
+          </div>
+        </label>
+      </div>
+    </div>
 
     <%-- Gửi form tạo đơn (INSTANT hoặc SCHEDULED) lên BookingController qua POST /customer/booking --%>
     <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
           class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
       <input type="hidden" name="action" value="create" />
-
-      <div>
-        <label class="block text-sm font-semibold text-slate-700 mb-2">Hình thức đặt dịch vụ</label>
-        <div class="grid sm:grid-cols-2 gap-3">
-          <label class="flex items-start gap-3 p-4 rounded-2xl border-2 border-brand-500 bg-brand-50/40 cursor-pointer transition" id="cardModeInstant">
-            <input type="radio" name="bookingMode" value="INSTANT" checked onchange="toggleBookingMode()" class="mt-1 text-brand-600 focus:ring-brand-500" />
-            <div>
-              <div class="text-sm font-extrabold text-slate-900">
-                <i class="fa-solid fa-bolt text-amber-500 mr-1"></i> Đặt ngay (Quét tìm tức thì)
-              </div>
-              <div class="text-xs text-slate-600 mt-0.5">Hệ thống quét Điều dưỡng đang Online, gần nhất và không kẹt ca ngay lập tức.</div>
-            </div>
-          </label>
-          <label class="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 cursor-pointer hover:border-brand-400 transition" id="cardModeScheduled">
-            <input type="radio" name="bookingMode" value="SCHEDULED" onchange="toggleBookingMode()" class="mt-1 text-brand-600 focus:ring-brand-500" />
-            <div>
-              <div class="text-sm font-extrabold text-slate-900">
-                <i class="fa-regular fa-calendar-check text-brand-600 mr-1"></i> Đặt trước (Theo lịch hẹn)
-              </div>
-              <div class="text-xs text-slate-600 mt-0.5">Đăng lịch lên Danh sách đơn để Điều dưỡng chủ động nhận; đến giờ chưa có người nhận sẽ tự động quét.</div>
-            </div>
-          </label>
-        </div>
-      </div>
+      <input type="hidden" id="bookingModeHidden" name="bookingMode" value="INSTANT" />
 
       <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 grid sm:grid-cols-3 gap-4 text-sm">
         <div>
@@ -120,12 +122,10 @@
                 <div id="scheduledTimeWrapper" class="hidden">
                   <label class="block text-sm font-semibold text-slate-700 mb-1.5">Thời gian bắt đầu (Đặt trước)</label>
                   <div class="grid grid-cols-2 gap-2.5">
-                    <input type="date" id="startDateInput" onchange="updateHourOptions(); syncStartTime();"
+                    <input type="date" id="startDateInput" onchange="syncStartTime();"
                            class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
-                    <select id="startHourInput" onchange="syncStartTime()"
-                            class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
-                      <option value="">-- Chọn giờ --</option>
-                    </select>
+                    <input type="time" id="startClockInput" onchange="syncStartTime()"
+                           class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
                   </div>
                   <input type="hidden" id="startTimeHidden" name="startTime" />
                 </div>
@@ -155,7 +155,7 @@
               <option value="">-- Chọn dịch vụ --</option>
               <c:forEach var="s" items="${services}">
                 <option value="${s.serviceId}" data-type="${s.serviceType}" data-price="${s.basePrice}" data-duration="${s.durationHours}" data-desc="<c:out value='${s.description}'/>">
-                  ${s.serviceName} (${s.durationHours} giờ - ${s.basePrice} VNĐ)
+                  ${s.serviceName} (Dự kiến ~<c:choose><c:when test="${s.durationHours < 1}"><fmt:formatNumber value="${s.durationHours * 60}" maxFractionDigits="0" /> phút</c:when><c:otherwise><fmt:formatNumber value="${s.durationHours}" maxFractionDigits="2" /> giờ</c:otherwise></c:choose> - <fmt:formatNumber value="${s.basePrice}" type="number" groupingUsed="true" maxFractionDigits="0" /> VNĐ)
                 </option>
               </c:forEach>
             </select>
@@ -240,8 +240,11 @@
     })();
 
     function toggleBookingMode() {
-      const modeInput = document.querySelector('input[name="bookingMode"]:checked');
-      const isInstant = !modeInput || modeInput.value === 'INSTANT';
+      const modeInput = document.querySelector('input[name="bookingModeRadio"]:checked');
+      const modeVal = modeInput ? modeInput.value : 'INSTANT';
+      const hiddenMode = document.getElementById('bookingModeHidden');
+      if (hiddenMode) hiddenMode.value = modeVal;
+      const isInstant = modeVal === 'INSTANT';
       const schedWrap = document.getElementById('scheduledTimeWrapper');
       const instantHint = document.getElementById('instantTimeHint');
       const dateInput = document.getElementById('startDateInput');
@@ -284,7 +287,7 @@
         const hh = String(h).padStart(2, '0');
         const opt = document.createElement('option');
         opt.value = hh;
-        opt.textContent = hh + ':00';
+        opt.textContent = hh + ' giờ';
         hourSelect.appendChild(opt);
       }
       if (prevVal && Array.from(hourSelect.options).some(o => o.value === prevVal)) {
@@ -297,8 +300,8 @@
 
     function syncStartTime() {
       const dateVal = document.getElementById('startDateInput').value;
-      const hourVal = document.getElementById('startHourInput').value;
-      document.getElementById('startTimeHidden').value = (dateVal && hourVal) ? (dateVal + 'T' + hourVal + ':00') : '';
+      const clockVal = document.getElementById('startClockInput')?.value || '';
+      document.getElementById('startTimeHidden').value = (dateVal && clockVal) ? (dateVal + 'T' + clockVal) : '';
     }
 
     function updateBookingSummary() {
@@ -327,9 +330,10 @@
         });
       }
       const price = Number(opt.dataset.price || 0);
-      const duration = opt.dataset.duration || '0';
+      const duration = Number(opt.dataset.duration || 0);
+      const durationLabel = duration < 1 ? (Math.round(duration * 60) + ' phút') : (duration + ' giờ');
       totalEl.textContent = price.toLocaleString('vi-VN') + ' VNĐ';
-      durEl.textContent = 'Thời lượng ca: ' + duration + ' giờ';
+      durEl.textContent = 'Thời lượng dự kiến: ~' + durationLabel + ' (linh hoạt theo thực tế hoàn thành)';
     }
 
     function filterServices() {

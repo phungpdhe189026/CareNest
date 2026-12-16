@@ -33,7 +33,7 @@
 
     <!-- Thông báo -->
     <c:if test="${param.toggled == '1'}">
-      <div class="rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3 text-sm text-brand-800 font-medium flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3 text-sm text-brand-800 font-medium flex items-center gap-2">
         <i class="fa-solid fa-sliders"></i>
         <span>Đã cập nhật trạng thái sẵn sàng nhận ca của nhân viên.</span>
       </div>
@@ -209,7 +209,7 @@
                   <th class="px-6 py-3.5">Nhân viên (Caregiver)</th>
                   <th class="px-6 py-3.5">Mã ca &amp; Dịch vụ</th>
                   <th class="px-6 py-3.5">Người cao tuổi &amp; Địa điểm</th>
-                  <th class="px-6 py-3.5">Thời gian &amp; Check-in</th>
+                  <th class="px-6 py-3.5">Lịch hẹn &amp; Thực tế EVV</th>
                   <th class="px-6 py-3.5">Trạng thái ca</th>
                 </tr>
               </thead>
@@ -243,15 +243,30 @@
 
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="text-xs font-semibold text-slate-800">
-                        <fmt:formatDate value="${s.startTime}" pattern="HH:mm dd/MM/yyyy" />
+                        <span class="text-slate-500 font-normal">Dự kiến:</span>
+                        <fmt:formatDate value="${s.startTime}" pattern="dd/MM/yyyy  HH:mm" />
                         &ndash;
                         <fmt:formatDate value="${s.endTime}" pattern="HH:mm" />
                       </div>
                       <c:if test="${not empty s.checkinTime}">
                         <div class="text-[11px] text-emerald-700 font-semibold mt-1">
                           <i class="fa-solid fa-right-to-bracket mr-1"></i>
-                          Check-in: <fmt:formatDate value="${s.checkinTime}" pattern="HH:mm dd/MM" />
-                          <c:if test="${not empty s.checkinMethod}">(${s.checkinMethod})</c:if>
+                          In: <fmt:formatDate value="${s.checkinTime}" pattern="HH:mm dd/MM" />
+                          <c:choose>
+                            <c:when test="${not empty s.checkoutTime}">
+                              &ndash; Out: <fmt:formatDate value="${s.checkoutTime}" pattern="HH:mm dd/MM" />
+                              <c:if test="${not empty s.actualDurationDisplay}">(${s.actualDurationDisplay})</c:if>
+                            </c:when>
+                            <c:otherwise>
+                              (đang làm)
+                            </c:otherwise>
+                          </c:choose>
+                        </div>
+                        <div class="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <c:if test="${not empty s.checkinMethodDisplay}"><span><c:out value="${s.checkinMethodDisplay}" /></span></c:if>
+                          <c:if test="${s.earlyCheckedInMinutes > 30}">
+                            <span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold">Sớm ${s.earlyCheckedInMinutes}p</span>
+                          </c:if>
                         </div>
                       </c:if>
                     </td>
