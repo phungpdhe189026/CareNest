@@ -27,25 +27,25 @@
 
     <!-- Thông báo thao tác -->
     <c:if test="${param.assigned == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800 flex items-center gap-2">
         <i class="fa-solid fa-circle-check"></i>
         <span>Đã điều phối / thay thế điều dưỡng thành công và gửi thông báo tới các bên liên quan!</span>
       </div>
     </c:if>
     <c:if test="${param.unassigned == '1'}">
-      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-medium text-amber-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-medium text-amber-800 flex items-center gap-2">
         <i class="fa-solid fa-rotate-left"></i>
         <span>Đã thu hồi phân công ca và đưa đơn quay lại chợ đơn chờ nhận!</span>
       </div>
     </c:if>
     <c:if test="${param.unlocked == '1'}">
-      <div class="rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3 text-sm font-medium text-brand-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3 text-sm font-medium text-brand-800 flex items-center gap-2">
         <i class="fa-solid fa-lock-open"></i>
         <span>Đã xóa bản ghi loại trừ — điều dưỡng có thể được gán lại vào đơn này.</span>
       </div>
     </c:if>
     <c:if test="${not empty param.error}">
-      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800 flex items-center gap-2">
         <i class="fa-solid fa-triangle-exclamation"></i>
         <span><c:out value="${param.error}" /></span>
       </div>

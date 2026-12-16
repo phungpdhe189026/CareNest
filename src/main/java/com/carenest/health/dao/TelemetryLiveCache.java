@@ -1,6 +1,10 @@
 package com.carenest.health.dao;
 
+import com.carenest.health.dto.EffectiveVitalThresholdsDTO;
+import com.carenest.health.dto.SosAlertViewDTO;
 import com.carenest.health.dto.TelemetryReadingDTO;
+import com.carenest.health.service.VitalThresholdPolicy;
+import com.carenest.management.dto.HealthMonitoringConfigDTO;
 import java.sql.Timestamp;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -21,7 +25,11 @@ public final class TelemetryLiveCache {
 
     public static final long DB_PERSIST_INTERVAL_MS = 30_000L;
     public static final int MAX_RECENT_SAMPLES = 20;
+    public static final int MODERATE_ABNORMAL_TRIGGER_SAMPLES = 3;
+    public static final int CRITICAL_ABNORMAL_TRIGGER_SAMPLES = 2;
+    public static final int RECOVERY_SAFE_SAMPLES = 6;
     private static final long ONLINE_WINDOW_MS = 60_000L;
+    private static final long STREAK_MAX_GAP_MS = 30_000L;
 
     private static final ConcurrentHashMap<Integer, Bucket> BUCKETS = new ConcurrentHashMap<>();
 
@@ -39,9 +47,101 @@ public final class TelemetryLiveCache {
         }
     }
 
+    public static boolean isAbnormalVital(int heartRate, Integer spo2, HealthMonitoringConfigDTO rules) {
+        return isAbnormalVital(heartRate, spo2, VitalThresholdPolicy.fromSystemRules(rules));
+    }
+
+    public static boolean isAbnormalVital(int heartRate, Integer spo2, EffectiveVitalThresholdsDTO thresholds) {
+        EffectiveVitalThresholdsDTO t = thresholds != null
+                ? thresholds : VitalThresholdPolicy.fromSystemRules(null);
+        boolean critical = isCriticalVital(heartRate, spo2);
+        boolean lowSpo2 = spo2 != null && spo2 > 0 && spo2 < t.getMinSpo2();
+        boolean abnormalHr = heartRate > 0
+                && (heartRate < t.getMinHeartRate() || heartRate > t.getEffectiveMaxHeartRate());
+        return critical || lowSpo2 || abnormalHr;
+    }
+
+    public static boolean isCriticalVital(int heartRate, Integer spo2) {
+        boolean criticalSpo2 = spo2 != null && spo2 > 0 && spo2 < VitalThresholdPolicy.CRITICAL_MIN_SPO2;
+        boolean criticalHr = heartRate > 0
+                && (heartRate < VitalThresholdPolicy.CRITICAL_MIN_HR || heartRate > VitalThresholdPolicy.CRITICAL_MAX_HR);
+        return criticalSpo2 || criticalHr;
+    }
+
+    public static int safeRecoveryMinHr(HealthMonitoringConfigDTO rules) {
+        return VitalThresholdPolicy.fromSystemRules(rules).getSafeRecoveryMinHr();
+    }
+
+    public static int safeRecoveryMaxHr(HealthMonitoringConfigDTO rules) {
+        return VitalThresholdPolicy.fromSystemRules(rules).getSafeRecoveryMaxHr();
+    }
+
+    public static boolean isSafeRecoveryVital(int heartRate, Integer spo2, HealthMonitoringConfigDTO rules) {
+        return isSafeRecoveryVital(heartRate, spo2, VitalThresholdPolicy.fromSystemRules(rules));
+    }
+
+    public static boolean isSafeRecoveryVital(int heartRate, Integer spo2, EffectiveVitalThresholdsDTO thresholds) {
+        if (heartRate <= 0) {
+            return false;
+        }
+        EffectiveVitalThresholdsDTO t = thresholds != null
+                ? thresholds : VitalThresholdPolicy.fromSystemRules(null);
+        boolean hrSafe = heartRate >= t.getSafeRecoveryMinHr() && heartRate <= t.getSafeRecoveryMaxHr();
+        boolean spo2Safe = spo2 == null || spo2 <= 0 || spo2 >= t.getSafeRecoveryMinSpo2();
+        return hrSafe && spo2Safe;
+    }
+
+    public static boolean isEligibleForAutoResolve(SosAlertViewDTO alert) {
+        return alert != null
+                && "SMARTWATCH_HR".equals(alert.getAlertSource())
+                && ("WAITING_ELDERLY".equals(alert.getStatus()) || "ESCALATED_FAMILY".equals(alert.getStatus()));
+    }
+
+    public static int previewAbnormalStreak(int recipientId, boolean abnormal, long nowMs) {
+        if (!abnormal) {
+            return 0;
+        }
+        Bucket bucket = BUCKETS.get(recipientId);
+        if (bucket == null) {
+            return 1;
+        }
+        synchronized (bucket) {
+            if (bucket.lastStreakSampleAtMs == 0L || (nowMs - bucket.lastStreakSampleAtMs) > STREAK_MAX_GAP_MS) {
+                return 1;
+            }
+            return bucket.consecutiveAbnormalCount + 1;
+        }
+    }
+
+    public static int previewRecoveryStreak(int recipientId, SosAlertViewDTO activeAlert,
+                                            boolean safeRecovery, long nowMs) {
+        if (!safeRecovery || !isEligibleForAutoResolve(activeAlert)) {
+            return 0;
+        }
+        Bucket bucket = BUCKETS.get(recipientId);
+        if (bucket == null) {
+            return 1;
+        }
+        synchronized (bucket) {
+            if (bucket.recoveryAlertId != activeAlert.getAlertId()
+                    || bucket.lastStreakSampleAtMs == 0L
+                    || (nowMs - bucket.lastStreakSampleAtMs) > STREAK_MAX_GAP_MS) {
+                return 1;
+            }
+            return bucket.consecutiveSafeRecoveryCount + 1;
+        }
+    }
+
     public static void recordSample(int recipientId, String deviceCode, int heartRate, Integer spo2,
                                     long nowMs, int telemetryId, boolean persistedToDb) {
+        recordSample(recipientId, deviceCode, heartRate, spo2, nowMs, telemetryId, persistedToDb, false, null, false);
+    }
+
+    public static void recordSample(int recipientId, String deviceCode, int heartRate, Integer spo2,
+                                    long nowMs, int telemetryId, boolean persistedToDb,
+                                    boolean abnormal, SosAlertViewDTO activeAlert, boolean safeRecovery) {
         if (heartRate <= 0) {
+            resetAlertStreaks(recipientId);
             return;
         }
         Bucket bucket = BUCKETS.computeIfAbsent(recipientId, k -> new Bucket());
@@ -54,6 +154,10 @@ public final class TelemetryLiveCache {
         sample.setRecordedAt(new Timestamp(nowMs));
 
         synchronized (bucket) {
+            boolean contiguous = bucket.lastStreakSampleAtMs != 0L
+                    && (nowMs - bucket.lastStreakSampleAtMs) <= STREAK_MAX_GAP_MS;
+            bucket.lastStreakSampleAtMs = nowMs;
+
             bucket.samples.addFirst(sample);
             while (bucket.samples.size() > MAX_RECENT_SAMPLES) {
                 bucket.samples.removeLast();
@@ -61,6 +165,38 @@ public final class TelemetryLiveCache {
             if (persistedToDb) {
                 bucket.lastDbPersistedAtMs = nowMs;
             }
+
+            if (activeAlert != null) {
+                bucket.consecutiveAbnormalCount = 0;
+                if (isEligibleForAutoResolve(activeAlert) && safeRecovery) {
+                    int alertId = activeAlert.getAlertId();
+                    bucket.consecutiveSafeRecoveryCount = (contiguous && bucket.recoveryAlertId == alertId)
+                            ? bucket.consecutiveSafeRecoveryCount + 1
+                            : 1;
+                    bucket.recoveryAlertId = alertId;
+                } else {
+                    bucket.recoveryAlertId = activeAlert.getAlertId();
+                    bucket.consecutiveSafeRecoveryCount = 0;
+                }
+            } else {
+                bucket.recoveryAlertId = 0;
+                bucket.consecutiveSafeRecoveryCount = 0;
+                bucket.consecutiveAbnormalCount = abnormal
+                        ? (contiguous ? bucket.consecutiveAbnormalCount + 1 : 1)
+                        : 0;
+            }
+        }
+    }
+
+    public static void resetAlertStreaks(int recipientId) {
+        Bucket bucket = BUCKETS.get(recipientId);
+        if (bucket == null) {
+            return;
+        }
+        synchronized (bucket) {
+            bucket.consecutiveAbnormalCount = 0;
+            bucket.recoveryAlertId = 0;
+            bucket.consecutiveSafeRecoveryCount = 0;
         }
     }
 
@@ -130,5 +266,9 @@ public final class TelemetryLiveCache {
     private static final class Bucket {
         final Deque<TelemetryReadingDTO> samples = new ArrayDeque<>();
         long lastDbPersistedAtMs;
+        long lastStreakSampleAtMs;
+        int consecutiveAbnormalCount;
+        int recoveryAlertId;
+        int consecutiveSafeRecoveryCount;
     }
 }

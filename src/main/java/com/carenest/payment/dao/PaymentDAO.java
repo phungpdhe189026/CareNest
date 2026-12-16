@@ -37,53 +37,61 @@ public class PaymentDAO {
         return -1;
     }
 
-    public int getBookingIdByTxnRef(String txnRef) throws SQLException {
-        String sql = "SELECT booking_id FROM Payments WHERE gateway_txn_ref = ? ORDER BY payment_id DESC LIMIT 1";
+    public Payment getVnpayPayment(String txnRef) throws SQLException {
+        String sql = "SELECT booking_id, amount, status FROM Payments WHERE gateway_txn_ref = ? "
+                + "AND channel = 'VNPAY' ORDER BY payment_id DESC LIMIT 1";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, txnRef);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return rs.getInt("booking_id");
+                    Payment payment = new Payment();
+                    payment.setBookingId(rs.getInt("booking_id"));
+                    payment.setAmount(rs.getBigDecimal("amount"));
+                    payment.setStatus(rs.getString("status"));
+                    payment.setGatewayTxnRef(txnRef);
+                    return payment;
                 }
             }
         }
-        return -1;
+        return null;
     }
 
-    public void markPaymentSuccess(String txnRef, int bookingId, BigDecimal amount, String newBookingStatus)
+    /** A return and an IPN can race. Only the first pending payment may credit the unpaid booking. */
+    public boolean markPaymentSuccess(String txnRef, int bookingId, BigDecimal amount, String expectedStatus,
+                                      String newBookingStatus, LocalDateTime searchExpiresAt)
             throws SQLException {
-        markPaymentSuccess(txnRef, bookingId, amount, newBookingStatus, null);
-    }
-
-    public void markPaymentSuccess(String txnRef, int bookingId, BigDecimal amount,
-                                   String newBookingStatus, LocalDateTime searchExpiresAt)
-            throws SQLException {
-        String updatePayment = "UPDATE Payments SET status = 'SUCCESS', paid_at = NOW() WHERE gateway_txn_ref = ?";
-        String updateBooking = searchExpiresAt != null
-                ? "UPDATE Bookings SET payment_status = 'PAID', gateway_paid = gateway_paid + ?, "
-                    + "booking_status = ?, search_expires_at = ? WHERE booking_id = ?"
-                : "UPDATE Bookings SET payment_status = 'PAID', gateway_paid = gateway_paid + ?, "
-                    + "booking_status = ? WHERE booking_id = ?";
+        String updatePayment = "UPDATE Payments SET status = 'SUCCESS', paid_at = NOW() "
+                + "WHERE gateway_txn_ref = ? AND booking_id = ? AND amount = ? AND status = 'PENDING'";
+        String updateBooking = "UPDATE Bookings SET payment_status = 'PAID', gateway_paid = gateway_paid + ?, "
+                + "booking_status = ?, search_expires_at = COALESCE(?, search_expires_at) "
+                + "WHERE booking_id = ? AND booking_status = ? AND total_amount = ? AND payment_status = 'UNPAID'";
         try (Connection conn = DbContext.getConnection()) {
             conn.setAutoCommit(false);
             try {
                 try (PreparedStatement ps1 = conn.prepareStatement(updatePayment)) {
                     ps1.setString(1, txnRef);
-                    ps1.executeUpdate();
+                    ps1.setInt(2, bookingId);
+                    ps1.setBigDecimal(3, amount);
+                    if (ps1.executeUpdate() != 1) {
+                        conn.rollback();
+                        return false;
+                    }
                 }
                 try (PreparedStatement ps2 = conn.prepareStatement(updateBooking)) {
                     ps2.setBigDecimal(1, amount);
                     ps2.setString(2, newBookingStatus);
-                    if (searchExpiresAt != null) {
-                        ps2.setTimestamp(3, Timestamp.valueOf(searchExpiresAt));
-                        ps2.setInt(4, bookingId);
-                    } else {
-                        ps2.setInt(3, bookingId);
+                    ps2.setTimestamp(3, searchExpiresAt == null ? null : Timestamp.valueOf(searchExpiresAt));
+                    ps2.setInt(4, bookingId);
+                    ps2.setString(5, expectedStatus);
+                    ps2.setBigDecimal(6, amount);
+                    if (ps2.executeUpdate() != 1) {
+                        conn.rollback();
+                        return false;
                     }
-                    ps2.executeUpdate();
                 }
                 conn.commit();
+                return true;
             } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;
@@ -94,7 +102,8 @@ public class PaymentDAO {
     }
 
     public void markPaymentFailed(String txnRef) throws SQLException {
-        String sql = "UPDATE Payments SET status = 'FAILED' WHERE gateway_txn_ref = ?";
+        String sql = "UPDATE Payments SET status = 'FAILED' WHERE gateway_txn_ref = ? "
+                + "AND channel = 'VNPAY' AND status = 'PENDING'";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, txnRef);

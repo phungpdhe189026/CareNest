@@ -1,5 +1,6 @@
 package com.carenest.shift.dto;
 
+import com.carenest.common.util.ShiftTimeUtil;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 
@@ -16,6 +17,9 @@ public class CaregiverShiftDTO {
     private String serviceName;
     private Timestamp startTime;
     private Timestamp endTime;
+    private Timestamp checkinTime;
+    private String checkinMethod;
+    private Timestamp checkoutTime;
     private Timestamp searchExpiresAt;
     private String pickupAddress;
     private Double pickupLat;
@@ -100,6 +104,42 @@ public class CaregiverShiftDTO {
 
     public void setEndTime(Timestamp endTime) {
         this.endTime = endTime;
+    }
+
+    public Timestamp getCheckinTime() {
+        return checkinTime;
+    }
+
+    public void setCheckinTime(Timestamp checkinTime) {
+        this.checkinTime = checkinTime;
+    }
+
+    public String getCheckinMethod() {
+        return checkinMethod;
+    }
+
+    public void setCheckinMethod(String checkinMethod) {
+        this.checkinMethod = checkinMethod;
+    }
+
+    public Timestamp getCheckoutTime() {
+        return checkoutTime;
+    }
+
+    public void setCheckoutTime(Timestamp checkoutTime) {
+        this.checkoutTime = checkoutTime;
+    }
+
+    public long getEarlyCheckedInMinutes() {
+        return ShiftTimeUtil.computeEarlyMinutes(startTime, checkinTime, ShiftTimeUtil.DEFAULT_EARLY_LEAD_MINUTES);
+    }
+
+    public String getActualDurationDisplay() {
+        return ShiftTimeUtil.formatDuration(checkinTime, checkoutTime);
+    }
+
+    public String getCheckinMethodDisplay() {
+        return ShiftTimeUtil.formatCheckinMethod(checkinMethod);
     }
 
     public Timestamp getSearchExpiresAt() {

@@ -13,11 +13,11 @@
       <p class="text-sm text-slate-500 mt-1">Gửi lời mời đến người cao tuổi. Họ chủ động chấp nhận hoặc từ chối việc chia sẻ hồ sơ chăm sóc.</p>
     </div>
 
-    <c:if test="${param.result == 'sent'}"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Đã gửi lời mời. Người thân cần đăng nhập để chấp nhận.</div></c:if>
-    <c:if test="${param.result == 'invalidPhone'}"><div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Số điện thoại chưa đúng định dạng.</div></c:if>
-    <c:if test="${param.result == 'notFound'}"><div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Không tìm thấy tài khoản người cao tuổi đang hoạt động với số này.</div></c:if>
-    <c:if test="${param.result == 'alreadyLinked'}"><div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Hồ sơ người cao tuổi đã được chia sẻ với một tài khoản người thân.</div></c:if>
-    <c:if test="${param.result == 'duplicate'}"><div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Bạn đã có lời mời đang chờ đến số điện thoại này.</div></c:if>
+    <c:if test="${param.result == 'sent'}"><div data-auto-dismiss="5000" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Đã gửi lời mời. Người thân cần đăng nhập để chấp nhận.</div></c:if>
+    <c:if test="${param.result == 'invalidPhone'}"><div data-auto-dismiss="5000" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Số điện thoại chưa đúng định dạng.</div></c:if>
+    <c:if test="${param.result == 'notFound'}"><div data-auto-dismiss="5000" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Không tìm thấy tài khoản người cao tuổi đang hoạt động với số này.</div></c:if>
+    <c:if test="${param.result == 'alreadyLinked'}"><div data-auto-dismiss="5000" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Hồ sơ người cao tuổi đã được chia sẻ với một tài khoản người thân.</div></c:if>
+    <c:if test="${param.result == 'duplicate'}"><div data-auto-dismiss="5000" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Bạn đã có lời mời đang chờ đến số điện thoại này.</div></c:if>
 
     <div class="grid gap-5 lg:grid-cols-2 lg:items-start">
     <section class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-sm">

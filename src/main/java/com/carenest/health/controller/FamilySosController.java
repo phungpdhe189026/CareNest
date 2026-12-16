@@ -5,6 +5,7 @@ import com.carenest.common.util.JsonUtil;
 import com.carenest.health.dto.SmartwatchOverviewDTO;
 import com.carenest.health.dto.SosAlertViewDTO;
 import com.carenest.health.service.TelemetrySosService;
+import com.carenest.health.service.VitalThresholdPolicy;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -75,6 +76,22 @@ public class FamilySosController extends HttpServlet {
                 response.sendRedirect(redirectBase + ("ok".equals(res) ? "?msg=bound" : "?err=" + res));
                 return;
             }
+            if ("update_thresholds".equals(action)) {
+                int recipientId = parseIntOrZero(request.getParameter("recipientId"));
+                boolean resetDefault = "reset_default".equals(request.getParameter("thresholdMode"));
+                String profile = resetDefault ? VitalThresholdPolicy.PROFILE_DEFAULT : request.getParameter("vitalProfile");
+                Integer minHr = resetDefault ? null : VitalThresholdPolicy.parseNullableInt(request.getParameter("customMinHr"));
+                Integer maxHr = resetDefault ? null : VitalThresholdPolicy.parseNullableInt(request.getParameter("customMaxHr"));
+                Integer minSpo2 = resetDefault ? null : VitalThresholdPolicy.parseNullableInt(request.getParameter("customMinSpo2"));
+                boolean monitor = isChecked(request.getParameter("safetyMonitoringEnabled"));
+                boolean activeMode = isChecked(request.getParameter("activeMode"));
+                String res = recipientId > 0
+                        ? service.updateVitalThresholdsForFamily(
+                                recipientId, user.getUserId(), profile, minHr, maxHr, minSpo2, monitor, activeMode)
+                        : "not_found";
+                response.sendRedirect(redirectBase + ("ok".equals(res) ? "?msg=thresholds_saved" : "?err=" + res));
+                return;
+            }
             if ("trigger_sos".equals(action)) {
                 int recipientId = parseIntOrZero(request.getParameter("recipientId"));
                 SosAlertViewDTO created = recipientId > 0
@@ -83,18 +100,11 @@ public class FamilySosController extends HttpServlet {
                 response.sendRedirect(redirectBase + (created != null ? "?msg=sos_sent" : "?err=not_found"));
                 return;
             }
-            if ("resolve".equals(action) || "escalate_staff".equals(action)) {
+            if ("resolve".equals(action)) {
                 int alertId = parseIntOrZero(request.getParameter("alertId"));
                 String note = request.getParameter("resolutionNote");
-                boolean escalate = "escalate_staff".equals(action);
-                String res = alertId > 0
-                        ? service.respondByFamily(alertId, user.getUserId(), escalate, note)
-                        : "not_found";
-                if ("resolved".equals(res) || "escalated_staff".equals(res)) {
-                    response.sendRedirect(redirectBase + "?msg=" + res);
-                } else {
-                    response.sendRedirect(redirectBase + "?err=not_found");
-                }
+                boolean resolved = alertId > 0 && service.resolveAlertByFamily(alertId, user.getUserId(), note);
+                response.sendRedirect(redirectBase + (resolved ? "?msg=resolved" : "?err=not_found"));
                 return;
             }
             response.sendRedirect(redirectBase);

@@ -2,6 +2,7 @@ package com.carenest.shift.dao;
 
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.DbContext;
+import com.carenest.common.entity.Caregiver;
 import com.carenest.common.entity.PostShiftReport;
 import com.carenest.common.entity.Review;
 import com.carenest.common.util.GeoUtil;
@@ -39,6 +40,17 @@ public class ShiftDAO {
             ps.setInt(1, caregiverId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() && rs.getBoolean("is_online");
+            }
+        }
+    }
+
+    public String getCaregiverContractType(int caregiverId) throws SQLException {
+        String sql = "SELECT contract_type FROM Caregivers WHERE caregiver_id = ?";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString("contract_type") : null;
             }
         }
     }
@@ -134,7 +146,8 @@ public class ShiftDAO {
                 + "CASE WHEN bec.caregiver_id IS NOT NULL THEN 'CANCELLED' ELSE b.booking_status END AS booking_status, "
                 + "COALESCE(bec.cancel_reason, b.cancel_reason) AS cancel_reason, "
                 + "b.payment_method, b.payment_status, "
-                + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.pickup_lat, b.pickup_lng, "
+                + "b.start_time, b.end_time, b.checkin_time, b.checkin_method, b.checkout_time, "
+                + "b.search_expires_at, b.pickup_address, b.pickup_lat, b.pickup_lng, "
                 + "b.total_amount, b.caregiver_payout, "
                 + "s.service_name, r.full_name AS recipient_name, r.gender AS recipient_gender, "
                 + "TIMESTAMPDIFF(YEAR, r.dob, CURDATE()) AS recipient_age, "
@@ -145,7 +158,8 @@ public class ShiftDAO {
                 + "JOIN Services s ON b.service_id = s.service_id "
                 + "LEFT JOIN BookingExcludedCaregivers bec ON b.booking_id = bec.booking_id AND bec.caregiver_id = ? "
                 + "WHERE (b.caregiver_id = ? OR bec.caregiver_id IS NOT NULL) "
-                + "ORDER BY b.start_time ASC";
+                + "ORDER BY b.start_time ASC, COALESCE(b.checkin_time, b.start_time) ASC, b.booking_id ASC";
+        boolean canViewHealthProfile = Caregiver.isLaborContract(getCaregiverContractType(caregiverId));
         List<CaregiverShiftDTO> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -154,7 +168,14 @@ public class ShiftDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     CaregiverShiftDTO dto = mapShiftDto(rs);
+                    dto.setCheckinTime(rs.getTimestamp("checkin_time"));
+                    dto.setCheckinMethod(rs.getString("checkin_method"));
+                    dto.setCheckoutTime(rs.getTimestamp("checkout_time"));
                     dto.setHasReport(rs.getBoolean("has_report"));
+                    if (!canViewHealthProfile) {
+                        dto.setChronicConditions(null);
+                        dto.setHealthNotes(null);
+                    }
                     list.add(dto);
                 }
             }

@@ -7,22 +7,24 @@
 <head>
   <%@ include file="/WEB-INF/jspf/head.jspf" %>
   <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff-management.css" />
+  <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/device-orders.css?v=20261216-2" />
   <style>html { scrollbar-gutter: stable; }</style>
 </head>
-<body class="min-h-screen flex flex-col bg-slate-50 staff-management ${sessionScope.easyMode ? 'easy-mode' : ''}">
+<body class="device-page staff-management ${sessionScope.easyMode ? 'easy-mode' : ''}">
 <%@ include file="/WEB-INF/jspf/navbar.jspf" %>
 <c:set var="filtered" value="${not empty search or not empty statusFilter}" />
 <c:set var="creating" value="${param.mode == 'create' or (param.action == 'import' and not empty deviceError)}" />
-<c:url var="baseUrl" value="/staff/devices" />
-<c:url var="listUrl" value="/staff/devices">
+<c:url var="baseUrl" value="/manager/devices" />
+<fmt:setLocale value="vi_VN" />
+<c:url var="listUrl" value="/manager/devices">
   <c:param name="q" value="${search}" />
   <c:param name="status" value="${statusFilter}" />
 </c:url>
-<main class="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-  <div class="flex flex-wrap items-center justify-between gap-4">
+<main class="device-main device-inventory">
+  <div class="device-heading">
     <div>
-      <h1 class="text-2xl font-extrabold text-slate-900">Kho thiết bị</h1>
-      <p class="text-sm text-slate-500">Nhập kho và theo dõi trạng thái từng thiết bị.</p>
+      <h1 class="text-2xl font-extrabold text-slate-900">Quản lý kho thiết bị</h1>
+      <p class="text-sm text-slate-500">Quản lý thông tin thiết bị, số lượng tồn kho và nhập thiết bị mới.</p>
     </div>
     <div class="flex flex-wrap items-center gap-3">
       <div class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 shadow-sm">
@@ -40,7 +42,7 @@
     <dl class="staff-stats">
       <div class="staff-stat"><dt>Tổng thiết bị</dt><dd>${listTotal}</dd></div>
       <div class="staff-stat staff-stat-active"><dt>Có sẵn</dt><dd>${counts.getOrDefault('AVAILABLE', 0)}</dd></div>
-      <div class="staff-stat border-amber-200 bg-amber-50 text-amber-800"><dt>Đã giữ</dt><dd>${counts.getOrDefault('RESERVED', 0)}</dd></div>
+      <div class="staff-stat staff-stat-reserved"><dt>Đã giữ</dt><dd>${counts.getOrDefault('RESERVED', 0)}</dd></div>
       <div class="staff-stat"><dt>Đã bán</dt><dd>${counts.getOrDefault('SOLD', 0)}</dd></div>
     </dl>
   </section>
@@ -63,7 +65,7 @@
       <label for="deviceStatus" class="sr-only">Trạng thái thiết bị</label>
       <select id="deviceStatus" name="status" class="staff-select">
         <option value="">Tất cả trạng thái</option>
-        <c:forTokens items="AVAILABLE,RESERVED,SOLD" delims="," var="state">
+        <c:forTokens items="AVAILABLE,RESERVED,SOLD,MAINTENANCE,DAMAGED,RETIRED" delims="," var="state">
           <option value="${state}" ${state == statusFilter ? 'selected' : ''}>${stockLabels[state]}</option>
         </c:forTokens>
       </select>
