@@ -45,6 +45,7 @@
     <div id="catalog-tab-categories" class="${showServicesTab ? 'hidden' : ''} space-y-6">
       <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
         <h2 class="text-lg font-bold text-slate-900">Danh mục dịch vụ</h2>
+        <%-- Gửi form tạo/sửa/xóa danh mục và dịch vụ lên ManagerServiceController qua POST /manager/services --%>
         <form action="${pageContext.request.contextPath}/manager/services" method="POST" class="flex flex-wrap gap-3 items-end">
           <input type="hidden" name="action" value="create_category" />
           <div class="flex-1 min-w-[240px]">

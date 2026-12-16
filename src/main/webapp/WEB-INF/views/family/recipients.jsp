@@ -20,14 +20,14 @@
     </div>
 
     <c:if test="${param.result == 'created' || param.result == 'updated' || param.result == 'deleted'}">
-      <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-800">
+      <div data-auto-dismiss="5000" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-800">
         <c:choose><c:when test="${param.result == 'created'}">Đã thêm hồ sơ người phụ thuộc.</c:when>
           <c:when test="${param.result == 'updated'}">Đã cập nhật hồ sơ.</c:when><c:otherwise>Đã xóa hồ sơ.</c:otherwise></c:choose>
       </div>
     </c:if>
-    <c:if test="${param.result == 'inUse'}"><div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">Không thể xóa hồ sơ đã có lịch hẹn hoặc cảnh báo SOS.</div></c:if>
-    <c:if test="${param.result == 'invalid'}"><div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800">Thông tin chưa hợp lệ. Hãy kiểm tra các trường bắt buộc, số điện thoại và tọa độ.</div></c:if>
-    <c:if test="${param.result == 'notFound'}"><div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800">Không tìm thấy hồ sơ người phụ thuộc.</div></c:if>
+    <c:if test="${param.result == 'inUse'}"><div data-auto-dismiss="5000" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">Không thể xóa hồ sơ đã có lịch hẹn hoặc cảnh báo SOS.</div></c:if>
+    <c:if test="${param.result == 'invalid'}"><div data-auto-dismiss="5000" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800">Thông tin chưa hợp lệ. Hãy kiểm tra các trường bắt buộc, số điện thoại và tọa độ.</div></c:if>
+    <c:if test="${param.result == 'notFound'}"><div data-auto-dismiss="5000" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800">Không tìm thấy hồ sơ người phụ thuộc.</div></c:if>
 
     <c:if test="${not empty recipientProfile}">
       <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
@@ -119,5 +119,6 @@
       </c:choose>
     </section>
   </main>
+  <%@ include file="/WEB-INF/jspf/footer.jspf" %>
 </body>
 </html>

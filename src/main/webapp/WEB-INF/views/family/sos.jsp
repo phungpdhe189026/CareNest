@@ -31,26 +31,30 @@
 
     <!-- Feedback Banners -->
     <c:if test="${not empty param.msg}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-800 flex items-center gap-2">
         <i class="fa-solid fa-circle-check"></i>
         <span>
           <c:choose>
             <c:when test="${param.msg == 'resolved'}">Đã xác nhận người thân an toàn và đóng cảnh báo SOS.</c:when>
-            <c:when test="${param.msg == 'escalated_staff'}">Đã đẩy cảnh báo khẩn cấp lên Tầng 3 (Đội ngũ CSKH Staff) hỗ trợ ngay!</c:when>
             <c:when test="${param.msg == 'sos_sent'}">Đã kích hoạt cảnh báo SOS Tầng 2 cho người thân.</c:when>
             <c:when test="${param.msg == 'bound'}">Đã gắn mã đồng hồ ESP32 cho người phụ thuộc thành công!</c:when>
+            <c:when test="${param.msg == 'thresholds_saved'}">Đã lưu ngưỡng cảnh báo nhịp tim &amp; SpO2 cho người thân!</c:when>
             <c:otherwise>Đã cập nhật trạng thái.</c:otherwise>
           </c:choose>
         </span>
       </div>
     </c:if>
     <c:if test="${not empty param.err}">
-      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-800 flex items-center gap-2">
         <i class="fa-solid fa-triangle-exclamation"></i>
         <span>
           <c:choose>
             <c:when test="${param.err == 'invalid_code'}">Mã thiết bị Smartwatch không hợp lệ (cần 4–50 ký tự A-Z, 0-9, -, _).</c:when>
             <c:when test="${param.err == 'duplicate_device'}">Mã thiết bị này đang được gắn cho hồ sơ khác.</c:when>
+            <c:when test="${param.err == 'invalid_profile'}">Chế độ ngưỡng sức khỏe không hợp lệ.</c:when>
+            <c:when test="${param.err == 'invalid_threshold_range'}">Ngưỡng nhịp tim phải nằm trong biên an toàn (Min: 40–80 bpm, Max: 85–140 bpm).</c:when>
+            <c:when test="${param.err == 'threshold_too_narrow'}">Khoảng nhịp tim Min–Max phải cách nhau ít nhất 15 bpm để tránh báo giả.</c:when>
+            <c:when test="${param.err == 'invalid_spo2_threshold'}">Ngưỡng cảnh báo SpO2 phải nằm trong khoảng 86%–94%.</c:when>
             <c:otherwise>Không tìm thấy hồ sơ hoặc cảnh báo đã được xử lý trước đó.</c:otherwise>
           </c:choose>
         </span>
@@ -88,6 +92,14 @@
                       <i class="fa-solid fa-phone mr-1"></i> Gọi ngay: <c:out value="${a.homePhone}" />
                     </a>
                   </c:if>
+                  <c:if test="${not empty a.nearestHospitalPhone}">
+                    <a href="tel:${a.nearestHospitalPhone}" class="font-bold text-rose-700 hover:underline">
+                      <i class="fa-solid fa-truck-medical mr-1"></i> Gọi <c:out value="${not empty a.nearestHospitalName ? a.nearestHospitalName : 'Bệnh viện gần nhất'}" />: <c:out value="${a.nearestHospitalPhone}" />
+                    </a>
+                  </c:if>
+                  <a href="tel:115" class="font-bold text-rose-700 hover:underline">
+                    <i class="fa-solid fa-kit-medical mr-1"></i> Cấp cứu 115
+                  </a>
                   <c:if test="${not empty a.address}">
                     <span><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> <c:out value="${a.address}" /></span>
                   </c:if>
@@ -102,6 +114,17 @@
                   <div class="text-xs font-semibold text-slate-700 pt-1">
                     Sinh tồn mới nhất: <span class="text-rose-700 font-bold">${a.latestHeartRate} bpm</span>
                     <c:if test="${a.latestSpo2 != null}"> • SpO2: <span class="text-brand-700 font-bold">${a.latestSpo2}%</span></c:if>
+                    <c:if test="${a.alertSource == 'SMARTWATCH_HR' && a.thresholds != null && a.latestHeartRate ge a.thresholds.minHeartRate && a.latestHeartRate le a.thresholds.effectiveMaxHeartRate && (a.latestSpo2 == null || a.latestSpo2 ge a.thresholds.safeRecoveryMinSpo2)}">
+                      <span class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                        <i class="fa-solid fa-heart-circle-check"></i> Đã về ngưỡng an toàn
+                      </span>
+                    </c:if>
+                  </div>
+                </c:if>
+                <c:if test="${a.thresholds != null}">
+                  <div class="text-[11px] text-slate-600">
+                    Ngưỡng áp dụng: <strong><c:out value="${a.thresholds.summaryText}" /></strong>
+                    <c:if test="${not empty a.chronicConditions}"> • Bệnh nền: <c:out value="${a.chronicConditions}" /></c:if>
                   </div>
                 </c:if>
                 <c:if test="${a.status == 'ESCALATED_FAMILY' || a.status == 'WAITING_ELDERLY'}">
@@ -112,22 +135,18 @@
               </div>
             </div>
 
-            <c:if test="${a.status == 'WAITING_ELDERLY' || a.status == 'ESCALATED_FAMILY'}">
+            <c:if test="${a.status != 'RESOLVED'}">
               <form method="POST" action="${pageContext.request.contextPath}/family/sos" class="grid sm:grid-cols-12 gap-3 pt-2 border-t border-black/10">
                 <input type="hidden" name="alertId" value="${a.alertId}" />
-                <div class="sm:col-span-6">
+                <div class="sm:col-span-8">
                   <input type="text" name="resolutionNote" maxlength="450"
                          placeholder="Nhập ghi chú tình trạng (VD: Đã gọi hỏi thăm, bác đã ổn)..."
                          class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
                 </div>
-                <div class="sm:col-span-6 flex flex-wrap gap-2">
+                <div class="sm:col-span-4">
                   <button type="submit" name="action" value="resolve"
-                          class="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                          class="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
                     <i class="fa-solid fa-shield-check mr-1"></i> Đã kiểm tra — An toàn
-                  </button>
-                  <button type="submit" name="action" value="escalate_staff"
-                          class="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
-                    <i class="fa-solid fa-headset mr-1"></i> Đẩy lên Staff khẩn
                   </button>
                 </div>
               </form>
@@ -228,6 +247,61 @@
                     </div>
                   </form>
                 </c:if>
+
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-1">
+                  <div class="flex flex-wrap items-center justify-between gap-1">
+                    <span class="font-bold text-slate-800">Ngưỡng đang áp dụng:</span>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${ov.thresholds.personalized ? 'bg-indigo-50 text-indigo-700' : 'bg-teal-50 text-teal-700'}">
+                      <c:out value="${ov.thresholds.profileLabel}" />
+                    </span>
+                  </div>
+                  <div class="font-semibold text-slate-900"><c:out value="${ov.thresholds.summaryText}" /></div>
+                  <c:if test="${not empty r.chronicConditions}">
+                    <div class="text-[11px] text-slate-500">Bệnh nền: <c:out value="${r.chronicConditions}" /></div>
+                  </c:if>
+                </div>
+
+                <details class="pt-2 border-t border-slate-100">
+                  <summary class="cursor-pointer text-xs font-bold text-brand-700 hover:text-brand-800 select-none flex items-center gap-1.5">
+                    <i class="fa-solid fa-sliders"></i> Cấu hình ngưỡng nhịp tim / SpO2 &amp; Giám sát
+                  </summary>
+                  <form method="POST" action="${pageContext.request.contextPath}/family/sos" class="mt-3 space-y-3">
+                    <input type="hidden" name="action" value="update_thresholds" />
+                    <input type="hidden" name="recipientId" value="${r.recipientId}" />
+
+                    <div class="grid sm:grid-cols-2 gap-2">
+                      <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer">
+                        <input type="checkbox" name="safetyMonitoringEnabled" value="true"
+                               ${r.safetyMonitoringEnabled ? 'checked' : ''}
+                               class="w-4 h-4 accent-brand-600 rounded" />
+                        <span>Giám sát SOS tự động</span>
+                      </label>
+                      <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer">
+                        <input type="checkbox" name="activeMode" value="true"
+                               ${r.activeMode ? 'checked' : ''}
+                               class="w-4 h-4 accent-brand-600 rounded" />
+                        <span>Chế độ vận động (+20 bpm)</span>
+                      </label>
+                    </div>
+
+                    <c:set var="vtThresholds" value="${ov.thresholds}" />
+                    <c:set var="vtRules" value="${ov.rules}" />
+                    <%@ include file="/WEB-INF/jspf/vital-threshold-fields.jspf" %>
+
+                    <div class="flex flex-wrap gap-2">
+                      <button type="submit" name="thresholdMode" value="save"
+                              class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                        <i class="fa-solid fa-check mr-1"></i> Lưu ngưỡng
+                      </button>
+                      <c:if test="${ov.thresholds.personalized}">
+                        <button type="submit" name="thresholdMode" value="reset_default"
+                                class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                          Khôi phục mặc định
+                        </button>
+                      </c:if>
+                    </div>
+                  </form>
+                </details>
               </div>
             </c:forEach>
           </div>

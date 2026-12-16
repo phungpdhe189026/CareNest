@@ -138,7 +138,7 @@ public class NotificationServlet extends HttpServlet {
         } catch (Exception ignored) {
         }
 
-        String sql = "SELECT b.booking_code, b.booking_status, b.cancel_reason, b.payment_status, "
+        String sql = "SELECT b.booking_code, b.booking_status, b.cancel_reason, b.payment_status, b.start_time, "
                 + "COALESCE(b.cancelled_at, b.accepted_at, b.created_at) AS event_time "
                 + "FROM Bookings b "
                 + "WHERE (b.creator_user_id = ? OR b.payer_user_id = ?) "
@@ -154,6 +154,8 @@ public class NotificationServlet extends HttpServlet {
                     String status = rs.getString("booking_status");
                     String reason = rs.getString("cancel_reason");
                     String payStatus = rs.getString("payment_status");
+                    Timestamp startTs = rs.getTimestamp("start_time");
+                    LocalDateTime startLdt = startTs != null ? startTs.toLocalDateTime() : null;
                     Timestamp ts = rs.getTimestamp("event_time");
                     LocalDateTime dt = ts != null ? ts.toLocalDateTime() : LocalDateTime.now();
 
@@ -164,7 +166,14 @@ public class NotificationServlet extends HttpServlet {
                                 : "theo yêu cầu";
                         msg = "Đơn #" + code + " đã bị hủy " + reasonText + ".";
                     } else if ("CHECKIN_PENDING_OVERRIDE".equals(status)) {
-                        msg = "Đơn #" + code + " phát sinh yêu cầu xác nhận Check-in từ xa của Điều dưỡng.";
+                        LocalDateTime now = LocalDateTime.now();
+                        if (startLdt != null && now.isBefore(startLdt.minusMinutes(30))) {
+                            long earlyMin = Math.max(1L, Duration.between(now, startLdt).toMinutes());
+                            msg = "Đơn #" + code + " có yêu cầu Check-in SỚM (trước " + earlyMin
+                                    + " phút) từ Điều dưỡng — vui lòng vào Lịch hẹn để xác nhận nếu bạn đồng ý.";
+                        } else {
+                            msg = "Đơn #" + code + " phát sinh yêu cầu xác nhận Check-in từ xa của Điều dưỡng.";
+                        }
                     } else if ("CONFIRMED".equals(status)) {
                         msg = "Đơn #" + code + " đã được gán Điều dưỡng thành công.";
                     } else if ("IN_PROGRESS".equals(status)) {

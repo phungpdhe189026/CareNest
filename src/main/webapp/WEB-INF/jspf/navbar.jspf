@@ -61,8 +61,14 @@
                 </a>
               </c:if>
               <c:if test="${sessionScope.currentUser.role == 'CAREGIVER'}">
-                <a href="${pageContext.request.contextPath}/caregiver/shifts">
-                  <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Danh sách đơn &amp; Ca làm
+                <a href="${pageContext.request.contextPath}/caregiver/shifts" class="mr-2">
+                  <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Ca được phân công
+                </a>
+                <a href="${pageContext.request.contextPath}/caregiver/shifts?tab=open" class="mr-2">
+                  <i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Danh sách đơn đặt trước
+                </a>
+                <a href="${pageContext.request.contextPath}/caregiver/shifts?tab=history">
+                  <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Lịch sử
                 </a>
               </c:if>
               <c:if test="${sessionScope.currentUser.role == 'STAFF'}">
@@ -252,8 +258,13 @@
       const menus = header.querySelectorAll('details');
       const mobile = window.matchMedia('(max-width: 767px)');
 
+      const currentTab = new URLSearchParams(location.search).get('tab') || '';
       header.querySelectorAll('a[href]').forEach(link => {
-        if (link.pathname === location.pathname) link.setAttribute('aria-current', 'page');
+        if (link.pathname !== location.pathname) return;
+        const linkTab = new URL(link.href, location.origin).searchParams.get('tab') || '';
+        if (link.pathname.endsWith('/caregiver/shifts') ? linkTab === currentTab : true) {
+          link.setAttribute('aria-current', 'page');
+        }
       });
 
       // Fit the actual text, including large type and pending alert counts.

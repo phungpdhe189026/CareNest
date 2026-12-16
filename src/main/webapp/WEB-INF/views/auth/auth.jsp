@@ -80,21 +80,21 @@
 
         <!-- Feedback Banners -->
         <c:if test="${not empty requestScope.errorMessage}">
-          <div class="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-start gap-2.5">
+          <div data-auto-dismiss="5000" class="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-start gap-2.5">
             <i class="fa-solid fa-triangle-exclamation mt-0.5"></i>
             <span><c:out value="${requestScope.errorMessage}" /></span>
           </div>
         </c:if>
 
         <c:if test="${not empty requestScope.successMessage}">
-          <div class="mb-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm flex items-start gap-2.5">
+          <div data-auto-dismiss="5000" class="mb-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm flex items-start gap-2.5">
             <i class="fa-solid fa-circle-check mt-0.5"></i>
             <span><c:out value="${requestScope.successMessage}" /></span>
           </div>
         </c:if>
 
         <c:if test="${not empty sessionScope.flashInfo}">
-          <div class="mb-4 p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-sm flex items-start gap-2.5">
+          <div data-auto-dismiss="5000" class="mb-4 p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-sm flex items-start gap-2.5">
             <i class="fa-solid fa-circle-info mt-0.5"></i>
             <span><c:out value="${sessionScope.flashInfo}" /></span>
           </div>
@@ -146,7 +146,7 @@
               <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
                 <label class="inline-flex items-center gap-2 cursor-pointer text-slate-700 select-none">
                   <input type="checkbox" name="rememberMe" value="true"
-                         ${requestScope.prefillRememberMe == null || requestScope.prefillRememberMe ? 'checked' : ''}
+                         ${requestScope.prefillRememberMe ? 'checked' : ''}
                          class="w-4 h-4 accent-brand-600 rounded" />
                   <span>Ghi nhớ đăng nhập (7 ngày)</span>
                 </label>
@@ -218,7 +218,7 @@
               </div>
               <label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 cursor-pointer select-none">
                 <input type="checkbox" name="rememberMe" value="true"
-                       ${requestScope.prefillRememberMe == null || requestScope.prefillRememberMe ? 'checked' : ''}
+                       ${requestScope.prefillRememberMe ? 'checked' : ''}
                        class="w-4 h-4 accent-brand-600 rounded" />
                 <span>Ghi nhớ đăng nhập (7 ngày)</span>
               </label>
@@ -408,6 +408,6 @@
     </div>
   </main>
 
-  <script charset="UTF-8" src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+  <script charset="UTF-8" src="${pageContext.request.contextPath}/assets/js/app.js?v=20261215-3"></script>
 </body>
 </html>

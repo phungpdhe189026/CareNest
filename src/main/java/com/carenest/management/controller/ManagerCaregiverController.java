@@ -32,6 +32,7 @@ public class ManagerCaregiverController extends HttpServlet {
     private final CaregiverManagementDAO caregiverDAO = new CaregiverManagementDAO();
     private final ServiceDAO serviceDAO = new ServiceDAO();
 
+    // Nhận GET /manager/caregivers -> gọi caregiverDAO.getAllCaregiversSummary() & serviceDAO.getAllActiveServices() -> forward sang accounts.jsp
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -48,6 +49,7 @@ public class ManagerCaregiverController extends HttpServlet {
         }
     }
 
+    // Nhận POST /manager/caregivers -> gọi caregiverDAO tạo/sửa/xóa Caregiver -> redirect về /manager/caregivers
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {

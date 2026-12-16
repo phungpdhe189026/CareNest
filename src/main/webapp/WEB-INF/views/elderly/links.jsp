@@ -13,12 +13,12 @@
       <p class="text-sm text-slate-500 mt-1">Bạn tự quyết định có chia sẻ hồ sơ chăm sóc với người thân hay không.</p>
     </div>
 
-    <c:if test="${param.result == 'accepted'}"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Đã chấp nhận lời mời. Người thân hiện có thể xem hồ sơ chăm sóc của bạn.</div></c:if>
-    <c:if test="${param.result == 'declined'}"><div class="rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700">Đã từ chối lời mời.</div></c:if>
-    <c:if test="${param.result == 'revoked'}"><div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Đã thu hồi quyền chia sẻ. Người thân không thể tiếp tục xem hồ sơ qua liên kết này.</div></c:if>
-    <c:if test="${param.result == 'notLinked'}"><div class="rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700">Hiện không có quyền chia sẻ nào đang hoạt động.</div></c:if>
-    <c:if test="${param.result == 'alreadyLinked'}"><div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Hồ sơ của bạn đã được chia sẻ với một tài khoản người thân.</div></c:if>
-    <c:if test="${param.result == 'notFound'}"><div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Lời mời không còn tồn tại hoặc không thuộc tài khoản của bạn.</div></c:if>
+    <c:if test="${param.result == 'accepted'}"><div data-auto-dismiss="5000" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Đã chấp nhận lời mời. Người thân hiện có thể xem hồ sơ chăm sóc của bạn.</div></c:if>
+    <c:if test="${param.result == 'declined'}"><div data-auto-dismiss="5000" class="rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700">Đã từ chối lời mời.</div></c:if>
+    <c:if test="${param.result == 'revoked'}"><div data-auto-dismiss="5000" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Đã thu hồi quyền chia sẻ. Người thân không thể tiếp tục xem hồ sơ qua liên kết này.</div></c:if>
+    <c:if test="${param.result == 'notLinked'}"><div data-auto-dismiss="5000" class="rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700">Hiện không có quyền chia sẻ nào đang hoạt động.</div></c:if>
+    <c:if test="${param.result == 'alreadyLinked'}"><div data-auto-dismiss="5000" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Hồ sơ của bạn đã được chia sẻ với một tài khoản người thân.</div></c:if>
+    <c:if test="${param.result == 'notFound'}"><div data-auto-dismiss="5000" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Lời mời không còn tồn tại hoặc không thuộc tài khoản của bạn.</div></c:if>
 
     <c:if test="${not empty activeShare}">
       <section class="bg-white rounded-3xl border border-emerald-200 p-5 sm:p-6 shadow-sm">

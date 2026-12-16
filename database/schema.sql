@@ -91,6 +91,10 @@ CREATE TABLE CareRecipients (
     allergies                  VARCHAR(255)   NULL,
     health_notes               TEXT           NULL,
     medical_examination_json   LONGTEXT       NULL,
+    profile_photo              LONGBLOB       NULL,
+    profile_photo_content_type VARCHAR(50)    NULL,
+    health_pdf                 LONGBLOB       NULL,
+    health_pdf_file_name       VARCHAR(255)   NULL,
     address                    VARCHAR(255)   NOT NULL,
     lat                        DECIMAL(10,7)  NOT NULL,
     lng                        DECIMAL(10,7)  NOT NULL,
@@ -100,6 +104,10 @@ CREATE TABLE CareRecipients (
     smartwatch_device_code     VARCHAR(50)    NULL UNIQUE,
     safety_monitoring_enabled  TINYINT(1)     NOT NULL DEFAULT 0,
     active_mode                TINYINT(1)     NOT NULL DEFAULT 0,
+    vital_profile              VARCHAR(30)    NOT NULL DEFAULT 'DEFAULT',
+    custom_min_hr              INT            NULL,
+    custom_max_hr              INT            NULL,
+    custom_min_spo2            INT            NULL,
     quiet_hours_start          TIME           NULL,
     quiet_hours_end            TIME           NULL,
     last_safety_confirmed_at   DATETIME       NULL,
@@ -114,7 +122,9 @@ CREATE TABLE CareRecipients (
     CONSTRAINT chk_recipient_link_status
         CHECK (link_status IN ('NONE', 'PENDING', 'APPROVED', 'REJECTED')),
     CONSTRAINT chk_recipient_gender
-        CHECK (gender IN ('MALE', 'FEMALE', 'OTHER') OR gender IS NULL)
+        CHECK (gender IN ('MALE', 'FEMALE', 'OTHER') OR gender IS NULL),
+    CONSTRAINT chk_recipient_vital_profile
+        CHECK (vital_profile IN ('DEFAULT', 'BRADYCARDIA', 'COPD', 'CUSTOM'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE FamilyLinkInvitations (
@@ -759,7 +769,7 @@ CREATE INDEX idx_family_invitation_family ON FamilyLinkInvitations(family_user_i
 INSERT INTO SystemRules (rule_key, rule_value, description) VALUES
 ('MIN_BOOKING_LEAD_MIN',      '60',   'Thoi gian dat lich truoc toi thieu (phut)'),
 ('BUFFER_BETWEEN_SHIFTS_MIN', '30',   'Thoi gian dem di chuyen toi thieu giua 2 ca (phut)'),
-('EVV_RADIUS_METERS',         '200',  'Ban kinh GPS hop le khi Check-in/Check-out (met)'),
+('EVV_RADIUS_METERS',         '50',   'Ban kinh GPS hop le khi Check-in/Check-out (met)'),
 ('INSTANT_SEARCH_TIMEOUT_MIN','10',   'Thoi gian quet tim Caregiver cho don Dat ngay (phut)'),
 ('CAREGIVER_SEARCH_RADIUS_KM','15',   'Ban kinh tim kiem Caregiver phu hop (km)'),
 ('CAREGIVER_COMMISSION_PCT',  '20',   'Ty le chiet khau nen tang tren moi ca hoan thanh (%)'),

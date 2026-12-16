@@ -1,5 +1,6 @@
-﻿<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -111,7 +112,7 @@
                         <c:when test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">Đang quét Điều dưỡng</c:when>
                         <c:when test="${b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT'}">Chờ Điều dưỡng nhận lịch</c:when>
                         <c:when test="${b.bookingStatus == 'CONFIRMED'}">Đã có Điều dưỡng</c:when>
-                        <c:when test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">Điều dưỡng chờ xác nhận đến nơi</c:when>
+                        <c:when test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">${b.earlyCheckinRequest ? 'Điều dưỡng xin Check-in sớm' : 'Điều dưỡng chờ xác nhận đến nơi'}</c:when>
                         <c:when test="${b.bookingStatus == 'IN_PROGRESS'}">Đang chăm sóc (Đã Check-in)</c:when>
                         <c:when test="${b.bookingStatus == 'PENDING_FINAL_PAYMENT'}">Chờ khách thanh toán sau ca</c:when>
                         <c:when test="${b.bookingStatus == 'READY_TO_CHECKOUT'}">Đã thanh toán — Chờ Điều dưỡng Check-out</c:when>
@@ -120,6 +121,11 @@
                         <c:otherwise>${b.bookingStatus}</c:otherwise>
                       </c:choose>
                     </span>
+                    <c:if test="${b.earlyCheckedInMinutes != null && b.earlyCheckedInMinutes > 30}">
+                      <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800">
+                        <i class="fa-solid fa-clock-rotate-left mr-1"></i> Check-in sớm ${b.earlyCheckedInMinutes} phút (Khách đã xác nhận)
+                      </span>
+                    </c:if>
                     <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${b.paymentStatus == 'REFUND_REQUIRED' ? 'bg-rose-100 text-rose-800' : (b.paymentStatus == 'PAID' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700')}">
                       <c:choose>
                         <c:when test="${b.paymentStatus == 'PAID'}">${b.paymentMethod} - Đã thanh toán</c:when>
@@ -132,10 +138,39 @@
 
                   <h3 class="text-base font-bold text-slate-900">${b.serviceName}</h3>
                   <div class="text-sm text-slate-600 flex flex-wrap gap-x-5 gap-y-1">
-                    <span><i class="fa-regular fa-clock mr-1 text-slate-400"></i> ${b.startTime} - ${b.endTime}</span>
+                    <span>
+                      <i class="fa-regular fa-clock mr-1 text-slate-400"></i>
+                      <span class="text-slate-500">Lịch hẹn (dự kiến):</span>
+                      <strong class="font-semibold text-slate-800">
+                        <fmt:formatDate value="${b.startTimeTs}" pattern="HH:mm dd/MM/yyyy"/> &ndash; <fmt:formatDate value="${b.endTimeTs}" pattern="HH:mm"/>
+                      </strong>
+                    </span>
                     <span><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i> ${b.pickupAddress}</span>
                     <span class="font-semibold text-brand-700">${b.totalAmount} VNĐ</span>
                   </div>
+
+                  <c:if test="${not empty b.checkinTimeTs}">
+                    <div class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs text-emerald-900">
+                      <span class="font-bold">
+                        <i class="fa-solid fa-stopwatch text-emerald-600 mr-1"></i>Thực tế chăm sóc:
+                        <fmt:formatDate value="${b.checkinTimeTs}" pattern="HH:mm dd/MM"/>
+                        <c:choose>
+                          <c:when test="${not empty b.checkoutTimeTs}">
+                            &ndash; <fmt:formatDate value="${b.checkoutTimeTs}" pattern="HH:mm dd/MM"/>
+                            <c:if test="${not empty b.actualDurationDisplay}">
+                              <span class="text-emerald-700 font-semibold">(${b.actualDurationDisplay})</span>
+                            </c:if>
+                          </c:when>
+                          <c:otherwise>
+                            &ndash; đang thực hiện
+                          </c:otherwise>
+                        </c:choose>
+                      </span>
+                      <c:if test="${not empty b.checkinMethodDisplay}">
+                        <span class="text-emerald-700">&bull; <c:out value="${b.checkinMethodDisplay}" /></span>
+                      </c:if>
+                    </div>
+                  </c:if>
 
                   <div class="mt-2 rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-1">
                     <div class="font-bold text-slate-900">Thông tin Điều dưỡng:</div>
@@ -172,9 +207,25 @@
                       </c:otherwise>
                     </c:choose>
                   </div>
+                  <c:if test="${b.bookingStatus == 'CANCELLED' && not empty b.cancelReason}">
+                    <div class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-1.5 w-fit">
+                      <i class="fa-solid fa-circle-info mr-1"></i> <strong>Lý do hủy:</strong> <c:out value="${b.cancelReason}" />
+                    </div>
+                  </c:if>
+                  <c:if test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE' && b.earlyCheckinRequest}">
+                    <div class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                      <i class="fa-solid fa-clock mr-1"></i>
+                      Điều dưỡng xin <strong>Check-in SỚM (${b.earlyMinutes} phút trước giờ hẹn)</strong>.
+                      <c:if test="${b.crossDayEarlyRequest}">
+                        Khi bạn xác nhận, hệ thống sẽ chuyển ca này sang bắt đầu ngay bây giờ.
+                      </c:if>
+                      Chỉ bấm xác nhận nếu hai bên đã thỏa thuận.
+                    </div>
+                  </c:if>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <%-- Quét lại điều dưỡng (action=rescan) gửi POST tới BookingController (/customer/booking) --%>
                   <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">
                     <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
                       <input type="hidden" name="action" value="rescan" />
@@ -213,29 +264,12 @@
                     </form>
                   </c:if>
 
-                  <c:if test="${b.bookingStatus == 'CONFIRMED'}">
-                    <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
-                      <input type="hidden" name="action" value="change_caregiver" />
-                      <input type="hidden" name="from" value="appointments" />
-                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
-                      <button type="submit"
-                              class="px-3.5 py-2 rounded-xl border border-brand-300 text-brand-700 hover:bg-brand-50 text-xs font-semibold transition">
-                        <i class="fa-solid fa-rotate mr-1"></i> Đổi Điều dưỡng
-                      </button>
-                    </form>
-                  </c:if>
-
+                  <%-- Hủy đơn (action=cancel, from=appointments) mở popup chọn lý do trước khi gửi POST tới BookingController (/customer/booking) --%>
                   <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER' || b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT' || b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'PENDING_PAYMENT'}">
-                    <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
-                          onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn ${b.bookingCode}?');">
-                      <input type="hidden" name="action" value="cancel" />
-                      <input type="hidden" name="from" value="appointments" />
-                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
-                      <button type="submit"
-                              class="px-3.5 py-2 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold transition">
-                        <i class="fa-solid fa-xmark mr-1"></i> Hủy đơn
-                      </button>
-                    </form>
+                    <button type="button" onclick="openCancelModal('${b.bookingId}', '${b.bookingCode}')"
+                            class="px-3.5 py-2 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold transition">
+                      <i class="fa-solid fa-xmark mr-1"></i> Hủy đơn
+                    </button>
                   </c:if>
 
                   <c:if test="${b.bookingStatus == 'COMPLETED'}">
@@ -253,6 +287,47 @@
     </div>
   </main>
 
+  <div id="cancelBookingModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900">Xác nhận hủy đơn <span id="cancelModalCode" class="text-brand-600"></span></h3>
+        <button type="button" onclick="closeCancelModal()" class="text-slate-400 hover:text-slate-700 text-lg">&times;</button>
+      </div>
+      <form action="${pageContext.request.contextPath}/customer/booking" method="POST" onsubmit="return submitCancelModal(event)" class="space-y-4">
+        <input type="hidden" name="action" value="cancel" />
+        <input type="hidden" name="from" value="appointments" />
+        <input type="hidden" id="cancelModalBookingId" name="bookingId" value="" />
+        <input type="hidden" id="cancelModalReason" name="reason" value="" />
+        <div class="space-y-2 text-sm text-slate-700">
+          <p class="font-semibold text-slate-800">Vui lòng chọn lý do hủy:</p>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="cancelReasonRadio" value="Thay đổi lịch trình cá nhân" onchange="toggleOtherCancelReason()" class="text-brand-600" />
+            <span>Thay đổi lịch trình cá nhân</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="cancelReasonRadio" value="Đặt nhầm dịch vụ hoặc thời gian" onchange="toggleOtherCancelReason()" class="text-brand-600" />
+            <span>Đặt nhầm dịch vụ hoặc thời gian</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="cancelReasonRadio" value="Không còn nhu cầu sử dụng dịch vụ" onchange="toggleOtherCancelReason()" class="text-brand-600" />
+            <span>Không còn nhu cầu sử dụng dịch vụ</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="cancelReasonRadio" value="OTHER" onchange="toggleOtherCancelReason()" class="text-brand-600" />
+            <span>Khác</span>
+          </label>
+        </div>
+        <div id="otherCancelReasonWrap" class="hidden">
+          <textarea id="otherCancelReasonInput" rows="3" placeholder="Điền lý do hủy khác..."
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeCancelModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50">Đóng</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">Xác nhận hủy</button>
+        </div>
+      </form>
+    </div>
+  </div>
   <script>
     function filterAppointments(status, btn) {
       document.querySelectorAll('.appt-tab').forEach(b => {
@@ -272,6 +347,44 @@
         card.style.display = show ? '' : 'none';
       });
     }
+    function openCancelModal(bookingId, bookingCode) {
+      document.getElementById('cancelModalBookingId').value = bookingId;
+      document.getElementById('cancelModalCode').textContent = bookingCode || '';
+      document.querySelectorAll('input[name="cancelReasonRadio"]').forEach(r => r.checked = false);
+      const otherWrap = document.getElementById('otherCancelReasonWrap');
+      const otherInput = document.getElementById('otherCancelReasonInput');
+      if (otherWrap) otherWrap.classList.add('hidden');
+      if (otherInput) otherInput.value = '';
+      document.getElementById('cancelBookingModal').classList.remove('hidden');
+    }
+    function closeCancelModal() {
+      document.getElementById('cancelBookingModal').classList.add('hidden');
+    }
+    function toggleOtherCancelReason() {
+      const selected = document.querySelector('input[name="cancelReasonRadio"]:checked');
+      const isOther = selected && selected.value === 'OTHER';
+      document.getElementById('otherCancelReasonWrap').classList.toggle('hidden', !isOther);
+    }
+    function submitCancelModal(e) {
+      const selected = document.querySelector('input[name="cancelReasonRadio"]:checked');
+      if (!selected) {
+        e.preventDefault();
+        alert('Vui lòng chọn lý do hủy đơn.');
+        return false;
+      }
+      let reason = selected.value;
+      if (reason === 'OTHER') {
+        const otherVal = (document.getElementById('otherCancelReasonInput').value || '').trim();
+        if (!otherVal) {
+          e.preventDefault();
+          alert('Vui lòng điền lý do hủy khác.');
+          return false;
+        }
+        reason = otherVal;
+      }
+      document.getElementById('cancelModalReason').value = reason;
+      return true;
+    }
     document.addEventListener('DOMContentLoaded', () => {
       if (new URLSearchParams(window.location.search).get('tab') === 'NOTIFICATIONS') {
         document.querySelectorAll('.appt-card').forEach(card => {
@@ -279,13 +392,6 @@
           card.style.display = (s === 'CANCELLED' || s === 'CHECKIN_PENDING_OVERRIDE') ? '' : 'none';
         });
       }
-      document.querySelectorAll('#apptToastContainer > div').forEach(toast => {
-        toast.classList.add('pointer-events-auto', 'shadow-lg', 'transition-opacity', 'duration-500');
-        setTimeout(() => {
-          toast.classList.add('opacity-0');
-          setTimeout(() => toast.remove(), 500);
-        }, 4000);
-      });
     });
   </script>
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>

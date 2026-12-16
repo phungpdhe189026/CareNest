@@ -15,6 +15,8 @@ public class HealthExaminationDTO implements Serializable {
     private String identityIssueDate;
     private String identityIssuePlace;
     private String occupation;
+    private String emergencyContactName;
+    private String emergencyContactPhone;
     // Tiền sử, tình trạng bệnh hiện tại và thuốc đang sử dụng.
     private String familyHistory;
     private String personalHistory;
@@ -27,6 +29,8 @@ public class HealthExaminationDTO implements Serializable {
     private String vaccineOther;
     private String currentIllness;
     private String currentMedications;
+    private String medicationDosage;
+    private String medicationTiming;
     // Chỉ số khám thể lực.
     private String heightCm;
     private String weightKg;
@@ -63,6 +67,10 @@ public class HealthExaminationDTO implements Serializable {
     public void setIdentityIssuePlace(String v) { identityIssuePlace = v; }
     public String getOccupation() { return occupation; }
     public void setOccupation(String v) { occupation = v; }
+    public String getEmergencyContactName() { return emergencyContactName; }
+    public void setEmergencyContactName(String v) { emergencyContactName = v; }
+    public String getEmergencyContactPhone() { return emergencyContactPhone; }
+    public void setEmergencyContactPhone(String v) { emergencyContactPhone = v; }
     public String getFamilyHistory() { return familyHistory; }
     public void setFamilyHistory(String v) { familyHistory = v; }
     public String getPersonalHistory() { return personalHistory; }
@@ -83,6 +91,10 @@ public class HealthExaminationDTO implements Serializable {
     public void setCurrentIllness(String v) { currentIllness = v; }
     public String getCurrentMedications() { return currentMedications; }
     public void setCurrentMedications(String v) { currentMedications = v; }
+    public String getMedicationDosage() { return medicationDosage; }
+    public void setMedicationDosage(String v) { medicationDosage = v; }
+    public String getMedicationTiming() { return medicationTiming; }
+    public void setMedicationTiming(String v) { medicationTiming = v; }
     public String getHeightCm() { return heightCm; }
     public void setHeightCm(String v) { heightCm = v; }
     public String getWeightKg() { return weightKg; }

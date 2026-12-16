@@ -22,6 +22,7 @@ public class CaregiverShiftController extends HttpServlet {
 
     private final ShiftDAO shiftDAO = new ShiftDAO();
 
+    // Nhận POST /caregiver/shift -> gọi shiftDAO xử lý bật/tắt Online, cập nhật GPS, nhận đơn Đặt trước (accept/claim), từ chối, check-out -> redirect về /caregiver/shifts
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -57,10 +58,9 @@ public class CaregiverShiftController extends HttpServlet {
             if ("accept".equals(action) || "claim".equals(action)) {
                 String result = shiftDAO.acceptMarketBooking(bookingId, user.getUserId());
                 if ("OK".equals(result)) {
-                    response.sendRedirect(request.getContextPath() + "/caregiver/health-profile?bookingId="
-                            + bookingId + "&claimed=1");
+                    response.sendRedirect(baseRedirect + "?tab=open&claimed=1");
                 } else {
-                    response.sendRedirect(baseRedirect + "?acceptError=" + result);
+                    response.sendRedirect(baseRedirect + "?tab=open&acceptError=" + result);
                 }
             } else if ("start".equals(action)) {
                 // Route all check-in requests through EVV GPS/OTP verification.

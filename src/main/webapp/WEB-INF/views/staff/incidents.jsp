@@ -15,7 +15,7 @@
     </div>
 
     <c:if test="${param.resolved == '1'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
         <i class="fa-solid fa-circle-check mr-1.5"></i> Đã đánh dấu xử lý sự cố thành công!
       </div>
     </c:if>
@@ -68,6 +68,7 @@
                 </div>
 
                 <c:if test="${inc.paymentStatus == 'REFUND_REQUIRED' || inc.paymentStatus == 'PAID'}">
+                  <%-- Gửi yêu cầu xác nhận đã hoàn tiền ngoài (action=resolve) lên StaffViewController qua POST /staff/incidents --%>
                   <form action="${pageContext.request.contextPath}/staff/incidents" method="POST" class="shrink-0">
                     <input type="hidden" name="action" value="resolve" />
                     <input type="hidden" name="bookingId" value="${inc.bookingId}" />

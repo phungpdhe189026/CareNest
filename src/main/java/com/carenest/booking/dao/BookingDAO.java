@@ -5,12 +5,14 @@ import com.carenest.common.entity.Booking;
 import com.carenest.common.entity.CareRecipient;
 import com.carenest.common.util.GeoUtil;
 import com.carenest.common.util.OtpUtil;
+import com.carenest.common.util.ShiftTimeUtil;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -454,7 +456,7 @@ public class BookingDAO {
     public List<Map<String, Object>> getBookingsByUser(int userId) throws SQLException {
         String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, b.payment_method, b.payment_status, "
                 + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.total_amount, b.cancel_reason, "
-                + "b.evv_otp, b.checkin_method, b.checkin_time, "
+                + "b.evv_otp, b.checkin_method, b.checkin_time, b.checkout_time, "
                 + "s.service_name, b.caregiver_id, u.full_name AS caregiver_name, u.phone AS caregiver_phone, "
                 + "c.rating_avg AS caregiver_rating, c.gender AS caregiver_gender, c.age AS caregiver_age, "
                 + "c.experience_years AS caregiver_exp, c.license_number AS caregiver_license, c.base_address AS caregiver_address "
@@ -480,17 +482,41 @@ public class BookingDAO {
                     row.put("bookingStatus", rs.getString("booking_status"));
                     row.put("paymentMethod", rs.getString("payment_method"));
                     row.put("paymentStatus", rs.getString("payment_status"));
-                    row.put("startTime", rs.getTimestamp("start_time").toLocalDateTime().toString().replace('T', ' '));
-                    row.put("endTime", rs.getTimestamp("end_time").toLocalDateTime().toString().replace('T', ' '));
+                    Timestamp startTs = rs.getTimestamp("start_time");
+                    Timestamp endTs = rs.getTimestamp("end_time");
+                    LocalDateTime startLdt = startTs.toLocalDateTime();
+                    row.put("startTime", startLdt.toString().replace('T', ' '));
+                    row.put("endTime", endTs.toLocalDateTime().toString().replace('T', ' '));
+                    row.put("startTimeTs", startTs);
+                    row.put("endTimeTs", endTs);
                     Timestamp exp = rs.getTimestamp("search_expires_at");
                     row.put("searchExpiresAt", exp != null ? exp.toLocalDateTime().toString().replace('T', ' ') : null);
                     row.put("pickupAddress", rs.getString("pickup_address"));
                     row.put("totalAmount", rs.getBigDecimal("total_amount"));
                     row.put("cancelReason", rs.getString("cancel_reason"));
                     row.put("evvOtp", rs.getString("evv_otp"));
-                    row.put("checkinMethod", rs.getString("checkin_method"));
+                    String checkinMethod = rs.getString("checkin_method");
                     Timestamp ci = rs.getTimestamp("checkin_time");
+                    Timestamp co = rs.getTimestamp("checkout_time");
+                    row.put("checkinMethod", checkinMethod);
+                    row.put("checkinMethodDisplay", ShiftTimeUtil.formatCheckinMethod(checkinMethod));
                     row.put("checkinTime", ci != null ? ci.toLocalDateTime().toString().replace('T', ' ') : null);
+                    row.put("checkoutTime", co != null ? co.toLocalDateTime().toString().replace('T', ' ') : null);
+                    row.put("checkinTimeTs", ci);
+                    row.put("checkoutTimeTs", co);
+                    row.put("actualDurationDisplay", ShiftTimeUtil.formatDuration(ci, co));
+
+                    LocalDateTime now = LocalDateTime.now();
+                    boolean earlyReq = "CHECKIN_PENDING_OVERRIDE".equals(rs.getString("booking_status"))
+                            && now.isBefore(startLdt.minusMinutes(ShiftTimeUtil.DEFAULT_EARLY_LEAD_MINUTES));
+                    long earlyMin = earlyReq ? Math.max(1L, Duration.between(now, startLdt).toMinutes()) : 0L;
+                    boolean crossDayEarly = earlyReq && startLdt.toLocalDate().isAfter(now.toLocalDate());
+                    long earlyCheckedInMin = ShiftTimeUtil.computeEarlyMinutes(
+                            startTs, ci, ShiftTimeUtil.DEFAULT_EARLY_LEAD_MINUTES);
+                    row.put("earlyCheckinRequest", earlyReq);
+                    row.put("earlyMinutes", earlyMin);
+                    row.put("crossDayEarlyRequest", crossDayEarly);
+                    row.put("earlyCheckedInMinutes", earlyCheckedInMin);
                     row.put("serviceName", rs.getString("service_name"));
                     row.put("caregiverId", rs.getObject("caregiver_id"));
                     row.put("caregiverName", rs.getString("caregiver_name"));

@@ -1,24 +1,31 @@
 package com.carenest.health.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
+import com.carenest.common.entity.Caregiver;
 import com.carenest.health.dto.HealthExaminationDTO;
 import com.carenest.health.dto.HealthProfileDTO;
+import com.carenest.health.service.MedicationReminderService;
 import com.carenest.health.service.HealthProfileService;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.Part;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 /** Nhận request UC-05, chuyển dữ liệu qua DTO và gọi Service xử lý nghiệp vụ. */
 @WebServlet(name = "HealthProfileController", urlPatterns = {
     "/customer/health", "/caregiver/health-profile", "/family/recipients"
 })
+@MultipartConfig(maxFileSize = 15L * 1024 * 1024, maxRequestSize = 17L * 1024 * 1024)
 public class HealthProfileController extends HttpServlet {
 
     // JSP hiển thị danh sách hồ sơ và form thêm/sửa.
@@ -26,6 +33,7 @@ public class HealthProfileController extends HttpServlet {
 
     // Service là tầng trung gian giữa Controller và DAO.
     private final HealthProfileService profileService = new HealthProfileService();
+    private final MedicationReminderService medicationReminderService = new MedicationReminderService();
 
     // GET /customer/health: tải danh sách, hoặc mở form theo action=new/edit.
     @Override
@@ -42,6 +50,11 @@ public class HealthProfileController extends HttpServlet {
         }
         UserSessionDTO user = currentUser(request, response);
         if (user == null) return;
+
+        if ("downloadPdf".equals(request.getParameter("action"))) {
+            downloadHealthPdf(request, response, user);
+            return;
+        }
 
         try {
             // Lấy hồ sơ đúng chủ sở hữu; Service trả về DTO để JSP không dùng entity database.
@@ -95,6 +108,25 @@ if ("/family/recipients".equals(request.getServletPath())) {
         try {
             // Gom các trường form vào DTO trước khi gọi Service.
             HealthProfileDTO profile = readProfile(request, editing);
+            Part pdfPart = request.getPart("healthPdf");
+            if (pdfPart != null && pdfPart.getSize() > 0) {
+                byte[] pdfBytes;
+                try (var input = pdfPart.getInputStream()) {
+                    pdfBytes = input.readAllBytes();
+                }
+                if (pdfBytes.length < 5 || pdfBytes.length > 15 * 1024 * 1024
+                        || pdfBytes[0] != '%' || pdfBytes[1] != 'P' || pdfBytes[2] != 'D'
+                        || pdfBytes[3] != 'F' || pdfBytes[4] != '-') {
+                    throw new IllegalArgumentException("Phiếu khám phải là tệp PDF hợp lệ, tối đa 15 MB.");
+                }
+                profile.setHealthPdf(pdfBytes);
+                String submittedName = pdfPart.getSubmittedFileName();
+                String safeName = submittedName == null ? "phieu-kham.pdf" : submittedName.replace('\\', '/');
+                safeName = safeName.substring(safeName.lastIndexOf('/') + 1)
+                        .replaceAll("[\\r\\n\\\"/]+", "_");
+                profile.setHealthPdfFileName(safeName.length() > 255
+                        ? safeName.substring(safeName.length() - 255) : safeName);
+            }
             String error = profileService.save(profile, user.getUserId(), user.getRole(), editing);
             if (error != null) {
                 // Có lỗi nghiệp vụ thì giữ nguyên dữ liệu đã nhập và mở lại form.
@@ -105,6 +137,38 @@ if ("/family/recipients".equals(request.getServletPath())) {
                 request.setAttribute("formError", error);
                 request.getRequestDispatcher(VIEW).forward(request, response);
                 return;
+            }
+            // Nếu hồ sơ có thuốc, tự đồng bộ thuốc và giờ ghi rõ trên phiếu sang UC nhắc thuốc.
+            HealthExaminationDTO examination = profile.getExamination();
+            if (examination != null && examination.getCurrentMedications() != null
+                    && !examination.getCurrentMedications().isBlank()) {
+                try {
+                    int synced = medicationReminderService.syncFromHealthProfile(profile.getRecipientId(),
+                            user.getUserId(), user.getRole(), examination.getCurrentMedications(),
+                            examination.getMedicationDosage(), examination.getMedicationTiming());
+                    if (synced > 0) {
+                        response.sendRedirect(request.getContextPath() + "/customer/medications?recipientId="
+                                + profile.getRecipientId() + "&fromHealthProfile=1");
+                        return;
+                    }
+                    if (synced == 0) {
+                        getServletContext().log("Medication import found no writable reminder for recipientId="
+                                + profile.getRecipientId() + ", role=" + user.getRole());
+                    }
+                    String result = switch (synced) {
+                        case -1 -> "noClockTime";
+                        case -2 -> "missingDosage";
+                        case -3 -> "medicationTooLong";
+                        case -4, 0 -> "recipientUnavailable";
+                        default -> "failed";
+                    };
+                    response.sendRedirect(request.getContextPath() + "/customer/health?saved=1&medicationImport=" + result);
+                    return;
+                } catch (SQLException syncError) {
+                    getServletContext().log("Health profile saved, but medication reminders could not be synchronized.", syncError);
+                    response.sendRedirect(request.getContextPath() + "/customer/health?saved=1&medicationImport=failed");
+                    return;
+                }
             }
             // Dùng redirect sau khi lưu để tránh gửi lại form khi người dùng refresh.
             response.sendRedirect(request.getContextPath() + "/customer/health?saved=1");
@@ -133,12 +197,23 @@ if ("/family/recipients".equals(request.getServletPath())) {
             HealthProfileDTO profile = profileService.findForAssignedCaregiver(
                     bookingId, user.getUserId(), user.getRole());
             if (profile == null) {
+                String contractType = profileService.findAssignedCaregiverContractType(
+                        bookingId, user.getUserId(), user.getRole());
+                if (contractType != null && !Caregiver.isLaborContract(contractType)) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    request.setAttribute("accessDenied", true);
+                    request.setAttribute("bookingId", bookingId);
+                    request.setAttribute("contractType", contractType);
+                    request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp")
+                            .forward(request, response);
+                    return;
+                }
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
             }
             request.setAttribute("profile", profile);
             request.setAttribute("bookingId", bookingId);
-request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forward(request, response);
+            request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forward(request, response);
         } catch (NumberFormatException e) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
         } catch (SQLException e) {
@@ -255,6 +330,30 @@ request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forw
     }
 
     // Chuyển dữ liệu HTTP form sang DTO; Controller không tự ghi SQL/database.
+    private void downloadHealthPdf(HttpServletRequest request, HttpServletResponse response, UserSessionDTO user)
+            throws IOException, ServletException {
+        try {
+            int recipientId = parseId(request.getParameter("id"));
+            HealthProfileDTO profile = profileService.findProfile(recipientId, user.getUserId(), user.getRole());
+            if (profile == null || profile.getHealthPdf() == null || profile.getHealthPdf().length == 0) {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return;
+            }
+            String name = profile.getHealthPdfFileName() == null ? "phieu-kham.pdf" : profile.getHealthPdfFileName();
+            String encodedName = URLEncoder.encode(name, StandardCharsets.UTF_8).replace("+", "%20");
+            response.setContentType("application/pdf");
+            response.setHeader("X-Content-Type-Options", "nosniff");
+            response.setHeader("Cache-Control", "private, no-store");
+            response.setHeader("Content-Disposition", "inline; filename*=UTF-8''" + encodedName);
+            response.setContentLength(profile.getHealthPdf().length);
+            response.getOutputStream().write(profile.getHealthPdf());
+        } catch (NumberFormatException e) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+        } catch (SQLException e) {
+            throw new ServletException("Unable to load saved health examination PDF", e);
+        }
+    }
+
     private HealthProfileDTO readProfile(HttpServletRequest request, boolean editing) {
         HealthProfileDTO r = new HealthProfileDTO();
         if (editing) r.setRecipientId(parseId(request.getParameter("recipientId")));
@@ -277,6 +376,8 @@ request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forw
         exam.setIdentityIssueDate(param(request, "exam.identityIssueDate"));
         exam.setIdentityIssuePlace(param(request, "exam.identityIssuePlace"));
         exam.setOccupation(param(request, "exam.occupation"));
+        exam.setEmergencyContactName(param(request, "exam.emergencyContactName"));
+        exam.setEmergencyContactPhone(param(request, "exam.emergencyContactPhone"));
         exam.setFamilyHistory(param(request, "exam.familyHistory"));
         exam.setPersonalHistory(param(request, "exam.personalHistory"));
         exam.setVaccineBcg(param(request, "exam.vaccineBcg"));
@@ -287,6 +388,8 @@ request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forw
         exam.setVaccineOther(param(request, "exam.vaccineOther"));
         exam.setCurrentIllness(param(request, "exam.currentIllness"));
         exam.setCurrentMedications(param(request, "exam.currentMedications"));
+        exam.setMedicationDosage(param(request, "exam.medicationDosage"));
+        exam.setMedicationTiming(param(request, "exam.medicationTiming"));
         exam.setHeightCm(param(request, "exam.heightCm"));
         exam.setWeightKg(param(request, "exam.weightKg"));
         exam.setPulse(param(request, "exam.pulse"));

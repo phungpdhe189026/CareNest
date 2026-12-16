@@ -96,6 +96,28 @@ public class TelemetrySosService {
         return dao.updateMonitoringSettingsForElderly(elderlyUserId, safetyMonitoringEnabled, activeMode);
     }
 
+    public String updateVitalThresholdsForElderly(int elderlyUserId, String profileCode,
+                                                  Integer minHr, Integer maxHr, Integer minSpo2) throws SQLException {
+        VitalThresholdPolicy.SelectionResult sel =
+                VitalThresholdPolicy.validateSelection(profileCode, minHr, maxHr, minSpo2);
+        if (!sel.ok()) {
+            return sel.errorCode();
+        }
+        return dao.updateVitalThresholdsForElderly(elderlyUserId, sel);
+    }
+
+    public String updateVitalThresholdsForFamily(int recipientId, int guardianUserId, String profileCode,
+                                                 Integer minHr, Integer maxHr, Integer minSpo2,
+                                                 boolean safetyMonitoringEnabled, boolean activeMode)
+            throws SQLException {
+        VitalThresholdPolicy.SelectionResult sel =
+                VitalThresholdPolicy.validateSelection(profileCode, minHr, maxHr, minSpo2);
+        if (!sel.ok()) {
+            return sel.errorCode();
+        }
+        return dao.updateVitalThresholdsForFamily(recipientId, guardianUserId, sel, safetyMonitoringEnabled, activeMode);
+    }
+
     public TelemetryIngestResultDTO ingestTelemetry(String rawDeviceCode, Integer heartRate, Integer spo2,
                                                     boolean manualSos, Double lat, Double lng)
             throws SQLException {
@@ -130,7 +152,7 @@ public class TelemetrySosService {
     }
 
     public List<SosAlertViewDTO> loadFamilyAlertHistory(int familyUserId) throws SQLException {
-        return dao.loadFamilyAlertHistory(familyUserId, 20);
+        return dao.loadFamilyAlertHistory(familyUserId, 20, loadHealthRules());
     }
 
     public List<CareRecipient> findRecipientsForGuardian(int familyUserId) throws SQLException {
@@ -153,9 +175,18 @@ public class TelemetrySosService {
         return dao.escalateToFamilyByElderly(alertId, elderlyUserId, loadHealthRules());
     }
 
-    public String respondByFamily(int alertId, int familyUserId, boolean escalateToStaff, String note)
-            throws SQLException {
-        return dao.respondByFamily(alertId, familyUserId, escalateToStaff, note);
+    public boolean resolveAlertByFamily(int alertId, int familyUserId, String note) throws SQLException {
+        return dao.resolveAlertByFamily(alertId, familyUserId, note);
+    }
+
+    public List<SosAlertViewDTO> loadStaffSosAlerts() throws SQLException {
+        HealthMonitoringConfigDTO rules = loadHealthRules();
+        dao.processSosEscalationTick(rules);
+        return dao.loadStaffSosAlerts(50, rules);
+    }
+
+    public boolean resolveAlertByStaff(int alertId, int staffUserId, String note) throws SQLException {
+        return dao.resolveAlertByStaff(alertId, staffUserId, note);
     }
 
     public int runEscalationTick() throws SQLException {

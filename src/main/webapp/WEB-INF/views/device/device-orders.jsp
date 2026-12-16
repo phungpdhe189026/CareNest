@@ -45,8 +45,8 @@
       <a href="${base}?tab=orders" ${ordersTab or not empty transfer ? 'aria-current="page"' : ''}>Đơn của tôi</a>
     </nav>
   </c:if>
-  <c:if test="${not empty deviceMessage}"><p class="notice" role="status"><c:out value="${deviceMessage}"/></p></c:if>
-  <c:if test="${not empty deviceError}"><p class="notice error" role="alert"><c:out value="${deviceError}"/></p></c:if>
+  <c:if test="${not empty deviceMessage}"><p class="notice" role="status" data-auto-dismiss="5000"><c:out value="${deviceMessage}"/></p></c:if>
+  <c:if test="${not empty deviceError}"><p class="notice error" role="alert" data-auto-dismiss="5000"><c:out value="${deviceError}"/></p></c:if>
   <c:if test="${not staffView and param.payment == 'success'}"><p class="notice" role="status">Đã ghi nhận kết quả thanh toán VNPAY. Vui lòng kiểm tra trạng thái đơn bên dưới.</p></c:if>
   <c:if test="${not staffView and param.payment == 'failed'}"><p class="notice error" role="alert">Thanh toán VNPAY chưa thành công hoặc kết quả không hợp lệ. Nếu tài khoản đã bị trừ tiền, vui lòng liên hệ nhân viên trước khi thanh toán lại.</p></c:if>
   <c:if test="${not checkoutReady}"><p class="notice error" role="alert">Đặt hàng đang tạm ngưng để cập nhật cơ sở dữ liệu. Vui lòng liên hệ quản trị viên.</p></c:if>

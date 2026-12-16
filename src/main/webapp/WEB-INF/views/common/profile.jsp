@@ -29,7 +29,7 @@
         </c:if>
 
         <c:if test="${not empty requestScope.profileError}">
-          <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+          <div data-auto-dismiss="5000" class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
             <c:out value="${requestScope.profileError}" />
           </div>
         </c:if>
@@ -80,11 +80,12 @@
               <a href="${pageContext.request.contextPath}/customer/health?action=new" class="inline-flex mt-3 px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold">Tạo hồ sơ sức khỏe</a>
             </c:when>
             <c:otherwise>
+              <c:set var="health" value="${personalHealthProfile}" />
               <c:if test="${param.healthIdentitySaved == '1'}">
-                <div class="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">Đã lưu thông tin hành chính.</div>
+                <div data-auto-dismiss="5000" class="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">Đã lưu thông tin hành chính.</div>
               </c:if>
               <c:if test="${not empty healthIdentityError}">
-                <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm"><c:out value="${healthIdentityError}" /></div>
+                <div data-auto-dismiss="5000" class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm"><c:out value="${healthIdentityError}" /></div>
               </c:if>
               <form action="${pageContext.request.contextPath}/profile" method="post" class="space-y-4">
                 <input type="hidden" name="action" value="updateHealthIdentity">
@@ -104,6 +105,46 @@
                 </div>
                 <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold">Lưu thông tin hành chính</button>
               </form>
+
+              <section class="mt-7 border-t border-slate-200 pt-6">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Toàn bộ hồ sơ sức khỏe đã lưu</h3>
+                    <p class="mt-1 text-sm text-slate-500">Thông tin được tải trực tiếp từ hồ sơ sức khỏe đang gắn với tài khoản này.</p>
+                  </div>
+                  <a href="${pageContext.request.contextPath}/customer/health?action=edit&amp;id=${health.recipientId}" class="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700"><i class="fa-solid fa-pen"></i>Sửa hồ sơ sức khỏe</a>
+                </div>
+                <div class="mb-4 flex flex-wrap items-center gap-4 rounded-2xl bg-slate-50 p-4">
+                  <c:choose>
+                    <c:when test="${not empty health.profilePhotoBase64}"><img src="data:${health.profilePhotoContentType};base64,${health.profilePhotoBase64}" alt="Ảnh hồ sơ sức khỏe" class="h-24 w-20 rounded-xl border border-slate-200 object-cover"></c:when>
+                    <c:otherwise><div class="flex h-24 w-20 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white text-slate-400"><i class="fa-solid fa-user text-2xl"></i></div></c:otherwise>
+                  </c:choose>
+                  <div>
+                    <p class="text-lg font-extrabold text-slate-900"><c:out value="${health.fullName}" default="Chưa cập nhật"/></p>
+                    <p class="text-sm text-slate-600"><c:out value="${health.dob}" default="Chưa có ngày sinh"/> · <c:choose><c:when test="${health.gender == 'MALE'}">Nam</c:when><c:when test="${health.gender == 'FEMALE'}">Nữ</c:when><c:otherwise>Chưa cập nhật giới tính</c:otherwise></c:choose></p>
+                  </div>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Địa chỉ</span><c:out value="${health.address}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Số điện thoại</span><c:out value="${health.homePhone}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Liên hệ khẩn cấp</span><c:out value="${health.examination.emergencyContactName}" default="Chưa cập nhật"/> · <c:out value="${health.examination.emergencyContactPhone}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Bệnh nền</span><c:out value="${health.chronicConditions}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Bệnh đang mắc / tiền sử bệnh</span><c:out value="${health.examination.currentIllness}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Dị ứng</span><c:out value="${health.allergies}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">CCCD / giấy tờ</span><c:out value="${health.examination.identityNumber}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Ngày cấp · Nơi cấp</span><c:out value="${health.examination.identityIssueDate}" default="Chưa cập nhật"/> · <c:out value="${health.examination.identityIssuePlace}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Nghề nghiệp</span><c:out value="${health.examination.occupation}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Tiền sử gia đình</span><c:out value="${health.examination.familyHistory}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Tiền sử bản thân / phẫu thuật</span><c:out value="${health.examination.personalHistory}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Thuốc đang sử dụng</span><c:out value="${health.examination.currentMedications}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Liều dùng</span><c:out value="${health.examination.medicationDosage}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Thời điểm sử dụng</span><c:out value="${health.examination.medicationTiming}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Chiều cao · Cân nặng</span><c:out value="${health.examination.heightCm}" default="Chưa cập nhật"/> cm · <c:out value="${health.examination.weightKg}" default="Chưa cập nhật"/> kg</div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Huyết áp</span><c:out value="${health.examination.bloodPressure}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3"><span class="block text-xs font-bold uppercase text-slate-500">Ngày lập phiếu</span><c:out value="${health.examination.examinationDate}" default="Chưa cập nhật"/></div>
+                  <div class="rounded-xl border border-slate-200 p-3 sm:col-span-2 lg:col-span-3"><span class="block text-xs font-bold uppercase text-slate-500">Ghi chú sức khỏe</span><p class="whitespace-pre-line"><c:out value="${health.healthNotes}" default="Chưa cập nhật"/></p></div>
+                </div>
+              </section>
             </c:otherwise>
           </c:choose>
         </section>
@@ -116,7 +157,7 @@
         </h2>
 
         <c:if test="${not empty requestScope.passwordError}">
-          <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+          <div data-auto-dismiss="5000" class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
             <c:out value="${requestScope.passwordError}" />
           </div>
         </c:if>

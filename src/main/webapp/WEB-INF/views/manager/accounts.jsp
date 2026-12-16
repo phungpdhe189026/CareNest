@@ -39,6 +39,7 @@
         </a>
       </div>
     </div>
+    <%-- Chuyển tab Caregiver / Staff qua GET /manager/accounts (ManagerViewController điều phối) --%>
     <nav aria-label="Quản lý nhân sự" class="flex gap-2 border-b border-slate-200 pb-3">
       <a href="${pageContext.request.contextPath}/manager/accounts?tab=caregiver"
          aria-current="${activeTab != 'staff' ? 'page' : 'false'}"

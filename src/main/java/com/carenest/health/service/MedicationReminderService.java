@@ -5,8 +5,12 @@ import com.carenest.health.dto.CareRecipientOptionDTO;
 import com.carenest.health.dto.MedicationReminderDTO;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Tầng nghiệp vụ của lịch nhắc thuốc.
@@ -16,6 +20,10 @@ import java.util.Set;
 public class MedicationReminderService {
     // Chỉ chấp nhận hai kết quả ghi nhận liều mà giao diện hỗ trợ.
     private static final Set<String> INTAKE_STATUSES = Set.of("TAKEN", "SKIPPED");
+    // Chỉ lấy giờ đồng hồ được ghi rõ (ví dụ 5h, 05:30); không tự đoán giờ từ "trước bữa ăn".
+    private static final Pattern EXPLICIT_CLOCK = Pattern.compile(
+            "(?<!\\d)([01]?\\d|2[0-3])\\s*(?::\\s*([0-5]\\d)|h\\s*([0-5]\\d)?)(?!\\d)",
+            Pattern.CASE_INSENSITIVE);
 
     // DAO chịu trách nhiệm thực thi SQL; Service không tự mở kết nối DB.
     private final MedicationReminderDAO dao = new MedicationReminderDAO();
@@ -62,6 +70,39 @@ public class MedicationReminderService {
         dto.setDosageInstruction(dto.getDosageInstruction().trim());
         dto.setNote(dto.getNote() == null || dto.getNote().isBlank() ? null : dto.getNote().trim());
         return dao.save(dto, userId, role, editing);
+    }
+
+    /** Đồng bộ thuốc đã quét; mã âm phân biệt giờ thiếu, liều thiếu, nội dung dài và hồ sơ không hợp lệ. */
+    public int syncFromHealthProfile(int recipientId, int userId, String role, String medicationName,
+                                     String dosageInstruction, String timing) throws SQLException {
+        requireCustomer(role);
+        if (blank(medicationName)) return 0;
+        if (recipientId < 1) return -4;
+        if (blank(dosageInstruction)) return -2;
+        if (medicationName.trim().length() > 150 || dosageInstruction.trim().length() > 255
+                || (timing != null && timing.length() > 500)) return -3;
+        LinkedHashSet<LocalTime> times = new LinkedHashSet<>();
+        Matcher matcher = EXPLICIT_CLOCK.matcher(timing == null ? "" : timing);
+        while (matcher.find()) {
+            int hour = Integer.parseInt(matcher.group(1));
+            String minuteText = matcher.group(2) != null ? matcher.group(2) : matcher.group(3);
+            int minute = minuteText == null ? 0 : Integer.parseInt(minuteText);
+            times.add(LocalTime.of(hour, minute));
+        }
+        if (times.isEmpty()) return -1;
+
+        int synced = 0;
+        for (LocalTime time : times) {
+            MedicationReminderDTO reminder = new MedicationReminderDTO();
+            reminder.setRecipientId(recipientId);
+            reminder.setMedicationName(medicationName.trim());
+            reminder.setDosageInstruction(dosageInstruction.trim());
+            reminder.setReminderTime(time);
+            reminder.setStartDate(LocalDate.now());
+            reminder.setNote(timing == null || timing.isBlank() ? null : timing.trim());
+            if (dao.syncFromHealthProfile(reminder, userId, role)) synced++;
+        }
+        return synced;
     }
 
     /** Tắt lời nhắc thay vì xóa, để không làm mất dữ liệu/ghi nhận cũ. */
