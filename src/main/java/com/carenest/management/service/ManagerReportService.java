@@ -130,17 +130,21 @@ public class ManagerReportService {
 
         StringBuilder sb = new StringBuilder();
         sb.append('\uFEFF'); // UTF-8 BOM for Excel
-        sb.append("MaCa,CheDo,ThoiGianBatDau,CheckinThucTe,NguoiCaoTuoi,NguoiGiamHo,SDTLienHe,Caregiver,GoiDichVu,TrangThaiCa,CanhBaoSucKhoe,TongTien,ThuLaoCaregiver,HoaHong,TTThanhToan,DanhGiaSao\n");
+        sb.append("MaCa,CheDo,ThoiGianBatDau,ThoiGianKetThucDuKien,CheckinThucTe,CheckoutThucTe,NguoiCaoTuoi,NguoiGiamHo,SDTLienHe,Caregiver,GoiDichVu,TrangThaiCa,CanhBaoSucKhoe,TongTien,ThuLaoCaregiver,HoaHong,TTThanhToan,DanhGiaSao\n");
         for (Map<String, Object> r : rows) {
             Timestamp startTs = (Timestamp) r.get("startTime");
+            Timestamp endTs = (Timestamp) r.get("endTime");
             Timestamp checkinTs = (Timestamp) r.get("checkinTime");
+            Timestamp checkoutTs = (Timestamp) r.get("checkoutTime");
             boolean abnormal = Boolean.TRUE.equals(r.get("abnormal"));
             Object rating = r.get("reviewRating");
 
             sb.append(csvCell(r.get("bookingCode"))).append(',')
               .append(csvCell(r.get("bookingMode"))).append(',')
               .append(csvCell(startTs != null ? sdf.format(startTs) : "")).append(',')
+              .append(csvCell(endTs != null ? sdf.format(endTs) : "")).append(',')
               .append(csvCell(checkinTs != null ? sdf.format(checkinTs) : "")).append(',')
+              .append(csvCell(checkoutTs != null ? sdf.format(checkoutTs) : "")).append(',')
               .append(csvCell(r.get("recipientName"))).append(',')
               .append(csvCell(r.get("guardianName"))).append(',')
               .append(csvCell(r.get("guardianPhone"))).append(',')

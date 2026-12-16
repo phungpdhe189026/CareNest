@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -137,10 +138,39 @@
 
                   <h3 class="text-base font-bold text-slate-900">${b.serviceName}</h3>
                   <div class="text-sm text-slate-600 flex flex-wrap gap-x-5 gap-y-1">
-                    <span><i class="fa-regular fa-clock mr-1 text-slate-400"></i> ${b.startTime} - ${b.endTime}</span>
+                    <span>
+                      <i class="fa-regular fa-clock mr-1 text-slate-400"></i>
+                      <span class="text-slate-500">Lịch hẹn (dự kiến):</span>
+                      <strong class="font-semibold text-slate-800">
+                        <fmt:formatDate value="${b.startTimeTs}" pattern="HH:mm dd/MM/yyyy"/> &ndash; <fmt:formatDate value="${b.endTimeTs}" pattern="HH:mm"/>
+                      </strong>
+                    </span>
                     <span><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i> ${b.pickupAddress}</span>
                     <span class="font-semibold text-brand-700">${b.totalAmount} VNĐ</span>
                   </div>
+
+                  <c:if test="${not empty b.checkinTimeTs}">
+                    <div class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs text-emerald-900">
+                      <span class="font-bold">
+                        <i class="fa-solid fa-stopwatch text-emerald-600 mr-1"></i>Thực tế chăm sóc:
+                        <fmt:formatDate value="${b.checkinTimeTs}" pattern="HH:mm dd/MM"/>
+                        <c:choose>
+                          <c:when test="${not empty b.checkoutTimeTs}">
+                            &ndash; <fmt:formatDate value="${b.checkoutTimeTs}" pattern="HH:mm dd/MM"/>
+                            <c:if test="${not empty b.actualDurationDisplay}">
+                              <span class="text-emerald-700 font-semibold">(${b.actualDurationDisplay})</span>
+                            </c:if>
+                          </c:when>
+                          <c:otherwise>
+                            &ndash; đang thực hiện
+                          </c:otherwise>
+                        </c:choose>
+                      </span>
+                      <c:if test="${not empty b.checkinMethodDisplay}">
+                        <span class="text-emerald-700">&bull; <c:out value="${b.checkinMethodDisplay}" /></span>
+                      </c:if>
+                    </div>
+                  </c:if>
 
                   <div class="mt-2 rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-1">
                     <div class="font-bold text-slate-900">Thông tin Điều dưỡng:</div>

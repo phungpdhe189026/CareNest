@@ -261,6 +261,11 @@
                     <span class="px-3 py-1 rounded-full border text-xs font-semibold ${s.paymentStatus == 'PAID' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-orange-50 text-orange-700 border-orange-200'}">
                       ${s.paymentDisplay}
                     </span>
+                    <c:if test="${s.earlyCheckedInMinutes > 30}">
+                      <span class="px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-xs font-bold">
+                        <i class="fa-solid fa-clock-rotate-left mr-1"></i>Check-in sớm ${s.earlyCheckedInMinutes} phút (Khách xác nhận)
+                      </span>
+                    </c:if>
                   </div>
 
                   <div>
@@ -274,6 +279,7 @@
                     <div class="flex items-center gap-1.5">
                       <i class="fa-regular fa-clock text-brand-600"></i>
                       <span class="font-semibold">
+                        <span class="text-slate-500 font-normal">Lịch đặt (dự kiến):</span>
                         <fmt:formatDate value="${s.startTime}" pattern="HH:mm dd/MM/yyyy"/> &ndash; <fmt:formatDate value="${s.endTime}" pattern="HH:mm"/>
                       </span>
                     </div>
@@ -289,6 +295,29 @@
                       </div>
                     </c:if>
                   </div>
+
+                  <c:if test="${not empty s.checkinTime}">
+                    <div class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-emerald-50/80 border border-emerald-200/80 px-3 py-1.5 text-xs text-emerald-900">
+                      <span class="font-bold">
+                        <i class="fa-solid fa-stopwatch text-emerald-600 mr-1"></i>Thực tế:
+                        <fmt:formatDate value="${s.checkinTime}" pattern="HH:mm dd/MM"/>
+                        <c:choose>
+                          <c:when test="${not empty s.checkoutTime}">
+                            &ndash; <fmt:formatDate value="${s.checkoutTime}" pattern="HH:mm dd/MM"/>
+                            <c:if test="${not empty s.actualDurationDisplay}">
+                              <span class="text-emerald-700 font-semibold">(${s.actualDurationDisplay})</span>
+                            </c:if>
+                          </c:when>
+                          <c:otherwise>
+                            &ndash; đang thực hiện
+                          </c:otherwise>
+                        </c:choose>
+                      </span>
+                      <c:if test="${not empty s.checkinMethodDisplay}">
+                        <span class="text-emerald-700">&bull; <c:out value="${s.checkinMethodDisplay}" /></span>
+                      </c:if>
+                    </div>
+                  </c:if>
 
                   <c:if test="${not empty s.cancelReason}">
                     <div class="rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs text-rose-700">

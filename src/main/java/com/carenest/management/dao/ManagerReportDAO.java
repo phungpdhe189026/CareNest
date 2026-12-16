@@ -1,12 +1,14 @@
 package com.carenest.management.dao;
 
 import com.carenest.common.DbContext;
+import com.carenest.common.util.ShiftTimeUtil;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -254,7 +256,7 @@ public class ManagerReportDAO {
         StringBuilder sql = new StringBuilder(
                 "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, "
                 + "b.payment_method, b.payment_status, b.start_time, b.end_time, "
-                + "b.checkin_time, b.checkout_time, b.pickup_address, "
+                + "b.checkin_method, b.checkin_time, b.checkout_time, b.pickup_address, "
                 + "b.total_amount, b.caregiver_payout, b.cancel_reason, "
                 + "TIMESTAMPDIFF(MINUTE, b.start_time, b.checkin_time) AS late_minutes, "
                 + "s.service_name, s.service_type, "
@@ -295,10 +297,20 @@ public class ManagerReportDAO {
                     row.put("bookingStatus", rs.getString("booking_status"));
                     row.put("paymentMethod", rs.getString("payment_method"));
                     row.put("paymentStatus", rs.getString("payment_status"));
-                    row.put("startTime", rs.getTimestamp("start_time"));
-                    row.put("endTime", rs.getTimestamp("end_time"));
-                    row.put("checkinTime", rs.getTimestamp("checkin_time"));
-                    row.put("checkoutTime", rs.getTimestamp("checkout_time"));
+                    Timestamp startTs = rs.getTimestamp("start_time");
+                    Timestamp endTs = rs.getTimestamp("end_time");
+                    Timestamp checkinTs = rs.getTimestamp("checkin_time");
+                    Timestamp checkoutTs = rs.getTimestamp("checkout_time");
+                    String checkinMethod = rs.getString("checkin_method");
+                    row.put("startTime", startTs);
+                    row.put("endTime", endTs);
+                    row.put("checkinMethod", checkinMethod);
+                    row.put("checkinMethodDisplay", ShiftTimeUtil.formatCheckinMethod(checkinMethod));
+                    row.put("checkinTime", checkinTs);
+                    row.put("checkoutTime", checkoutTs);
+                    row.put("earlyCheckedInMinutes", ShiftTimeUtil.computeEarlyMinutes(
+                            startTs, checkinTs, ShiftTimeUtil.DEFAULT_EARLY_LEAD_MINUTES));
+                    row.put("actualDurationDisplay", ShiftTimeUtil.formatDuration(checkinTs, checkoutTs));
                     row.put("pickupAddress", rs.getString("pickup_address"));
                     row.put("totalAmount", total);
                     row.put("caregiverPayout", payout);

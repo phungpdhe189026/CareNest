@@ -1,11 +1,13 @@
 package com.carenest.management.dao;
 
 import com.carenest.common.DbContext;
+import com.carenest.common.util.ShiftTimeUtil;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -171,11 +173,20 @@ public class ManagerLiveShiftDAO {
                     row.put("bookingId", rs.getInt("booking_id"));
                     row.put("bookingCode", rs.getString("booking_code"));
                     row.put("bookingStatus", rs.getString("booking_status"));
-                    row.put("startTime", rs.getTimestamp("start_time"));
-                    row.put("endTime", rs.getTimestamp("end_time"));
-                    row.put("checkinTime", rs.getTimestamp("checkin_time"));
-                    row.put("checkinMethod", rs.getString("checkin_method"));
-                    row.put("checkoutTime", rs.getTimestamp("checkout_time"));
+                    Timestamp startTs = rs.getTimestamp("start_time");
+                    Timestamp endTs = rs.getTimestamp("end_time");
+                    Timestamp checkinTs = rs.getTimestamp("checkin_time");
+                    String checkinMethod = rs.getString("checkin_method");
+                    Timestamp checkoutTs = rs.getTimestamp("checkout_time");
+                    row.put("startTime", startTs);
+                    row.put("endTime", endTs);
+                    row.put("checkinTime", checkinTs);
+                    row.put("checkinMethod", checkinMethod);
+                    row.put("checkinMethodDisplay", ShiftTimeUtil.formatCheckinMethod(checkinMethod));
+                    row.put("checkoutTime", checkoutTs);
+                    row.put("earlyCheckedInMinutes", ShiftTimeUtil.computeEarlyMinutes(
+                            startTs, checkinTs, ShiftTimeUtil.DEFAULT_EARLY_LEAD_MINUTES));
+                    row.put("actualDurationDisplay", ShiftTimeUtil.formatDuration(checkinTs, checkoutTs));
                     row.put("pickupAddress", rs.getString("pickup_address"));
                     row.put("caregiverId", rs.getInt("caregiver_id"));
                     row.put("caregiverName", rs.getString("caregiver_name"));

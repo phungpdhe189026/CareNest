@@ -155,7 +155,7 @@
               <option value="">-- Chọn dịch vụ --</option>
               <c:forEach var="s" items="${services}">
                 <option value="${s.serviceId}" data-type="${s.serviceType}" data-price="${s.basePrice}" data-duration="${s.durationHours}" data-desc="<c:out value='${s.description}'/>">
-                  ${s.serviceName} (${s.durationHours} giờ - ${s.basePrice} VNĐ)
+                  ${s.serviceName} (Dự kiến ~${s.durationHours} giờ - ${s.basePrice} VNĐ)
                 </option>
               </c:forEach>
             </select>
@@ -329,7 +329,7 @@
       const price = Number(opt.dataset.price || 0);
       const duration = opt.dataset.duration || '0';
       totalEl.textContent = price.toLocaleString('vi-VN') + ' VNĐ';
-      durEl.textContent = 'Thời lượng ca: ' + duration + ' giờ';
+      durEl.textContent = 'Thời lượng dự kiến: ~' + duration + ' giờ (linh hoạt theo thực tế hoàn thành)';
     }
 
     function filterServices() {
