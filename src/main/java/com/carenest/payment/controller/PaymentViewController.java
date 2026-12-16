@@ -44,14 +44,12 @@ public class PaymentViewController extends HttpServlet {
                     res.sendError(HttpServletResponse.SC_NOT_FOUND);
                     return;
                 }
-                if (!"CONFIRMED".equals(order.get("order_status"))) {
-                    res.sendError(HttpServletResponse.SC_CONFLICT, "Đơn hàng chưa được xác nhận hoặc không còn chờ giao hàng.");
-                    return;
-                }
-                req.setAttribute("deviceOrder", order);
+                String target = "BANK_TRANSFER".equals(order.get("payment_method")) ? "?pay=" + id : "?tab=orders";
+                res.sendRedirect(req.getContextPath() + "/customer/devices" + target);
+                return;
             } else {
                 Booking booking = bookings.getBookingById(id);
-                if (booking == null || (booking.getCreatorUserId() != user.getUserId() && booking.getPayerUserId() != user.getUserId())) {
+                if (booking == null || !booking.isCreatorOrPayer(user.getUserId())) {
                     res.sendError(HttpServletResponse.SC_NOT_FOUND);
                     return;
                 }
