@@ -27,9 +27,24 @@
         <i class="fa-solid fa-circle-check mr-1.5"></i> Giao dịch thanh toán đã hoàn tất thành công!
       </div>
     </c:if>
+    <c:if test="${param.booking == 'duplicate'}">
+      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900" role="status">
+        Phiếu đặt lịch đã được gửi hoặc hết hiệu lực. Hãy kiểm tra lịch hẹn trước khi đặt lại.
+      </div>
+    </c:if>
+    <c:if test="${param.payment == 'changed'}">
+      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900" role="status">
+        Đơn đã hết hạn hoặc thông tin thanh toán đã thay đổi. Hãy kiểm tra lại lịch hẹn và giao dịch đang chờ.
+      </div>
+    </c:if>
+    <c:if test="${param.payment == 'refund'}">
+      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900" role="status">
+        Đã nhận tiền qua VNPay nhưng không thể áp dụng cho đơn này. Giao dịch đang chờ đối soát và hoàn tiền.
+      </div>
+    </c:if>
     <c:if test="${param.payment == 'failed'}">
       <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
-        <i class="fa-solid fa-circle-exclamation mr-1.5"></i> Thanh toán VNPAY không thành công. Bạn có thể thử lại bên dưới.
+        <i class="fa-solid fa-circle-exclamation mr-1.5"></i> Thanh toán không thành công. Bạn có thể thử lại.
       </div>
     </c:if>
     <c:if test="${param.rescanned == 'matched'}">
@@ -134,6 +149,11 @@
                         <c:otherwise>${b.paymentMethod} - Chưa thanh toán</c:otherwise>
                       </c:choose>
                     </span>
+                    <c:if test="${b.hasReport && b.bookingStatus != 'COMPLETED'}">
+                      <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-100 text-sky-800">
+                        <i class="fa-solid fa-file-medical mr-1"></i>Đã có báo cáo sau ca
+                      </span>
+                    </c:if>
                   </div>
 
                   <h3 class="text-base font-bold text-slate-900">${b.serviceName}</h3>
@@ -182,12 +202,12 @@
                           <span><strong>Kinh nghiệm:</strong> ${b.caregiverExp} năm</span>
                           <span><strong>Đánh giá:</strong> ★ ${b.caregiverRating}</span>
                         </div>
-                        <c:if test="${(b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE') && not empty b.evvOtp}">
+                        <c:if test="${(b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE' || b.bookingStatus == 'READY_TO_CHECKOUT' || b.bookingStatus == 'WAIT_REPORT') && not empty b.evvOtp}">
                           <div class="mt-2 inline-flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-emerald-900">
                             <i class="fa-solid fa-key text-emerald-600"></i>
-                            <span>Mã EVV OTP Check-in:</span>
+                            <span>Mã EVV OTP ${(b.bookingStatus == 'READY_TO_CHECKOUT' || b.bookingStatus == 'WAIT_REPORT') ? 'Check-out' : 'Check-in'}:</span>
                             <strong class="font-mono text-sm tracking-widest text-emerald-700"><c:out value="${b.evvOtp}" /></strong>
-                            <span class="text-[11px] text-emerald-700">(Đọc cho Điều dưỡng khi đến nơi nếu GPS bị lệch)</span>
+                            <span class="text-[11px] text-emerald-700">${(b.bookingStatus == 'READY_TO_CHECKOUT' || b.bookingStatus == 'WAIT_REPORT') ? '(Đọc cho Điều dưỡng khi Check-out nếu GPS lệch hoặc kết thúc sớm)' : '(Đọc cho Điều dưỡng khi đến nơi nếu GPS bị lệch)'}</span>
                           </div>
                         </c:if>
                       </c:when>
@@ -223,15 +243,28 @@
                   </c:if>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                  <c:if test="${b.bookingStatus == 'PENDING_PAYMENT'}">
+                <div class="flex flex-col items-stretch gap-2 shrink-0">
+                  <c:if test="${(b.bookingStatus == 'PENDING_PAYMENT' or b.bookingStatus == 'PENDING_FINAL_PAYMENT') and b.paymentStatus == 'UNPAID' and b.canPay}">
                     <a href="${pageContext.request.contextPath}/payment/vnpay/create?bookingId=${b.bookingId}"
-                       class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
+                       class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold text-center transition">
                       <i class="fa-solid fa-credit-card mr-1"></i> Thanh toán VNPAY
                     </a>
                   </c:if>
 
-                  <%-- Pay Later payment is opened by Caregiver on /caregiver/shifts after check-in --%>
+                  <c:if test="${b.bookingStatus == 'PENDING_PAYMENT' and b.paymentStatus == 'UNPAID'}">
+                    <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
+                      <input type="hidden" name="action" value="choose_payment" />
+                      <input type="hidden" name="from" value="appointments" />
+                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
+                      <input type="hidden" name="paymentMethod" value="PAY_LATER" />
+                      <button type="submit"
+                              class="w-full px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-semibold text-center transition">
+                        <i class="fa-solid fa-clock mr-1"></i> Thanh toán sau
+                      </button>
+                    </form>
+                  </c:if>
+
+
 
                   <c:if test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
                     <form action="${pageContext.request.contextPath}/customer/checkin-approve" method="POST">
@@ -255,15 +288,22 @@
                   <%-- Hủy đơn (action=cancel, from=appointments) mở popup chọn lý do trước khi gửi POST tới BookingController (/customer/booking) --%>
                   <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER' || b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT' || b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'PENDING_PAYMENT'}">
                     <button type="button" onclick="openCancelModal('${b.bookingId}', '${b.bookingCode}')"
-                            class="px-3.5 py-2 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold transition">
+                            class="w-full px-3.5 py-2 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold text-center transition">
                       <i class="fa-solid fa-xmark mr-1"></i> Hủy đơn
                     </button>
+                  </c:if>
+
+                  <c:if test="${b.hasReport && b.bookingStatus != 'COMPLETED'}">
+                    <a href="${pageContext.request.contextPath}/customer/review?bookingId=${b.bookingId}"
+                       class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 text-xs font-semibold transition">
+                      <i class="fa-solid fa-file-medical mr-1"></i> Xem báo cáo sau ca
+                    </a>
                   </c:if>
 
                   <c:if test="${b.bookingStatus == 'COMPLETED'}">
                     <a href="${pageContext.request.contextPath}/customer/review?bookingId=${b.bookingId}"
                        class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition">
-                      <i class="fa-solid fa-file-medical mr-1"></i> Đánh giá
+                      <i class="fa-solid fa-file-medical mr-1"></i> ${b.hasReport ? 'Báo cáo &amp; Đánh giá' : 'Đánh giá'}
                     </a>
                   </c:if>
                 </div>
