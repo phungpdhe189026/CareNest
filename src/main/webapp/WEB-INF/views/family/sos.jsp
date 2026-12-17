@@ -14,7 +14,7 @@
       <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Giám sát Smartwatch &amp; Cảnh báo SOS (Gia đình)</h1>
         <p class="text-sm text-slate-500 mt-1">
-          Theo dõi chỉ số sinh tồn từ xa và xử lý cảnh báo leo thang Tầng 2 trước khi đẩy lên CSKH (Staff).
+          Theo dõi chỉ số sinh tồn từ xa và xử lý kịp thời khi có cảnh báo SOS của người thân.
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -36,8 +36,7 @@
         <span>
           <c:choose>
             <c:when test="${param.msg == 'resolved'}">Đã xác nhận người thân an toàn và đóng cảnh báo SOS.</c:when>
-            <c:when test="${param.msg == 'sos_sent'}">Đã kích hoạt cảnh báo SOS Tầng 2 cho người thân.</c:when>
-            <c:when test="${param.msg == 'bound'}">Đã gắn mã đồng hồ ESP32 cho người phụ thuộc thành công!</c:when>
+            <c:when test="${param.msg == 'bound'}">Đã gắn mã đồng hồ cho người phụ thuộc thành công!</c:when>
             <c:when test="${param.msg == 'thresholds_saved'}">Đã lưu ngưỡng cảnh báo nhịp tim &amp; SpO2 cho người thân!</c:when>
             <c:otherwise>Đã cập nhật trạng thái.</c:otherwise>
           </c:choose>
@@ -67,7 +66,6 @@
         <h2 class="text-lg font-extrabold text-slate-900">
           <i class="fa-solid fa-siren-on text-rose-600 mr-1.5"></i> Cảnh báo SOS cần theo dõi / xử lý
         </h2>
-        <span class="text-xs text-slate-500">Tự động cập nhật mỗi 4 giây</span>
       </div>
 
       <c:set var="hasOpenAlert" value="false" />
@@ -193,11 +191,11 @@
                     <p class="text-xs text-slate-500 mt-0.5"><c:out value="${r.address}" /></p>
                   </div>
                   <span class="px-2.5 py-1 rounded-full text-xs font-bold ${ov.deviceOnline ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
-                    ${ov.deviceOnline ? 'ESP32 Online' : 'Chờ tín hiệu'}
+                    ${ov.deviceOnline ? 'Đang kết nối' : 'Chờ tín hiệu'}
                   </span>
                 </div>
 
-                <div class="grid grid-cols-3 gap-3 bg-slate-50 rounded-2xl p-3.5 text-center">
+                <div class="grid grid-cols-2 gap-3 bg-slate-50 rounded-2xl p-3.5 text-center">
                   <div>
                     <div class="text-[11px] font-semibold text-slate-500">Nhịp tim</div>
                     <div class="text-xl font-extrabold text-rose-600 mt-0.5" data-rec-hr="${r.recipientId}">
@@ -210,25 +208,12 @@
                       ${latest != null && latest.spo2 != null ? latest.spo2 : '--'}<span class="text-xs font-normal">%</span>
                     </div>
                   </div>
-                  <div>
-                    <div class="text-[11px] font-semibold text-slate-500">Mã đồng hồ</div>
-                    <div class="text-xs font-mono font-bold text-slate-800 mt-2 truncate">
-                      <c:out value="${not empty r.smartwatchDeviceCode ? r.smartwatchDeviceCode : 'Chưa gắn'}" />
-                    </div>
-                  </div>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-xs text-slate-400">
+                <div class="flex items-center justify-between text-xs text-slate-400">
+                  <span>
                     Cập nhật: <span data-rec-time="${r.recipientId}"><c:choose><c:when test="${latest != null}"><fmt:formatDate value="${latest.recordedAt}" pattern="HH:mm:ss dd/MM" /></c:when><c:otherwise>--</c:otherwise></c:choose></span>
                   </span>
-                  <form method="POST" action="${pageContext.request.contextPath}/family/sos">
-                    <input type="hidden" name="action" value="trigger_sos" />
-                    <input type="hidden" name="recipientId" value="${r.recipientId}" />
-                    <button type="submit" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
-                      <i class="fa-solid fa-bell mr-1"></i> Phát SOS kiểm tra
-                    </button>
-                  </form>
                 </div>
 
                 <c:if test="${r.elderlyUserId == null}">
@@ -239,7 +224,7 @@
                     <div class="flex flex-wrap gap-2">
                       <input type="text" name="deviceCode" required maxlength="50"
                              value="<c:out value='${r.smartwatchDeviceCode}' />"
-                             placeholder="Gắn mã ESP32 (VD: ANTAM-ESP32-02)"
+                             placeholder="Nhập mã đồng hồ (VD: ANTAM-ESP32-02)"
                              class="flex-1 min-w-44 rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono uppercase" />
                       <button type="submit" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
                         Lưu mã

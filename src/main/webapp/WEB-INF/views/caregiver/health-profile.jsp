@@ -19,12 +19,16 @@
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:py-8 space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div><h1 class="text-2xl font-extrabold text-slate-900">Hồ sơ bệnh án</h1>
-        <p class="text-slate-500">Hồ sơ đầy đủ của người bệnh trong ca được phân công. Chỉ điều dưỡng Hợp đồng lao động chính thức mới được xem cho đến khi ca chăm sóc kết thúc.</p></div>
+        <p class="text-slate-500">Thông tin sức khỏe của người bệnh trong ca được phân công.</p></div>
       <div class="flex flex-wrap items-center gap-2">
-        <c:if test="${param.from == 'checkin' && not empty bookingId}">
-          <a href="${pageContext.request.contextPath}/caregiver/checkin?bookingId=${bookingId}" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Quay lại Check-in</a>
-        </c:if>
-        <a href="${pageContext.request.contextPath}/caregiver/shifts" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold">Quay lại ca làm</a>
+        <c:choose>
+          <c:when test="${param.from == 'checkin' && not empty bookingId}">
+            <a href="${pageContext.request.contextPath}/caregiver/checkin?bookingId=${bookingId}" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold">Quay lại Check-in</a>
+          </c:when>
+          <c:otherwise>
+            <a href="${pageContext.request.contextPath}/caregiver/shifts" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold">Quay lại ca làm</a>
+          </c:otherwise>
+        </c:choose>
       </div>
     </div>
 
@@ -72,7 +76,6 @@
         <div><span class="text-sm text-slate-500">Số điện thoại</span><p><c:out value="${profile.homePhone}" default="Chưa cập nhật"/></p></div>
         <div><span class="text-sm text-slate-500">Liên hệ khẩn cấp</span><p><c:out value="${profile.examination.emergencyContactName}" default="Chưa cập nhật"/> · <c:out value="${profile.examination.emergencyContactPhone}" default="Chưa cập nhật"/></p></div>
         <div class="sm:col-span-2"><span class="text-sm text-slate-500">Địa chỉ</span><p><c:out value="${profile.address}" default="Chưa cập nhật"/></p></div>
-        <div><span class="text-sm text-slate-500">Tọa độ chăm sóc</span><p><c:out value="${profile.lat}"/>, <c:out value="${profile.lng}"/></p></div>
         <div><span class="text-sm text-slate-500">Bệnh nền / tiền sử</span><p class="whitespace-pre-line"><c:out value="${profile.chronicConditions}" default="Chưa cập nhật"/></p></div>
         <div><span class="text-sm text-slate-500">Dị ứng</span><p class="whitespace-pre-line"><c:out value="${profile.allergies}" default="Chưa cập nhật"/></p></div>
         <div class="sm:col-span-2"><span class="text-sm text-slate-500">Ghi chú sức khỏe</span><p class="whitespace-pre-line"><c:out value="${profile.healthNotes}" default="Chưa cập nhật"/></p></div>
@@ -91,32 +94,38 @@
         <div class="whitespace-pre-line">Liều dùng: <c:out value="${e.medicationDosage}" default="Chưa cập nhật"/></div>
         <div class="whitespace-pre-line">Thời điểm sử dụng: <c:out value="${e.medicationTiming}" default="Chưa cập nhật"/></div>
       </div></div>
-      <div class="health-record-group"><h3 class="font-bold mb-3">Tình trạng tiêm chủng</h3><div class="grid sm:grid-cols-2 gap-3">
-        <p>BCG: <c:out value="${e.vaccineBcg}" default="Chưa cập nhật"/></p><p>Bạch hầu, ho gà, uốn ván: <c:out value="${e.vaccineDpt}" default="Chưa cập nhật"/></p>
-        <p>Sởi: <c:out value="${e.vaccineMeasles}" default="Chưa cập nhật"/></p><p>Viêm não Nhật Bản: <c:out value="${e.vaccineJapaneseEncephalitis}" default="Chưa cập nhật"/></p>
-        <p>Viêm gan B: <c:out value="${e.vaccineHepatitisB}" default="Chưa cập nhật"/></p><p>Loại khác: <c:out value="${e.vaccineOther}" default="Chưa cập nhật"/></p>
-      </div></div>
       <div class="health-record-group"><h3 class="font-bold mb-3">Khám thể lực</h3><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         <p>Chiều cao: <c:out value="${e.heightCm}" default="Chưa cập nhật"/> cm</p><p>Cân nặng: <c:out value="${e.weightKg}" default="Chưa cập nhật"/> kg</p>
-        <p>Mạch: <c:out value="${e.pulse}" default="Chưa cập nhật"/> lần/phút</p><p>Huyết áp: <c:out value="${e.bloodPressure}" default="Chưa cập nhật"/> mmHg</p>
-        <p>Phân loại thể lực: <c:out value="${e.physicalClassification}" default="Chưa cập nhật"/></p>
+        <p>Huyết áp: <c:out value="${e.bloodPressure}" default="Chưa cập nhật"/> mmHg</p>
+        <c:if test="${not empty e.pulse}"><p>Mạch: <c:out value="${e.pulse}"/> lần/phút</p></c:if>
+        <c:if test="${not empty e.physicalClassification}"><p>Phân loại thể lực: <c:out value="${e.physicalClassification}"/></p></c:if>
       </div></div>
+      <c:if test="${not empty e.cardiovascularExam or not empty e.respiratoryExam or not empty e.digestiveExam or not empty e.renalUrinaryExam or not empty e.neurologicalExam or not empty e.mentalExam or not empty e.otherClinicalExam or not empty e.visionExam or not empty e.eyeConditions or not empty e.entExam or not empty e.entConditions or not empty e.dentalExam or not empty e.dentalConditions}">
       <div class="health-record-group"><h3 class="font-bold mb-3">Khám lâm sàng</h3><div class="grid sm:grid-cols-2 gap-3">
-        <p>Tim mạch: <c:out value="${e.cardiovascularExam}" default="Chưa cập nhật"/></p><p>Hô hấp: <c:out value="${e.respiratoryExam}" default="Chưa cập nhật"/></p>
-        <p>Tiêu hóa: <c:out value="${e.digestiveExam}" default="Chưa cập nhật"/></p><p>Thận – tiết niệu: <c:out value="${e.renalUrinaryExam}" default="Chưa cập nhật"/></p>
-        <p>Thần kinh: <c:out value="${e.neurologicalExam}" default="Chưa cập nhật"/></p><p>Tâm thần: <c:out value="${e.mentalExam}" default="Chưa cập nhật"/></p>
-        <p>Khám lâm sàng khác: <c:out value="${e.otherClinicalExam}" default="Chưa cập nhật"/></p>
-        <p>Mắt / thị lực: <c:out value="${e.visionExam}" default="Chưa cập nhật"/></p><p>Bệnh về mắt: <c:out value="${e.eyeConditions}" default="Chưa cập nhật"/></p>
-        <p>Tai – mũi – họng: <c:out value="${e.entExam}" default="Chưa cập nhật"/></p><p>Bệnh tai – mũi – họng: <c:out value="${e.entConditions}" default="Chưa cập nhật"/></p>
-        <p>Răng – hàm – mặt: <c:out value="${e.dentalExam}" default="Chưa cập nhật"/></p><p>Bệnh răng – hàm – mặt: <c:out value="${e.dentalConditions}" default="Chưa cập nhật"/></p>
+        <c:if test="${not empty e.cardiovascularExam}"><p>Tim mạch: <c:out value="${e.cardiovascularExam}"/></p></c:if>
+        <c:if test="${not empty e.respiratoryExam}"><p>Hô hấp: <c:out value="${e.respiratoryExam}"/></p></c:if>
+        <c:if test="${not empty e.digestiveExam}"><p>Tiêu hóa: <c:out value="${e.digestiveExam}"/></p></c:if>
+        <c:if test="${not empty e.renalUrinaryExam}"><p>Thận – tiết niệu: <c:out value="${e.renalUrinaryExam}"/></p></c:if>
+        <c:if test="${not empty e.neurologicalExam}"><p>Thần kinh: <c:out value="${e.neurologicalExam}"/></p></c:if>
+        <c:if test="${not empty e.mentalExam}"><p>Tâm thần: <c:out value="${e.mentalExam}"/></p></c:if>
+        <c:if test="${not empty e.otherClinicalExam}"><p>Khám lâm sàng khác: <c:out value="${e.otherClinicalExam}"/></p></c:if>
+        <c:if test="${not empty e.visionExam}"><p>Mắt / thị lực: <c:out value="${e.visionExam}"/></p></c:if>
+        <c:if test="${not empty e.eyeConditions}"><p>Bệnh về mắt: <c:out value="${e.eyeConditions}"/></p></c:if>
+        <c:if test="${not empty e.entExam}"><p>Tai – mũi – họng: <c:out value="${e.entExam}"/></p></c:if>
+        <c:if test="${not empty e.entConditions}"><p>Bệnh tai – mũi – họng: <c:out value="${e.entConditions}"/></p></c:if>
+        <c:if test="${not empty e.dentalExam}"><p>Răng – hàm – mặt: <c:out value="${e.dentalExam}"/></p></c:if>
+        <c:if test="${not empty e.dentalConditions}"><p>Bệnh răng – hàm – mặt: <c:out value="${e.dentalConditions}"/></p></c:if>
       </div></div>
+      </c:if>
+      <c:if test="${not empty e.laboratoryResults or not empty e.overallConclusion or not empty e.healthAdvice or not empty e.examinationDate or not empty e.examinerName}">
       <div class="health-record-group"><h3 class="font-bold mb-3">Khám cận lâm sàng và kết luận</h3><div class="grid sm:grid-cols-2 gap-3">
-        <p class="whitespace-pre-line">Kết quả xét nghiệm: <c:out value="${e.laboratoryResults}" default="Chưa cập nhật"/></p>
-        <p class="whitespace-pre-line">Kết luận chung: <c:out value="${e.overallConclusion}" default="Chưa cập nhật"/></p>
-        <p class="whitespace-pre-line">Lời dặn sức khỏe: <c:out value="${e.healthAdvice}" default="Chưa cập nhật"/></p>
-        <p>Ngày khám: <c:out value="${e.examinationDate}" default="Chưa cập nhật"/></p>
-        <p>Người kết luận: <c:out value="${e.examinerName}" default="Chưa cập nhật"/></p>
+        <c:if test="${not empty e.laboratoryResults}"><p class="whitespace-pre-line">Kết quả xét nghiệm: <c:out value="${e.laboratoryResults}"/></p></c:if>
+        <c:if test="${not empty e.overallConclusion}"><p class="whitespace-pre-line">Kết luận chung: <c:out value="${e.overallConclusion}"/></p></c:if>
+        <c:if test="${not empty e.healthAdvice}"><p class="whitespace-pre-line">Lời dặn sức khỏe: <c:out value="${e.healthAdvice}"/></p></c:if>
+        <c:if test="${not empty e.examinationDate}"><p>Ngày khám: <c:out value="${e.examinationDate}"/></p></c:if>
+        <c:if test="${not empty e.examinerName}"><p>Người kết luận: <c:out value="${e.examinerName}"/></p></c:if>
       </div></div>
+      </c:if>
     </section>
       </c:otherwise>
     </c:choose>
