@@ -248,22 +248,22 @@
       const schedWrap = document.getElementById('scheduledTimeWrapper');
       const instantHint = document.getElementById('instantTimeHint');
       const dateInput = document.getElementById('startDateInput');
-      const hourSelect = document.getElementById('startHourInput');
+      const hourSelect = document.getElementById('startClockInput');
       const cardInst = document.getElementById('cardModeInstant');
       const cardSched = document.getElementById('cardModeScheduled');
 
       if (isInstant) {
         schedWrap.classList.add('hidden');
         instantHint.classList.remove('hidden');
-        dateInput.required = false;
-        hourSelect.required = false;
+        if (dateInput) dateInput.required = false;
+        if (hourSelect) hourSelect.required = false;
         cardInst.className = 'flex items-start gap-3 p-4 rounded-2xl border-2 border-brand-500 bg-brand-50/40 cursor-pointer transition';
         cardSched.className = 'flex items-start gap-3 p-4 rounded-2xl border border-slate-200 cursor-pointer hover:border-brand-400 transition';
       } else {
         schedWrap.classList.remove('hidden');
         instantHint.classList.add('hidden');
-        dateInput.required = true;
-        hourSelect.required = true;
+        if (dateInput) dateInput.required = true;
+        if (hourSelect) hourSelect.required = true;
         cardSched.className = 'flex items-start gap-3 p-4 rounded-2xl border-2 border-brand-500 bg-brand-50/40 cursor-pointer transition';
         cardInst.className = 'flex items-start gap-3 p-4 rounded-2xl border border-slate-200 cursor-pointer hover:border-brand-400 transition';
         syncStartTime();
