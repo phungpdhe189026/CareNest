@@ -139,6 +139,9 @@
             <c:set var="etStr" value="${booking.endTime}" />
             ${fn:substring(stStr, 8, 10)}/${fn:substring(stStr, 5, 7)}/${fn:substring(stStr, 0, 4)}&nbsp;&nbsp;${fn:substring(stStr, 11, 16)} - ${fn:substring(etStr, 11, 16)}
           </p>
+          <c:if test="${not empty booking.pickupAddress}">
+            <p class="text-sm text-slate-600 mt-0.5">Địa chỉ: <c:out value="${booking.pickupAddress}" /></p>
+          </c:if>
           <p class="text-xs text-slate-500 mt-0.5">Thanh toán: ${booking.paymentMethod} &bull; ${booking.paymentStatus == 'PAID' ? 'Đã thanh toán' : 'Thanh toán sau (Pay Later)'}</p>
         </div>
         <div class="text-right">
