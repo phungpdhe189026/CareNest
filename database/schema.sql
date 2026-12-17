@@ -374,6 +374,7 @@ CREATE TABLE Bookings (
     checkin_time          DATETIME       NULL,
     checkin_lat           DECIMAL(10,7)  NULL,
     checkin_lng           DECIMAL(10,7)  NULL,
+    early_checkin_reason  VARCHAR(255)   NULL,
     checkout_time         DATETIME       NULL,
     checkout_lat          DECIMAL(10,7)  NULL,
     checkout_lng          DECIMAL(10,7)  NULL,
@@ -934,4 +935,14 @@ CREATE TABLE DeviceOrderItems (
 
 INSERT INTO DeviceOrderItems (device_order_id, device_id)
 SELECT device_order_id, device_id FROM DeviceOrders WHERE device_id IS NOT NULL;
+*/
+
+-- ============================================================================
+-- NÂNG CẤP LÝ DO CHECK-IN SỚM TRÊN DATABASE CŨ
+-- ============================================================================
+/*
+USE carenest;
+
+ALTER TABLE Bookings
+    ADD COLUMN early_checkin_reason VARCHAR(255) NULL AFTER checkin_lng;
 */

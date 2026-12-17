@@ -90,6 +90,22 @@
         <i class="fa-solid fa-rotate-left mr-1.5"></i> Đã từ chối xác nhận từ xa. Đơn quay về trạng thái Đã xác nhận để bạn đổi điều dưỡng hoặc chờ điều dưỡng đến đúng địa chỉ.
       </div>
     </c:if>
+    <c:if test="${param.incidentReported == '1'}">
+      <div class="appt-toast pointer-events-auto shadow-lg rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+        <i class="fa-solid fa-circle-check mr-1.5"></i> Đã gửi báo cáo sự cố tới đội ngũ CSKH! Chúng tôi sẽ kiểm tra và hỗ trợ bạn ngay.
+      </div>
+    </c:if>
+    <c:if test="${not empty param.incidentError}">
+      <div class="appt-toast pointer-events-auto shadow-lg rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800 font-medium">
+        <i class="fa-solid fa-triangle-exclamation mr-1.5"></i>
+        <c:choose>
+          <c:when test="${param.incidentError == 'already_open'}">Đơn này đã có báo cáo sự cố đang chờ CSKH xử lý.</c:when>
+          <c:when test="${param.incidentError == 'missing_details'}">Vui lòng mô tả thêm chi tiết sự cố (tối thiểu 5 ký tự).</c:when>
+          <c:when test="${param.incidentError == 'not_eligible'}">Chỉ báo cáo được sự cố đối với các đơn đã Check-in hoặc Check-out của bạn.</c:when>
+          <c:otherwise>Không thể gửi báo cáo sự cố lúc này. Vui lòng thử lại.</c:otherwise>
+        </c:choose>
+      </div>
+    </c:if>
     </div>
 
     <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit">
@@ -126,8 +142,7 @@
                       <c:choose>
                         <c:when test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">Đang quét Điều dưỡng</c:when>
                         <c:when test="${b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT'}">Chờ Điều dưỡng nhận lịch</c:when>
-                        <c:when test="${b.bookingStatus == 'CONFIRMED'}">Đã có Điều dưỡng</c:when>
-                        <c:when test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">${b.earlyCheckinRequest ? 'Điều dưỡng xin Check-in sớm' : 'Điều dưỡng chờ xác nhận đến nơi'}</c:when>
+                        <c:when test="${b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">Đã có Điều dưỡng</c:when>
                         <c:when test="${b.bookingStatus == 'IN_PROGRESS'}">Đang chăm sóc (Đã Check-in)</c:when>
                         <c:when test="${b.bookingStatus == 'PENDING_FINAL_PAYMENT'}">Chờ khách thanh toán sau ca</c:when>
                         <c:when test="${b.bookingStatus == 'READY_TO_CHECKOUT'}">Đã thanh toán — Chờ Điều dưỡng Check-out</c:when>
@@ -138,7 +153,7 @@
                     </span>
                     <c:if test="${b.earlyCheckedInMinutes != null && b.earlyCheckedInMinutes > 30}">
                       <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800">
-                        <i class="fa-solid fa-clock-rotate-left mr-1"></i> Check-in sớm ${b.earlyCheckedInMinutes} phút (Khách đã xác nhận)
+                        <i class="fa-solid fa-clock-rotate-left mr-1"></i> Check-in sớm ${b.earlyCheckedInMinutes} phút
                       </span>
                     </c:if>
                     <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${b.paymentStatus == 'REFUND_REQUIRED' ? 'bg-rose-100 text-rose-800' : (b.paymentStatus == 'PAID' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700')}">
@@ -202,12 +217,12 @@
                           <span><strong>Kinh nghiệm:</strong> ${b.caregiverExp} năm</span>
                           <span><strong>Đánh giá:</strong> ★ ${b.caregiverRating}</span>
                         </div>
-                        <c:if test="${(b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE' || b.bookingStatus == 'READY_TO_CHECKOUT' || b.bookingStatus == 'WAIT_REPORT') && not empty b.evvOtp}">
+                        <c:if test="${(b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE') && not empty b.evvOtp}">
                           <div class="mt-2 inline-flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-emerald-900">
                             <i class="fa-solid fa-key text-emerald-600"></i>
-                            <span>Mã EVV OTP ${(b.bookingStatus == 'READY_TO_CHECKOUT' || b.bookingStatus == 'WAIT_REPORT') ? 'Check-out' : 'Check-in'}:</span>
+                            <span>Mã EVV OTP dự phòng khi Check-in:</span>
                             <strong class="font-mono text-sm tracking-widest text-emerald-700"><c:out value="${b.evvOtp}" /></strong>
-                            <span class="text-[11px] text-emerald-700">${(b.bookingStatus == 'READY_TO_CHECKOUT' || b.bookingStatus == 'WAIT_REPORT') ? '(Đọc cho Điều dưỡng khi Check-out nếu GPS lệch hoặc kết thúc sớm)' : '(Đọc cho Điều dưỡng khi đến nơi nếu GPS bị lệch)'}</span>
+                            <span class="text-[11px] text-emerald-700">(Đọc cho Điều dưỡng nếu GPS bị lệch)</span>
                           </div>
                         </c:if>
                       </c:when>
@@ -231,14 +246,24 @@
                       <i class="fa-solid fa-circle-info mr-1"></i> <strong>Lý do hủy:</strong> <c:out value="${b.cancelReason}" />
                     </div>
                   </c:if>
-                  <c:if test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE' && b.earlyCheckinRequest}">
-                    <div class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                      <i class="fa-solid fa-clock mr-1"></i>
-                      Điều dưỡng xin <strong>Check-in SỚM (${b.earlyMinutes} phút trước giờ hẹn)</strong>.
-                      <c:if test="${b.crossDayEarlyRequest}">
-                        Khi bạn xác nhận, hệ thống sẽ chuyển ca này sang bắt đầu ngay bây giờ.
+                  <c:if test="${not empty b.earlyCheckinReason}">
+                    <div class="text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-xl px-3 py-1.5 w-fit">
+                      <i class="fa-solid fa-comment-dots text-sky-600 mr-1"></i>
+                      <strong>Lý do Check-in sớm:</strong> <c:out value="${b.earlyCheckinReason}" />
+                    </div>
+                  </c:if>
+                  <c:if test="${not empty b.incidentStatus}">
+                    <div class="text-xs rounded-xl px-3 py-2 border ${b.incidentStatus == 'RESOLVED' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'} space-y-0.5">
+                      <div class="font-bold">
+                        <i class="fa-solid ${b.incidentStatus == 'RESOLVED' ? 'fa-circle-check text-emerald-600' : 'fa-triangle-exclamation text-amber-600'} mr-1"></i>
+                        ${b.incidentStatus == 'RESOLVED' ? 'CSKH đã xử lý báo cáo sự cố' : 'Đã gửi báo cáo sự cố — CSKH đang tiếp nhận'}
+                      </div>
+                      <c:if test="${not empty b.incidentDesc}">
+                        <div>Nội dung: <c:out value="${b.incidentDesc}" /></div>
                       </c:if>
-                      Chỉ bấm xác nhận nếu hai bên đã thỏa thuận.
+                      <c:if test="${b.incidentStatus == 'RESOLVED' && not empty b.incidentReply}">
+                        <div class="text-emerald-800"><strong>Phản hồi CSKH:</strong> <c:out value="${b.incidentReply}" /></div>
+                      </c:if>
                     </div>
                   </c:if>
                 </div>
@@ -263,28 +288,6 @@
                       </button>
                     </form>
                   </c:if>
-
-
-
-                  <c:if test="${b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
-                    <form action="${pageContext.request.contextPath}/customer/checkin-approve" method="POST">
-                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
-                      <input type="hidden" name="action" value="approve" />
-                      <button type="submit"
-                              class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-                        <i class="fa-solid fa-user-check mr-1"></i> Xác nhận Điều dưỡng đã đến
-                      </button>
-                    </form>
-                    <form action="${pageContext.request.contextPath}/customer/checkin-approve" method="POST">
-                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
-                      <input type="hidden" name="action" value="reject" />
-                      <button type="submit"
-                              class="px-3.5 py-2 rounded-xl border border-amber-300 text-amber-800 hover:bg-amber-50 text-xs font-semibold transition">
-                        <i class="fa-solid fa-xmark mr-1"></i> Chưa thấy đến
-                      </button>
-                    </form>
-                  </c:if>
-
                   <%-- Hủy đơn (action=cancel, from=appointments) mở popup chọn lý do trước khi gửi POST tới BookingController (/customer/booking) --%>
                   <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER' || b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT' || b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'PENDING_PAYMENT'}">
                     <button type="button" onclick="openCancelModal('${b.bookingId}', '${b.bookingCode}')"
@@ -306,6 +309,13 @@
                       <i class="fa-solid fa-file-medical mr-1"></i> ${b.hasReport ? 'Báo cáo &amp; Đánh giá' : 'Đánh giá'}
                     </a>
                   </c:if>
+
+                  <c:if test="${(b.bookingStatus == 'IN_PROGRESS' || b.bookingStatus == 'WAIT_REPORT' || b.bookingStatus == 'PENDING_FINAL_PAYMENT' || b.bookingStatus == 'READY_TO_CHECKOUT' || b.bookingStatus == 'COMPLETED') && (b.incidentStatus != 'OPEN' && b.incidentStatus != 'IN_PROGRESS')}">
+                    <button type="button" onclick="openIncidentModal('${b.bookingId}', '${b.bookingCode}', '${b.bookingStatus}')"
+                            class="px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold transition">
+                      <i class="fa-solid fa-triangle-exclamation mr-1"></i> Báo cáo sự cố
+                    </button>
+                  </c:if>
                 </div>
               </div>
             </c:forEach>
@@ -315,6 +325,42 @@
     </div>
   </main>
 
+  <div id="reportIncidentModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900">Báo cáo sự cố đơn <span id="incidentModalCode" class="text-rose-600"></span></h3>
+        <button type="button" onclick="closeIncidentModal()" class="text-slate-400 hover:text-slate-700 text-lg">&times;</button>
+      </div>
+      <form action="${pageContext.request.contextPath}/customer/report-incident" method="POST" onsubmit="return submitIncidentModal(event)" class="space-y-4">
+        <input type="hidden" id="incidentModalBookingId" name="bookingId" value="" />
+        <div class="space-y-2 text-sm text-slate-700">
+          <p class="font-semibold text-slate-800">Chọn vấn đề bạn đang gặp:</p>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="issueCategory" value="NOT_ARRIVED_CHECKIN" class="text-rose-600" />
+            <span>Đã ấn Check-in nhưng chưa thấy điều dưỡng đến</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="issueCategory" value="NOT_ARRIVED_CHECKOUT" class="text-rose-600" />
+            <span>Đã ấn Check-out nhưng chưa thấy đến / chưa hoàn tất</span>
+          </label>
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="issueCategory" value="OTHER" class="text-rose-600" />
+            <span>Sự cố khác trong quá trình chăm sóc</span>
+          </label>
+        </div>
+        <div>
+          <label for="incidentDetailsInput" class="block text-xs font-semibold text-slate-600 mb-1">Ghi chú thêm (nếu có)</label>
+          <textarea id="incidentDetailsInput" name="details" rows="3" maxlength="500"
+                    placeholder="VD: Đã qua giờ hẹn 20 phút vẫn chưa thấy điều dưỡng tới nhà..."
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-rose-500 focus:border-rose-500"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeIncidentModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50">Đóng</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">Gửi báo cáo CSKH</button>
+        </div>
+      </form>
+    </div>
+  </div>
   <div id="cancelBookingModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -371,7 +417,7 @@
         if (status === 'WAITING') show = waitingSet.includes(s);
         if (status === 'IN_PROGRESS') show = inProgressSet.includes(s);
         if (status === 'CONFIRMED') show = confirmedSet.includes(s);
-        if (status === 'NOTIFICATIONS') show = (s === 'CANCELLED' || s === 'CHECKIN_PENDING_OVERRIDE');
+        if (status === 'NOTIFICATIONS') show = (s === 'CANCELLED');
         card.style.display = show ? '' : 'none';
       });
     }
@@ -413,11 +459,39 @@
       document.getElementById('cancelModalReason').value = reason;
       return true;
     }
+    function openIncidentModal(bookingId, bookingCode, bookingStatus) {
+      document.getElementById('incidentModalBookingId').value = bookingId;
+      document.getElementById('incidentModalCode').textContent = bookingCode || '';
+      document.getElementById('incidentDetailsInput').value = '';
+      const defVal = bookingStatus === 'COMPLETED' ? 'NOT_ARRIVED_CHECKOUT' : 'NOT_ARRIVED_CHECKIN';
+      document.querySelectorAll('input[name="issueCategory"]').forEach(r => {
+        r.checked = (r.value === defVal);
+      });
+      document.getElementById('reportIncidentModal').classList.remove('hidden');
+    }
+    function closeIncidentModal() {
+      document.getElementById('reportIncidentModal').classList.add('hidden');
+    }
+    function submitIncidentModal(e) {
+      const selected = document.querySelector('input[name="issueCategory"]:checked');
+      if (!selected) {
+        e.preventDefault();
+        alert('Vui lòng chọn loại sự cố.');
+        return false;
+      }
+      const details = (document.getElementById('incidentDetailsInput').value || '').trim();
+      if (selected.value === 'OTHER' && details.length < 5) {
+        e.preventDefault();
+        alert('Vui lòng nhập mô tả ngắn cho sự cố khác (tối thiểu 5 ký tự).');
+        return false;
+      }
+      return true;
+    }
     document.addEventListener('DOMContentLoaded', () => {
       if (new URLSearchParams(window.location.search).get('tab') === 'NOTIFICATIONS') {
         document.querySelectorAll('.appt-card').forEach(card => {
           const s = card.dataset.status;
-          card.style.display = (s === 'CANCELLED' || s === 'CHECKIN_PENDING_OVERRIDE') ? '' : 'none';
+          card.style.display = (s === 'CANCELLED') ? '' : 'none';
         });
       }
     });

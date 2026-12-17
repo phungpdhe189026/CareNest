@@ -19,6 +19,7 @@ public class CaregiverShiftDTO {
     private Timestamp endTime;
     private Timestamp checkinTime;
     private String checkinMethod;
+    private String earlyCheckinReason;
     private Timestamp checkoutTime;
     private Timestamp searchExpiresAt;
     private String pickupAddress;
@@ -120,6 +121,14 @@ public class CaregiverShiftDTO {
 
     public void setCheckinMethod(String checkinMethod) {
         this.checkinMethod = checkinMethod;
+    }
+
+    public String getEarlyCheckinReason() {
+        return earlyCheckinReason;
+    }
+
+    public void setEarlyCheckinReason(String earlyCheckinReason) {
+        this.earlyCheckinReason = earlyCheckinReason;
     }
 
     public Timestamp getCheckoutTime() {

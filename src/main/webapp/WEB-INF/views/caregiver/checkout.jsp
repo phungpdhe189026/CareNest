@@ -5,7 +5,7 @@
 <html lang="vi">
 <head>
   <%@ include file="/WEB-INF/jspf/head.jspf" %>
-  <%@ include file="/WEB-INF/jspf/leaflet-head.jspf" %>
+  <script src="${pageContext.request.contextPath}/assets/js/carenest-map.js?v=20261217-1"></script>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-50 ${sessionScope.easyMode ? 'easy-mode' : ''}">
   <%@ include file="/WEB-INF/jspf/navbar.jspf" %>
@@ -13,9 +13,9 @@
   <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-8 space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-extrabold text-slate-900">Xác nhận EVV Check-out &amp; Hoàn tất ca</h1>
+        <h1 class="text-2xl font-extrabold text-slate-900">Xác nhận Check-out &amp; Hoàn tất ca</h1>
         <p class="text-sm text-slate-500">
-          Kiểm chứng rời điểm hẹn (GPS &le; ${detail.evvRadiusMeters} m hoặc mã EVV OTP) sau khi đã nộp Báo cáo sau ca và hoàn tất thanh toán.
+          Hoàn tất ca làm việc sau khi đã nộp Báo cáo sau ca và khách hàng đã thanh toán (không giới hạn khoảng cách).
         </p>
       </div>
       <a href="${pageContext.request.contextPath}/caregiver/shifts"
@@ -63,19 +63,6 @@
             <li>Ca làm chưa sẵn sàng để Check-out lúc này.</li>
           </c:if>
         </ul>
-      </div>
-    </c:if>
-
-    <c:if test="${detail.readyToCheckout && detail.tooEarlyToCheckout}">
-      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-medium text-amber-900 space-y-1">
-        <div>
-          <i class="fa-regular fa-hourglass-half mr-1.5"></i>
-          Thời gian chăm sóc thực tế mới đạt <strong>${detail.elapsedMinutes} phút</strong>
-          (ngưỡng tối thiểu để Check-out GPS tự động là <strong>${detail.minShiftMinutes} phút</strong>).
-        </div>
-        <p class="text-xs text-amber-800">
-          Để tránh bấm Check-out nhầm hoặc kết thúc quá sớm một phía, nút <strong>Check-out GPS tự động (&le; ${detail.evvRadiusMeters} m)</strong> đang tạm khóa. Nếu hai bên thống nhất hoàn thành ca ngay, vui lòng nhập <strong>Mã EVV OTP 6 số</strong> trên màn hình Lịch hẹn của khách hàng ở cột bên phải.
-        </p>
       </div>
     </c:if>
 
@@ -140,13 +127,20 @@
           </c:if>
         </div>
         <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-4">
-          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Điểm hẹn EVV Check-out</div>
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Địa điểm chăm sóc</div>
           <div class="font-semibold text-slate-800 mt-1">
             <i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>
             <c:out value="${detail.pickupAddress}" />
           </div>
         </div>
       </div>
+
+      <c:if test="${not empty detail.earlyCheckinReason}">
+        <div class="rounded-2xl bg-sky-50 border border-sky-200 p-3.5 text-xs text-sky-900">
+          <i class="fa-solid fa-comment-dots text-sky-600 mr-1"></i>
+          <strong>Lý do Check-in sớm:</strong> <c:out value="${detail.earlyCheckinReason}" />
+        </div>
+      </c:if>
 
       <c:if test="${detail.hasReport}">
         <div class="rounded-2xl border border-indigo-200/80 bg-indigo-50/60 p-4 text-xs space-y-1.5">
@@ -169,142 +163,57 @@
     </section>
 
     <c:if test="${detail.readyToCheckout}">
-      <div class="grid lg:grid-cols-2 gap-6">
-        <!-- Cách 1: Check-out theo GPS thực tế (<= 50m) -->
-        <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between space-y-4">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="text-base font-extrabold text-slate-900">
-                <i class="fa-solid fa-satellite-dish text-emerald-600 mr-1.5"></i> 1. Check-out theo GPS thực tế
-              </h2>
-              <button type="button" onclick="refreshGps()"
-                      class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
-                <i class="fa-solid fa-arrows-rotate mr-1"></i> Lấy lại GPS
-              </button>
-            </div>
-
-            <div id="gpsStatusBox" class="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700 space-y-1.5">
-              <div class="font-bold text-slate-800">
-                <i class="fa-solid fa-spinner fa-spin mr-1 text-brand-600"></i> Đang lấy tọa độ GPS từ thiết bị...
-              </div>
-              <p class="text-slate-500">Vui lòng bấm <strong>Cho phép (Allow)</strong> truy cập vị trí trên trình duyệt.</p>
-            </div>
-
-            <div class="space-y-1.5">
-              <div id="checkoutMap"
-                   class="carenest-map-frame w-full h-56 rounded-2xl border border-slate-200 overflow-hidden bg-slate-100"></div>
-              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                <div class="flex flex-wrap items-center gap-3">
-                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span> Điểm hẹn + vòng ${detail.evvRadiusMeters} m</span>
-                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-teal-600 inline-block"></span> Vị trí của bạn</span>
-                </div>
-                <a id="checkoutGmapsLink" target="_blank" rel="noopener"
-                   href="https://www.google.com/maps?q=${detail.pickupLat},${detail.pickupLng}"
-                   class="font-semibold text-brand-700 hover:underline">
-                  Mở Google Maps <i class="fa-solid fa-arrow-up-right-from-square ml-0.5"></i>
-                </a>
-              </div>
-            </div>
+      <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">
+              <i class="fa-solid fa-flag-checkered text-brand-600 mr-1.5"></i> Hoàn tất Check-out ca làm
+            </h2>
+            <p class="text-sm text-slate-600 mt-1">
+              Khi bấm xác nhận, ca làm sẽ chuyển sang <strong>Hoàn thành</strong> và lịch của bạn được giải phóng để nhận đơn mới.
+              Bạn có thể bấm ngay tại nhà hoặc tạm giữ trạng thái này để nghỉ ngơi trước khi nhận ca tiếp theo.
+            </p>
           </div>
+        </div>
 
-          <form id="gpsCheckoutForm" action="${pageContext.request.contextPath}/caregiver/checkout" method="POST" class="space-y-3">
-            <input type="hidden" name="bookingId" value="${detail.bookingId}" />
-            <input type="hidden" name="mode" value="gps" />
-            <input type="hidden" id="gpsLat" name="lat" />
-            <input type="hidden" id="gpsLng" name="lng" />
+        <form id="confirmCheckoutForm" action="${pageContext.request.contextPath}/caregiver/checkout" method="POST"
+              class="flex flex-wrap items-center gap-3">
+          <input type="hidden" name="bookingId" value="${detail.bookingId}" />
+          <input type="hidden" name="mode" value="confirm" />
+          <input type="hidden" id="gpsLat" name="lat" />
+          <input type="hidden" id="gpsLng" name="lng" />
 
-            <c:if test="${detail.tooEarlyToCheckout}">
-              <div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-semibold text-amber-800">
-                <i class="fa-solid fa-lock mr-1"></i> Tạm khóa Check-out GPS tự động vì thời gian chăm sóc mới đạt ${detail.elapsedMinutes} phút (&lt; ${detail.minShiftMinutes} phút).
-              </div>
-            </c:if>
-
-            <button id="gpsSubmitBtn" type="submit" disabled
-                    class="w-full px-5 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
-              <i class="fa-solid fa-flag-checkered"></i> Xác nhận Check-out GPS (&le; ${detail.evvRadiusMeters} m)
-            </button>
-          </form>
-        </section>
-
-        <!-- Cách 2: Dự phòng EVV OTP 6 số -->
-        <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between space-y-5">
-          <div class="space-y-4">
-            <div>
-              <h2 class="text-base font-extrabold text-slate-900">
-                <i class="fa-solid fa-key text-brand-600 mr-1.5"></i> 2. Xác nhận hoàn tất bằng mã EVV OTP
-              </h2>
-              <p class="text-xs text-slate-500 mt-1">
-                <c:choose>
-                  <c:when test="${detail.tooEarlyToCheckout}">
-                    Cần mã EVV OTP 6 số của khách hàng để kết thúc ca sớm.
-                  </c:when>
-                  <c:otherwise>
-                    Dùng khi GPS trong nhà bị lệch hoặc thiết bị chưa mở định vị.
-                  </c:otherwise>
-                </c:choose>
-              </p>
-            </div>
-
-            <form action="${pageContext.request.contextPath}/caregiver/checkout" method="POST" class="space-y-3 pt-1">
-              <input type="hidden" name="bookingId" value="${detail.bookingId}" />
-              <input type="hidden" name="mode" value="otp" />
-              <input type="hidden" class="shared-lat" name="lat" />
-              <input type="hidden" class="shared-lng" name="lng" />
-
-              <div>
-                <label for="evvOtpInput" class="block text-xs font-bold text-slate-700 mb-1">
-                  Mã EVV OTP 6 số (từ Lịch hẹn của khách)
-                </label>
-                <input id="evvOtpInput" type="text" name="evvOtp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required
-                       placeholder="Nhập 6 chữ số OTP..."
-                       ${detail.otpCheckoutReady ? '' : 'disabled'}
-                       class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono tracking-widest focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:bg-slate-100" />
-              </div>
-              <button type="submit" ${detail.otpCheckoutReady ? '' : 'disabled'}
-                      class="w-full px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold transition flex items-center justify-center gap-2">
-                <i class="fa-solid fa-shield-check"></i>
-                ${detail.tooEarlyToCheckout ? 'Xác nhận kết thúc ca bằng OTP' : 'Check-out bằng mã OTP'}
-              </button>
-            </form>
-          </div>
-        </section>
-      </div>
+          <button id="checkoutSubmitBtn" type="submit"
+                  class="px-6 py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition inline-flex items-center justify-center gap-2">
+            <i class="fa-solid fa-circle-check"></i> Xác nhận Check-out &amp; Hoàn tất ca
+          </button>
+          <a href="${pageContext.request.contextPath}/caregiver/shifts"
+             class="px-5 py-3.5 rounded-2xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">
+            Để sau (Nghỉ ngơi)
+          </a>
+          <span id="checkoutGpsNote" class="text-xs text-slate-500"></span>
+        </form>
+      </section>
     </c:if>
   </main>
 
   <script>
-    const PICKUP_LAT = Number('${detail.pickupLat}');
-    const PICKUP_LNG = Number('${detail.pickupLng}');
-    const EVV_RADIUS_M = Number('${detail.evvRadiusMeters}');
     const GPS_CHECKOUT_READY = ${detail.gpsCheckoutReady};
-    const TOO_EARLY_CHECKOUT = ${detail.tooEarlyToCheckout};
-    const MIN_SHIFT_MINUTES = Number('${detail.minShiftMinutes}');
-
-    const evvController = CareNestMap.createEvvController({
-      mapId: 'checkoutMap',
-      gmapsLinkId: 'checkoutGmapsLink',
-      statusBoxId: 'gpsStatusBox',
-      submitBtnId: 'gpsSubmitBtn',
-      gpsLatId: 'gpsLat',
-      gpsLngId: 'gpsLng',
-      pickupLat: PICKUP_LAT,
-      pickupLng: PICKUP_LNG,
-      radiusMeters: EVV_RADIUS_M,
-      gpsWindowReady: GPS_CHECKOUT_READY,
-      actionLabel: 'Check-out',
-      lockedHintHtml: '',
-      unsupportedHint: 'Hãy sử dụng mã EVV OTP 6 số ở cột bên cạnh.',
-      outOfRangeHint: 'Nếu GPS bị lệch hoặc ở trong nhà, hãy nhập <strong>mã EVV OTP 6 số</strong> từ Lịch hẹn của khách hàng.',
-      gpsErrorHint: 'Bạn vẫn có thể hoàn tất Check-out bằng mã EVV OTP 6 số ở cột bên cạnh.'
-    });
-
-    function refreshGps() {
-      evvController.refreshGps();
-    }
+    const TOO_EARLY_CHECKOUT = false;
 
     document.addEventListener('DOMContentLoaded', () => {
-      refreshGps();
-      evvController.initMap();
+      if (!GPS_CHECKOUT_READY || !window.CareNestMap) return;
+      CareNestMap.acquireBrowserGps(
+        pos => {
+          const latEl = document.getElementById('gpsLat');
+          const lngEl = document.getElementById('gpsLng');
+          const noteEl = document.getElementById('checkoutGpsNote');
+          if (latEl) latEl.value = pos.coords.latitude.toFixed(7);
+          if (lngEl) lngEl.value = pos.coords.longitude.toFixed(7);
+          if (noteEl) noteEl.textContent = 'Đã ghi nhận kèm tọa độ vị trí hiện tại.';
+        },
+        () => {}
+      );
     });
   </script>
 

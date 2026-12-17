@@ -89,7 +89,9 @@ public class NotificationServlet extends HttpServlet {
     }
 
     private int countPendingIncidents() {
-        String sql = "SELECT COUNT(*) FROM Bookings WHERE booking_status = 'CANCELLED' AND payment_status = 'REFUND_REQUIRED'";
+        String sql = "SELECT "
+                + "(SELECT COUNT(*) FROM Bookings WHERE booking_status = 'CANCELLED' AND payment_status = 'REFUND_REQUIRED') "
+                + "+ (SELECT COUNT(*) FROM SupportTickets WHERE ticket_type IN ('EVV_MISMATCH', 'SHIFT_INCIDENT') AND status IN ('OPEN', 'IN_PROGRESS'))";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -166,14 +168,7 @@ public class NotificationServlet extends HttpServlet {
                                 : "theo yêu cầu";
                         msg = "Đơn #" + code + " đã bị hủy " + reasonText + ".";
                     } else if ("CHECKIN_PENDING_OVERRIDE".equals(status)) {
-                        LocalDateTime now = LocalDateTime.now();
-                        if (startLdt != null && now.isBefore(startLdt.minusMinutes(30))) {
-                            long earlyMin = Math.max(1L, Duration.between(now, startLdt).toMinutes());
-                            msg = "Đơn #" + code + " có yêu cầu Check-in SỚM (trước " + earlyMin
-                                    + " phút) từ Điều dưỡng — vui lòng vào Lịch hẹn để xác nhận nếu bạn đồng ý.";
-                        } else {
-                            msg = "Đơn #" + code + " phát sinh yêu cầu xác nhận Check-in từ xa của Điều dưỡng.";
-                        }
+                        msg = "Đơn #" + code + " đang sẵn sàng để Điều dưỡng Check-in.";
                     } else if ("CONFIRMED".equals(status)) {
                         msg = "Đơn #" + code + " đã được gán Điều dưỡng thành công.";
                     } else if ("IN_PROGRESS".equals(status)) {

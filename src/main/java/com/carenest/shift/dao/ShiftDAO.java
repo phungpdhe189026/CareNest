@@ -147,7 +147,7 @@ public class ShiftDAO {
                 + "CASE WHEN bec.caregiver_id IS NOT NULL THEN 'CANCELLED' ELSE b.booking_status END AS booking_status, "
                 + "COALESCE(bec.cancel_reason, b.cancel_reason) AS cancel_reason, "
                 + "b.payment_method, b.payment_status, "
-                + "b.start_time, b.end_time, b.checkin_time, b.checkin_method, b.checkout_time, "
+                + "b.start_time, b.end_time, b.checkin_time, b.checkin_method, b.early_checkin_reason, b.checkout_time, "
                 + "b.search_expires_at, b.pickup_address, b.pickup_lat, b.pickup_lng, "
                 + "b.total_amount, b.caregiver_payout, "
                 + "s.service_name, r.full_name AS recipient_name, r.gender AS recipient_gender, "
@@ -171,6 +171,7 @@ public class ShiftDAO {
                     CaregiverShiftDTO dto = mapShiftDto(rs);
                     dto.setCheckinTime(rs.getTimestamp("checkin_time"));
                     dto.setCheckinMethod(rs.getString("checkin_method"));
+                    dto.setEarlyCheckinReason(rs.getString("early_checkin_reason"));
                     dto.setCheckoutTime(rs.getTimestamp("checkout_time"));
                     dto.setHasReport(rs.getBoolean("has_report"));
                     if (!canViewHealthProfile) {

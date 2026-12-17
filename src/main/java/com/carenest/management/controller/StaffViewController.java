@@ -5,6 +5,7 @@ import com.carenest.common.util.AuthUtil;
 import com.carenest.common.util.JsonUtil;
 import com.carenest.health.dto.SosAlertViewDTO;
 import com.carenest.health.service.TelemetrySosService;
+import com.carenest.management.dao.ShiftIncidentTicketDAO;
 import com.carenest.management.service.IncidentService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -21,6 +22,7 @@ import java.util.Map;
 public class StaffViewController extends HttpServlet {
 
     private final IncidentService incidentService = new IncidentService();
+    private final ShiftIncidentTicketDAO ticketDAO = new ShiftIncidentTicketDAO();
     private final TelemetrySosService telemetrySosService = new TelemetrySosService();
 
     // Nhận GET /staff/incidents -> gọi incidentService.getCancelledPaidIncidents() -> forward sang staff/incidents.jsp
@@ -34,8 +36,9 @@ public class StaffViewController extends HttpServlet {
         if ("/staff/incidents".equals(path)) {
             try {
                 request.setAttribute("incidents", incidentService.getCancelledPaidIncidents());
+                request.setAttribute("evvTickets", ticketDAO.listShiftIncidentTickets());
             } catch (SQLException e) {
-                throw new ServletException("Failed to load cancelled paid bookings", e);
+                throw new ServletException("Failed to load staff incidents", e);
             }
             request.getRequestDispatcher("/WEB-INF/views/staff/incidents.jsp").forward(request, response);
             return;
@@ -88,6 +91,25 @@ public class StaffViewController extends HttpServlet {
                 return;
             } catch (SQLException e) {
                 throw new ServletException("Failed to resolve incident", e);
+            }
+        }
+        if ("/staff/incidents".equals(path) && "resolve_ticket".equals(request.getParameter("action"))) {
+            String ticketIdRaw = request.getParameter("ticketId");
+            int ticketId;
+            try {
+                ticketId = Integer.parseInt(ticketIdRaw != null ? ticketIdRaw.trim() : "");
+            } catch (NumberFormatException e) {
+                response.sendRedirect(request.getContextPath() + "/staff/incidents?tab=tickets&error=invalid_id");
+                return;
+            }
+            String reply = request.getParameter("staffReply");
+            try {
+                boolean ok = ticketId > 0 && ticketDAO.resolveTicket(ticketId, staff.getUserId(), reply);
+                response.sendRedirect(request.getContextPath() + "/staff/incidents?tab=tickets&"
+                        + (ok ? "ticketResolved=1" : "error=invalid_id"));
+                return;
+            } catch (SQLException e) {
+                throw new ServletException("Failed to resolve customer incident ticket", e);
             }
         }
         if ("/staff/sos".equals(path) && "resolve".equals(request.getParameter("action"))) {
