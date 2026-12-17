@@ -178,10 +178,6 @@ public class TelemetrySosDAO {
                     conn.rollback();
                     return "not_found";
                 }
-                if (locked.getGuardianUserId() != null || locked.isDependent()) {
-                    conn.rollback();
-                    return "locked_by_family";
-                }
                 updateVitalThresholdColumns(conn, locked.getRecipientId(), selection);
                 conn.commit();
                 TelemetryLiveCache.resetAlertStreaks(locked.getRecipientId());

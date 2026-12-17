@@ -101,6 +101,128 @@
         }
     }
 
+    function createEvvController(opts) {
+        let map = null;
+        let pin = null;
+        const radiusM = Number(opts.radiusMeters || 50);
+        const pLat = Number(opts.pickupLat);
+        const pLng = Number(opts.pickupLng);
+        const actionLabel = opts.actionLabel || 'EVV';
+
+        function setCoords(lat, lng) {
+            const latEl = opts.gpsLatId ? document.getElementById(opts.gpsLatId) : null;
+            const lngEl = opts.gpsLngId ? document.getElementById(opts.gpsLngId) : null;
+            if (latEl) latEl.value = lat;
+            if (lngEl) lngEl.value = lng;
+            document.querySelectorAll(opts.sharedLatSelector || '.shared-lat').forEach(el => { el.value = lat; });
+            document.querySelectorAll(opts.sharedLngSelector || '.shared-lng').forEach(el => { el.value = lng; });
+        }
+
+        function updatePin(lat, lng, distM) {
+            const link = opts.gmapsLinkId ? document.getElementById(opts.gmapsLinkId) : null;
+            if (link) link.href = googleMapsUrl(lat, lng);
+            if (!map) return;
+
+            if (!pin) {
+                const cgIcon = createPinIcon('#0D9488', 'fa-solid fa-user-nurse');
+                pin = L.marker([lat, lng], { icon: cgIcon }).addTo(map);
+            } else {
+                pin.setLatLng([lat, lng]);
+            }
+            pin.bindPopup('<strong>Vị trí hiện tại của bạn</strong><br/>Cách điểm hẹn ~' + distM + ' m').openPopup();
+            const bounds = L.latLngBounds([[pLat, pLng], [lat, lng]]);
+            map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
+        }
+
+        function renderState(html, boxClass, allowSubmit) {
+            const box = opts.statusBoxId ? document.getElementById(opts.statusBoxId) : null;
+            const btn = opts.submitBtnId ? document.getElementById(opts.submitBtnId) : null;
+            if (box) {
+                box.className = 'rounded-2xl border p-4 text-xs space-y-1.5 ' + boxClass;
+                box.innerHTML = html;
+            }
+            if (btn) {
+                btn.disabled = !(allowSubmit && opts.gpsWindowReady);
+            }
+        }
+
+        function initMap() {
+            if (!isValidLatLng(pLat, pLng) || !opts.mapId) return;
+            map = createMap(opts.mapId, pLat, pLng, 16);
+            if (!map) return;
+            const pickupIcon = createPinIcon('#E11D48', 'fa-solid fa-house-medical');
+            L.marker([pLat, pLng], { icon: pickupIcon })
+                .addTo(map)
+                .bindPopup('<strong>Điểm hẹn chăm sóc</strong><br/>Phạm vi ' + escapeHtml(actionLabel) + ': ' + radiusM + ' m');
+            L.circle([pLat, pLng], {
+                radius: radiusM,
+                color: '#0D9488',
+                fillColor: '#14B8A6',
+                fillOpacity: 0.14,
+                weight: 2
+            }).addTo(map);
+        }
+
+        function refreshGps() {
+            if (!navigator.geolocation) {
+                renderState(
+                    '<div class="font-bold text-rose-700"><i class="fa-solid fa-circle-xmark mr-1"></i> Trình duyệt không hỗ trợ GPS.</div>'
+                    + '<p class="text-slate-600">' + (opts.unsupportedHint || 'Hãy sử dụng mã EVV OTP 6 số ở cột bên cạnh.') + '</p>',
+                    'border-rose-200 bg-rose-50 text-rose-800',
+                    false
+                );
+                return;
+            }
+            renderState(
+                '<div class="font-bold text-slate-800"><i class="fa-solid fa-spinner fa-spin mr-1 text-brand-600"></i> Đang xác định vị trí GPS hiện tại...</div>',
+                'border-slate-200 bg-slate-50 text-slate-700',
+                false
+            );
+            acquireBrowserGps(
+                pos => {
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    const acc = Math.round(pos.coords.accuracy || 0);
+                    setCoords(lat.toFixed(7), lng.toFixed(7));
+
+                    const distM = Math.round(distanceMeters(lat, lng, pLat, pLng));
+                    updatePin(lat, lng, distM);
+                    if (distM <= radiusM) {
+                        const lockedHint = !opts.gpsWindowReady && opts.lockedHintHtml
+                            ? '<div class="text-amber-800 font-semibold">' + opts.lockedHintHtml + '</div>'
+                            : '';
+                        renderState(
+                            '<div class="font-bold text-emerald-800"><i class="fa-solid fa-circle-check mr-1"></i> Vị trí hợp lệ trong vùng EVV!</div>'
+                            + '<div>Tọa độ của bạn: <span class="font-mono">' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '</span> (&plusmn;' + acc + ' m)</div>'
+                            + '<div>Khoảng cách tới điểm hẹn: <strong>' + distM + ' m</strong> / ' + radiusM + ' m</div>'
+                            + lockedHint,
+                            'border-emerald-200 bg-emerald-50 text-emerald-900',
+                            true
+                        );
+                    } else {
+                        renderState(
+                            '<div class="font-bold text-amber-800"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Ngoài phạm vi EVV (' + distM + ' m &gt; ' + radiusM + ' m)</div>'
+                            + '<div>Tọa độ hiện tại: <span class="font-mono">' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '</span> (&plusmn;' + acc + ' m)</div>'
+                            + '<p class="text-amber-800">' + (opts.outOfRangeHint || 'Nếu GPS bị lệch hoặc ở trong nhà, hãy nhập <strong>mã EVV OTP 6 số</strong> ở cột bên cạnh.') + '</p>',
+                            'border-amber-200 bg-amber-50 text-amber-900',
+                            false
+                        );
+                    }
+                },
+                err => {
+                    renderState(
+                        '<div class="font-bold text-rose-700"><i class="fa-solid fa-location-crosshairs mr-1"></i> Không lấy được GPS (' + escapeHtml((err && err.message) || 'Từ chối quyền vị trí') + ').</div>'
+                        + '<p class="text-slate-600">' + (opts.gpsErrorHint || 'Bạn vẫn có thể thực hiện bằng mã EVV OTP 6 số ở cột bên cạnh.') + '</p>',
+                        'border-rose-200 bg-rose-50 text-rose-800',
+                        false
+                    );
+                }
+            );
+        }
+
+        return { initMap: initMap, refreshGps: refreshGps };
+    }
+
     window.CareNestMap = {
         isValidLatLng: isValidLatLng,
         distanceMeters: distanceMeters,
@@ -109,6 +231,7 @@
         createMap: createMap,
         createPinIcon: createPinIcon,
         acquireBrowserGps: acquireBrowserGps,
-        reverseGeocode: reverseGeocode
+        reverseGeocode: reverseGeocode,
+        createEvvController: createEvvController
     };
 })(window);

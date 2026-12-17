@@ -97,7 +97,6 @@ public final class VitalThresholdPolicy {
         int recoveryMinSpo2 = Math.min(95, minSpo2 + 4);
 
         boolean hasGuardian = recipient != null && recipient.getGuardianUserId() != null;
-        boolean dependent = recipient != null && recipient.isDependent();
 
         EffectiveVitalThresholdsDTO dto = new EffectiveVitalThresholdsDTO();
         dto.setProfileCode(profileCode);
@@ -109,7 +108,7 @@ public final class VitalThresholdPolicy {
         dto.setActiveMode(activeMode);
         dto.setPersonalized(!PROFILE_DEFAULT.equals(profileCode));
         dto.setEditableByFamily(hasGuardian);
-        dto.setEditableByElderly(recipient != null && !hasGuardian && !dependent);
+        dto.setEditableByElderly(true);
         dto.setSafeRecoveryMinHr(recoveryMinHr);
         dto.setSafeRecoveryMaxHr(recoveryMaxHr);
         dto.setSafeRecoveryMinSpo2(recoveryMinSpo2);

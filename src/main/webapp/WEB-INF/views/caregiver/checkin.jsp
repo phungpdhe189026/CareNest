@@ -305,129 +305,32 @@
     const GPS_WINDOW_READY = ${detail.gpsCheckinReady};
     const EARLY_CHECKIN = ${detail.earlyCheckin};
 
-    let checkinMap = null;
-    let caregiverPin = null;
-
-    function initCheckinMap() {
-      if (!CareNestMap.isValidLatLng(PICKUP_LAT, PICKUP_LNG)) return;
-      checkinMap = CareNestMap.createMap('checkinMap', PICKUP_LAT, PICKUP_LNG, 16);
-      if (!checkinMap) return;
-
-      const pickupIcon = CareNestMap.createPinIcon('#E11D48', 'fa-solid fa-house-medical');
-      L.marker([PICKUP_LAT, PICKUP_LNG], { icon: pickupIcon })
-        .addTo(checkinMap)
-        .bindPopup('<strong>Điểm hẹn chăm sóc</strong><br/>Phạm vi Check-in: ' + EVV_RADIUS_M + ' m');
-
-      L.circle([PICKUP_LAT, PICKUP_LNG], {
-        radius: EVV_RADIUS_M,
-        color: '#0D9488',
-        fillColor: '#14B8A6',
-        fillOpacity: 0.14,
-        weight: 2
-      }).addTo(checkinMap);
-    }
-
-    function updateCaregiverPinOnMap(lat, lng, distM) {
-      const link = document.getElementById('checkinGmapsLink');
-      if (link) link.href = CareNestMap.googleMapsUrl(lat, lng);
-      if (!checkinMap) return;
-
-      if (!caregiverPin) {
-        const cgIcon = CareNestMap.createPinIcon('#0D9488', 'fa-solid fa-user-nurse');
-        caregiverPin = L.marker([lat, lng], { icon: cgIcon }).addTo(checkinMap);
-      } else {
-        caregiverPin.setLatLng([lat, lng]);
-      }
-      caregiverPin.bindPopup('<strong>Vị trí hiện tại của bạn</strong><br/>Cách điểm hẹn ~' + distM + ' m').openPopup();
-
-      const bounds = L.latLngBounds([[PICKUP_LAT, PICKUP_LNG], [lat, lng]]);
-      checkinMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
-    }
-
-    function setCoords(lat, lng) {
-      const gpsLat = document.getElementById('gpsLat');
-      const gpsLng = document.getElementById('gpsLng');
-      if (gpsLat) gpsLat.value = lat;
-      if (gpsLng) gpsLng.value = lng;
-      document.querySelectorAll('.shared-lat').forEach(el => { el.value = lat; });
-      document.querySelectorAll('.shared-lng').forEach(el => { el.value = lng; });
-    }
-
-    function renderGpsState(html, boxClass, allowSubmit) {
-      const box = document.getElementById('gpsStatusBox');
-      const btn = document.getElementById('gpsSubmitBtn');
-      if (box) {
-        box.className = 'rounded-2xl border p-4 text-xs space-y-1.5 ' + boxClass;
-        box.innerHTML = html;
-      }
-      if (btn) {
-        btn.disabled = !(allowSubmit && GPS_WINDOW_READY);
-      }
-    }
+    const evvController = CareNestMap.createEvvController({
+      mapId: 'checkinMap',
+      gmapsLinkId: 'checkinGmapsLink',
+      statusBoxId: 'gpsStatusBox',
+      submitBtnId: 'gpsSubmitBtn',
+      gpsLatId: 'gpsLat',
+      gpsLngId: 'gpsLng',
+      pickupLat: PICKUP_LAT,
+      pickupLng: PICKUP_LNG,
+      radiusMeters: EVV_RADIUS_M,
+      gpsWindowReady: GPS_WINDOW_READY,
+      actionLabel: 'Check-in',
+      lockedHintHtml: EARLY_CHECKIN
+        ? 'Vì đang Check-in sớm (&gt; 30 phút trước giờ hẹn), nút Check-in GPS tự động tạm khóa — vui lòng dùng mã EVV OTP hoặc gửi yêu cầu khách duyệt.'
+        : '',
+      unsupportedHint: 'Hãy sử dụng mã EVV OTP 6 số hoặc yêu cầu xác nhận từ xa ở cột bên cạnh.',
+      outOfRangeHint: 'Nếu đang dùng máy tính ở nhà để test hoặc GPS bị lệch, hãy nhập <strong>mã EVV OTP 6 số</strong> hoặc gửi yêu cầu xác nhận từ xa.',
+      gpsErrorHint: 'Bạn vẫn có thể Check-in bằng mã EVV OTP 6 số hoặc gửi yêu cầu khách xác nhận từ xa.'
+    });
 
     function refreshGps() {
-      if (!navigator.geolocation) {
-        renderGpsState(
-          '<div class="font-bold text-rose-700"><i class="fa-solid fa-circle-xmark mr-1"></i> Trình duyệt không hỗ trợ GPS.</div>'
-          + '<p class="text-slate-600">Hãy sử dụng mã EVV OTP 6 số hoặc yêu cầu xác nhận từ xa ở cột bên cạnh.</p>',
-          'border-rose-200 bg-rose-50 text-rose-800',
-          false
-        );
-        return;
-      }
-
-      renderGpsState(
-        '<div class="font-bold text-slate-800"><i class="fa-solid fa-spinner fa-spin mr-1 text-brand-600"></i> Đang xác định vị trí GPS hiện tại...</div>',
-        'border-slate-200 bg-slate-50 text-slate-700',
-        false
-      );
-
-      CareNestMap.acquireBrowserGps(
-        pos => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          const acc = Math.round(pos.coords.accuracy || 0);
-          setCoords(lat.toFixed(7), lng.toFixed(7));
-
-          const distM = Math.round(CareNestMap.distanceMeters(lat, lng, PICKUP_LAT, PICKUP_LNG));
-          updateCaregiverPinOnMap(lat, lng, distM);
-          const inRange = distM <= EVV_RADIUS_M;
-
-          if (inRange) {
-            const earlyHint = EARLY_CHECKIN
-              ? '<div class="text-amber-800 font-semibold">Vì đang Check-in sớm (&gt; 30 phút trước giờ hẹn), nút Check-in GPS tự động tạm khóa — vui lòng dùng mã EVV OTP hoặc gửi yêu cầu khách duyệt.</div>'
-              : '';
-            renderGpsState(
-              '<div class="font-bold text-emerald-800"><i class="fa-solid fa-circle-check mr-1"></i> Vị trí hợp lệ trong vùng EVV!</div>'
-              + '<div>Tọa độ của bạn: <span class="font-mono">' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '</span> (&plusmn;' + acc + ' m)</div>'
-              + '<div>Khoảng cách tới điểm hẹn: <strong>' + distM + ' m</strong> / ' + EVV_RADIUS_M + ' m</div>'
-              + earlyHint,
-              'border-emerald-200 bg-emerald-50 text-emerald-900',
-              true
-            );
-          } else {
-            renderGpsState(
-              '<div class="font-bold text-amber-800"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Ngoài phạm vi EVV (' + distM + ' m &gt; ' + EVV_RADIUS_M + ' m)</div>'
-              + '<div>Tọa độ hiện tại: <span class="font-mono">' + lat.toFixed(6) + ', ' + lng.toFixed(6) + '</span> (&plusmn;' + acc + ' m)</div>'
-              + '<p class="text-amber-800">Nếu đang dùng máy tính ở nhà để test hoặc GPS bị lệch, hãy nhập <strong>mã EVV OTP 6 số</strong> hoặc gửi yêu cầu xác nhận từ xa.</p>',
-              'border-amber-200 bg-amber-50 text-amber-900',
-              false
-            );
-          }
-        },
-        err => {
-          renderGpsState(
-            '<div class="font-bold text-rose-700"><i class="fa-solid fa-location-crosshairs mr-1"></i> Không lấy được GPS (' + ((err && err.message) || 'Từ chối quyền vị trí') + ').</div>'
-            + '<p class="text-slate-600">Bạn vẫn có thể Check-in bằng mã EVV OTP 6 số hoặc gửi yêu cầu khách xác nhận từ xa.</p>',
-            'border-rose-200 bg-rose-50 text-rose-800',
-            false
-          );
-        }
-      );
+      evvController.refreshGps();
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      initCheckinMap();
+      evvController.initMap();
       refreshGps();
     });
   </script>

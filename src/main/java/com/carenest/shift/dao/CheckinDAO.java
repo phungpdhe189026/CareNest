@@ -27,6 +27,8 @@ public class CheckinDAO {
             "'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT'";
     private static final String CHECKIN_ALLOWED_STATUSES =
             "'CONFIRMED', 'CHECKIN_PENDING_OVERRIDE'";
+    private static final String OTP_VISIBLE_STATUSES =
+            "'CONFIRMED', 'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT'";
 
     /**
      * Loads a shift assigned to {@code caregiverId} and ensures an {@code evv_otp} exists while awaiting check-in.
@@ -101,7 +103,7 @@ public class CheckinDAO {
         String findSql = "SELECT b.booking_id FROM Bookings b "
                 + "LEFT JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
                 + "WHERE (b.creator_user_id = ? OR b.payer_user_id = ? OR r.elderly_user_id = ?) "
-                + "  AND b.booking_status IN (" + CHECKIN_ALLOWED_STATUSES + ") "
+                + "  AND b.booking_status IN (" + OTP_VISIBLE_STATUSES + ") "
                 + "  AND (b.evv_otp IS NULL OR b.evv_otp = '')";
         try (Connection conn = DbContext.getConnection()) {
             List<Integer> ids = new ArrayList<>();
@@ -345,7 +347,7 @@ public class CheckinDAO {
         }
     }
 
-    private String ensureEvvOtp(Connection conn, int bookingId) throws SQLException {
+    public static String ensureEvvOtp(Connection conn, int bookingId) throws SQLException {
         String otp = OtpUtil.generateSixDigitOtp();
         String updateSql = "UPDATE Bookings SET evv_otp = ? "
                 + "WHERE booking_id = ? AND (evv_otp IS NULL OR evv_otp = '')";
@@ -379,7 +381,7 @@ public class CheckinDAO {
         }
     }
 
-    private int readRuleInt(Connection conn, String key, int defaultValue) {
+    public static int readRuleInt(Connection conn, String key, int defaultValue) {
         String sql = "SELECT rule_value FROM SystemRules WHERE rule_key = ? LIMIT 1";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, key);
@@ -468,7 +470,7 @@ public class CheckinDAO {
     private record EarlyCheckState(boolean early, boolean crossDay, long durationMinutes, boolean scheduleOverlap) {
     }
 
-    private void setOptionalCoord(PreparedStatement ps, int index, Double value) throws SQLException {
+    public static void setOptionalCoord(PreparedStatement ps, int index, Double value) throws SQLException {
         if (value != null) {
             ps.setDouble(index, value);
         } else {

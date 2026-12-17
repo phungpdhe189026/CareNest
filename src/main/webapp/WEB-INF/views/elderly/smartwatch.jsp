@@ -267,34 +267,30 @@
             <div>Ngưỡng báo SpO2 thấp: <strong class="text-slate-900">&lt; ${overview.thresholds.minSpo2}%</strong></div>
           </div>
 
-          <c:choose>
-            <c:when test="${overview.thresholds.editableByElderly}">
-              <form method="POST" action="${pageContext.request.contextPath}/elderly/smartwatch" class="space-y-3">
-                <input type="hidden" name="action" value="update_thresholds" />
-                <c:set var="vtThresholds" value="${overview.thresholds}" />
-                <c:set var="vtRules" value="${overview.rules}" />
-                <%@ include file="/WEB-INF/jspf/vital-threshold-fields.jspf" %>
-                <div class="flex flex-wrap gap-2">
-                  <button type="submit" name="thresholdMode" value="save"
-                          class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
-                    <i class="fa-solid fa-sliders mr-1"></i> Lưu ngưỡng cá nhân
-                  </button>
-                  <c:if test="${overview.thresholds.personalized}">
-                    <button type="submit" name="thresholdMode" value="reset_default"
-                            class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
-                      Khôi phục mặc định
-                    </button>
-                  </c:if>
-                </div>
-              </form>
-            </c:when>
-            <c:otherwise>
-              <div class="rounded-2xl bg-sky-50 border border-sky-200 p-3 text-xs text-sky-900 leading-relaxed">
-                <i class="fa-solid fa-user-shield mr-1"></i>
-                Ngưỡng nhịp tim &amp; SpO2 cá nhân hiện do <strong>Người thân giám hộ</strong> quản lý theo hồ sơ sức khỏe của bạn. Bạn vẫn có thể bật/tắt <strong>Chế độ vận động</strong> ở trên khi tập thể dục.
-              </div>
-            </c:otherwise>
-          </c:choose>
+          <form method="POST" action="${pageContext.request.contextPath}/elderly/smartwatch" class="space-y-3">
+            <input type="hidden" name="action" value="update_thresholds" />
+            <c:set var="vtThresholds" value="${overview.thresholds}" />
+            <c:set var="vtRules" value="${overview.rules}" />
+            <%@ include file="/WEB-INF/jspf/vital-threshold-fields.jspf" %>
+            <div class="flex flex-wrap gap-2">
+              <button type="submit" name="thresholdMode" value="save"
+                      class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                <i class="fa-solid fa-sliders mr-1"></i> Lưu ngưỡng cá nhân
+              </button>
+              <c:if test="${overview.thresholds.personalized}">
+                <button type="submit" name="thresholdMode" value="reset_default"
+                        class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                  Khôi phục mặc định
+                </button>
+              </c:if>
+            </div>
+          </form>
+          <c:if test="${overview.recipient != null && overview.recipient.guardianUserId != null}">
+            <div class="rounded-2xl bg-sky-50 border border-sky-200 p-2.5 text-[11px] text-sky-900 leading-relaxed">
+              <i class="fa-solid fa-user-shield mr-1"></i>
+              Hồ sơ đang liên kết với <strong>Người thân giám hộ</strong> — cả bạn và người thân đều có thể cập nhật ngưỡng cảnh báo này.
+            </div>
+          </c:if>
         </div>
 
         <div class="rounded-2xl bg-slate-900 text-slate-100 p-4 text-xs space-y-1.5">
