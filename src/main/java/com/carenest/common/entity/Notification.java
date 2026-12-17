@@ -56,6 +56,37 @@ public class Notification implements Serializable {
         this.notiType = notiType;
     }
 
+    public String getNotiTypeDisplay() {
+        if (notiType == null || notiType.isBlank()) {
+            return "Thông báo";
+        }
+        if (notiType.equals("SOS_RESOLVED")) {
+            return "Đã an toàn";
+        }
+        if (notiType.startsWith("SOS")) {
+            return "Cảnh báo khẩn";
+        }
+        if (notiType.equals("SHIFT_CHECKED_IN")) {
+            return "Điều dưỡng đã đến";
+        }
+        if (notiType.equals("SHIFT_COMPLETED")) {
+            return "Xong ca chăm sóc";
+        }
+        if (notiType.equals("TICKET_RESOLVED")) {
+            return "Phản hồi hỗ trợ";
+        }
+        if (notiType.equals("EVV_INCIDENT_REPORTED")) {
+            return "Báo cáo sự cố";
+        }
+        if (notiType.equals("PAYMENT_REFUND_REQUIRED")) {
+            return "Chờ hoàn tiền";
+        }
+        if (notiType.startsWith("STAFF_")) {
+            return "Cập nhật lịch";
+        }
+        return "Thông báo";
+    }
+
     public String getTitle() {
         return title;
     }

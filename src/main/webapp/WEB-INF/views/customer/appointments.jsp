@@ -92,16 +92,16 @@
     </c:if>
     <c:if test="${param.incidentReported == '1'}">
       <div class="appt-toast pointer-events-auto shadow-lg rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
-        <i class="fa-solid fa-circle-check mr-1.5"></i> Đã gửi báo cáo sự cố tới đội ngũ CSKH! Chúng tôi sẽ kiểm tra và hỗ trợ bạn ngay.
+        <i class="fa-solid fa-circle-check mr-1.5"></i> Đã gửi phản ánh tới nhân viên hỗ trợ! Chúng tôi sẽ kiểm tra và liên hệ bạn ngay.
       </div>
     </c:if>
     <c:if test="${not empty param.incidentError}">
       <div class="appt-toast pointer-events-auto shadow-lg rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800 font-medium">
         <i class="fa-solid fa-triangle-exclamation mr-1.5"></i>
         <c:choose>
-          <c:when test="${param.incidentError == 'already_open'}">Đơn này đã có báo cáo sự cố đang chờ CSKH xử lý.</c:when>
+          <c:when test="${param.incidentError == 'already_open'}">Đơn này đã có phản ánh đang chờ tổng đài xử lý.</c:when>
           <c:when test="${param.incidentError == 'missing_details'}">Vui lòng mô tả thêm chi tiết sự cố (tối thiểu 5 ký tự).</c:when>
-          <c:when test="${param.incidentError == 'not_eligible'}">Chỉ báo cáo được sự cố đối với các đơn đã Check-in hoặc Check-out của bạn.</c:when>
+          <c:when test="${param.incidentError == 'not_eligible'}">Chỉ gửi được phản ánh cho các lịch chăm sóc đã bắt đầu hoặc đã kết thúc.</c:when>
           <c:otherwise>Không thể gửi báo cáo sự cố lúc này. Vui lòng thử lại.</c:otherwise>
         </c:choose>
       </div>
@@ -256,7 +256,7 @@
                     <div class="text-xs rounded-xl px-3 py-2 border ${b.incidentStatus == 'RESOLVED' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'} space-y-0.5">
                       <div class="font-bold">
                         <i class="fa-solid ${b.incidentStatus == 'RESOLVED' ? 'fa-circle-check text-emerald-600' : 'fa-triangle-exclamation text-amber-600'} mr-1"></i>
-                        ${b.incidentStatus == 'RESOLVED' ? 'CSKH đã xử lý báo cáo sự cố' : 'Đã gửi báo cáo sự cố — CSKH đang tiếp nhận'}
+                        ${b.incidentStatus == 'RESOLVED' ? 'Tổng đài hỗ trợ đã xử lý phản ánh' : 'Đã gửi phản ánh — Tổng đài đang tiếp nhận'}
                       </div>
                       <c:if test="${not empty b.incidentDesc}">
                         <div>Nội dung: <c:out value="${b.incidentDesc}" /></div>
@@ -337,11 +337,11 @@
           <p class="font-semibold text-slate-800">Chọn vấn đề bạn đang gặp:</p>
           <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
             <input type="radio" name="issueCategory" value="NOT_ARRIVED_CHECKIN" class="text-rose-600" />
-            <span>Đã ấn Check-in nhưng chưa thấy điều dưỡng đến</span>
+            <span>Điều dưỡng báo đã tới nhưng thực tế chưa thấy đến</span>
           </label>
           <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
             <input type="radio" name="issueCategory" value="NOT_ARRIVED_CHECKOUT" class="text-rose-600" />
-            <span>Đã ấn Check-out nhưng chưa thấy đến / chưa hoàn tất</span>
+            <span>Điều dưỡng báo đã xong nhưng chưa hoàn tất công việc</span>
           </label>
           <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
             <input type="radio" name="issueCategory" value="OTHER" class="text-rose-600" />
@@ -356,7 +356,7 @@
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeIncidentModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50">Đóng</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">Gửi báo cáo CSKH</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">Gửi phản ánh</button>
         </div>
       </form>
     </div>

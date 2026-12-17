@@ -729,7 +729,7 @@ public class TelemetrySosDAO {
                 String cleanNote = sanitizeResolutionNote(note);
                 String resolvedNote = cleanNote != null
                         ? cleanNote
-                        : "CSKH (Staff #" + staffUserId + ") đã liên hệ xác minh và xử lý xong";
+                        : "Nhân viên tổng đài AnTâmCare (#" + staffUserId + ") đã liên hệ xác minh và xử lý xong";
                 markAlertResolvedInTx(conn, alertId, resolvedNote);
 
                 if (elderlyUserId != null) {
@@ -1000,15 +1000,15 @@ public class TelemetrySosDAO {
                         String msg;
                         if ("CANCELLED".equals(status)) {
                             String reasonText = "NO_CAREGIVER_AVAILABLE".equals(reason)
-                                    ? "do hiện tại không có Caregiver sẵn sàng cho dịch vụ này"
+                                    ? "do hiện tại chưa có Điều dưỡng sẵn sàng cho lịch này"
                                     : "theo yêu cầu";
-                            msg = "Đơn #" + code + " đã bị hủy " + reasonText + ".";
+                            msg = "Đơn #" + code + " đã hủy " + reasonText + ".";
                         } else if ("CHECKIN_PENDING_OVERRIDE".equals(status)) {
-                            msg = "Đơn #" + code + " đang sẵn sàng để Điều dưỡng Check-in.";
+                            msg = "Đơn #" + code + " đã sẵn sàng để Điều dưỡng bắt đầu ca.";
                         } else if ("CONFIRMED".equals(status)) {
-                            msg = "Đơn #" + code + " đã được gán Điều dưỡng thành công.";
+                            msg = "Đơn #" + code + " đã sắp xếp Điều dưỡng thành công.";
                         } else if ("IN_PROGRESS".equals(status)) {
-                            msg = "Điều dưỡng đã Check-in và bắt đầu ca chăm sóc cho đơn #" + code + ".";
+                            msg = "Điều dưỡng đã đến nơi và bắt đầu ca chăm sóc cho đơn #" + code + ".";
                         } else {
                             msg = "Đơn #" + code + " đã hoàn tất. Bạn có thể gửi báo cáo và đánh giá dịch vụ.";
                         }
@@ -1535,8 +1535,7 @@ public class TelemetrySosDAO {
 
     private void autoResolveSmartwatchAlert(Connection conn, CareRecipient recipient, SosAlertViewDTO activeAlert)
             throws SQLException {
-        String note = "Hệ thống tự động đóng: chỉ số sinh tồn đã ổn định trở lại ("
-                + TelemetryLiveCache.RECOVERY_SAFE_SAMPLES + " mẫu liên tiếp an toàn)";
+        String note = "Hệ thống tự động tắt cảnh báo: chỉ số sức khỏe của bạn đã ổn định trở lại.";
         markAlertResolvedInTx(conn, activeAlert.getAlertId(), note);
         if (recipient.getElderlyUserId() != null) {
             insertNotification(conn, recipient.getElderlyUserId(), activeAlert.getBookingId(), "SOS_RESOLVED",

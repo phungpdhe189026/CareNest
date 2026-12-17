@@ -56,7 +56,7 @@ public class UserSessionDTO implements Serializable {
             return "";
         }
         return switch (role) {
-            case "ELDERLY" -> "Người cao tuổi (Customer)";
+            case "ELDERLY" -> "Người cao tuổi";
             case "FAMILY" -> "Người thân (Customer)";
             case "CAREGIVER" -> "Điều dưỡng (Caregiver)";
             case "STAFF" -> "Nhân viên CSKH (Staff)";

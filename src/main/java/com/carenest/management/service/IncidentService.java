@@ -55,10 +55,10 @@ public class IncidentService {
         String baseSummary;
         if ("NOT_ARRIVED_CHECKIN".equals(category)) {
             ticketType = "EVV_MISMATCH";
-            baseSummary = "Điều dưỡng đã ấn Check-in nhưng chưa thấy đến nơi";
+            baseSummary = "Điều dưỡng báo đã đến nhưng thực tế chưa thấy tới nơi";
         } else if ("NOT_ARRIVED_CHECKOUT".equals(category)) {
             ticketType = "EVV_MISMATCH";
-            baseSummary = "Điều dưỡng đã ấn Check-out nhưng không thấy đến / chưa hoàn thành ca";
+            baseSummary = "Điều dưỡng báo đã xong ca nhưng chưa tới / chưa làm xong";
         } else if ("OTHER".equals(category)) {
             ticketType = "SHIFT_INCIDENT";
             baseSummary = "Sự cố dịch vụ trong ca chăm sóc";

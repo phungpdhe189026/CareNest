@@ -242,7 +242,7 @@ public class AuthService {
             return "Số điện thoại phải bắt đầu bằng số 0 và gồm 10–11 chữ số.";
         }
         if (trimmedEmail == null || trimmedEmail.isEmpty()) {
-            return "Vui lòng nhập địa chỉ Email (bắt buộc để nhận mã OTP và khôi phục mật khẩu).";
+            return "Vui lòng nhập địa chỉ Email (dùng để nhận mã xác nhận 6 số và lấy lại mật khẩu).";
         }
         if (trimmedEmail.length() > MAX_EMAIL_LENGTH) {
             return "Email không được vượt quá " + MAX_EMAIL_LENGTH + " ký tự.";

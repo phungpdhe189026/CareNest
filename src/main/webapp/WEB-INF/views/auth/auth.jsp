@@ -37,7 +37,7 @@
           </div>
           <h1 class="text-2xl sm:text-3xl font-extrabold leading-tight mb-3">An tâm kết nối, chăm sóc trọn vẹn</h1>
           <p class="text-sm text-teal-50/90 leading-relaxed">
-            Đặt lịch điều dưỡng tại nhà hoặc đồng hành đi khám, theo dõi sinh tồn qua Smartwatch và cảnh báo SOS đa tầng 24/7.
+            Đặt lịch điều dưỡng tại nhà hoặc đồng hành đi khám, theo dõi sức khỏe qua Đồng hồ thông minh và báo khẩn cấp cho gia đình 24/7.
           </p>
         </div>
         <div class="mt-8 space-y-3 text-xs text-teal-50">
@@ -47,7 +47,7 @@
           </div>
           <div class="flex items-center gap-2.5">
             <i class="fa-solid fa-circle-check text-teal-200"></i>
-            <span>Đăng nhập nhanh bằng SĐT / Email &amp; mã OTP không cần nhớ mật khẩu</span>
+            <span>Đăng nhập nhanh bằng SĐT / Email &amp; mã 6 số, không cần nhớ mật khẩu</span>
           </div>
           <div class="flex items-center gap-2.5">
             <i class="fa-solid fa-circle-check text-teal-200"></i>
@@ -115,7 +115,7 @@
               </a>
               <a href="${pageContext.request.contextPath}/login-otp"
                  class="text-center py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900">
-                <i class="fa-solid fa-mobile-screen mr-1"></i> Mã OTP (Không cần MK)
+                <i class="fa-solid fa-mobile-screen mr-1"></i> Bằng mã 6 số
               </a>
             </div>
 
@@ -159,7 +159,7 @@
         <c:if test="${authMode == 'login-otp'}">
           <div>
             <h2 class="text-xl font-bold text-slate-900 mb-1">Đăng nhập nhanh không cần mật khẩu</h2>
-            <p class="text-xs text-slate-500 mb-4">Dành cho Người cao tuổi &amp; Người thân: nhập <strong>Số điện thoại</strong> để nhận tin nhắn SMS hoặc nhập <strong>Email</strong> để nhận mã 6 số qua Gmail.</p>
+            <p class="text-xs text-slate-500 mb-4">Dành cho Người cao tuổi &amp; Người thân: nhập <strong>Số điện thoại</strong> để nhận tin nhắn hoặc nhập <strong>Email</strong> để nhận mã 6 số qua Gmail.</p>
 
             <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-5">
               <a href="${pageContext.request.contextPath}/login"
@@ -168,14 +168,14 @@
               </a>
               <a href="${pageContext.request.contextPath}/login-otp"
                  class="text-center py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold bg-white text-brand-700 shadow-xs">
-                <i class="fa-solid fa-mobile-screen mr-1"></i> Mã OTP (Không cần MK)
+                <i class="fa-solid fa-mobile-screen mr-1"></i> Bằng mã 6 số
               </a>
             </div>
 
             <form action="${pageContext.request.contextPath}/login-otp" method="POST" class="space-y-4">
               <input type="hidden" name="action" value="send" />
               <div>
-                <label for="otpIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại (SMS) hoặc Email (Gmail)</label>
+                <label for="otpIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại hoặc Email</label>
                 <input id="otpIdentifier" name="identifier" type="text" required autofocus maxlength="100"
                        value="<c:out value='${requestScope.prefillIdentifier}' />"
                        placeholder="VD: 09xxxxxxxx hoặc email@gmail.com"
@@ -195,10 +195,10 @@
             <p class="text-xs text-slate-500 mb-4">
               <c:choose>
                 <c:when test="${sessionScope.otpLoginChannel == 'EMAIL'}">
-                  Mã OTP đã được gửi qua <strong>Gmail</strong> tới <strong><c:out value="${sessionScope.otpLoginTarget}" /></strong> (hiệu lực 5 phút). Vui lòng kiểm tra Hộp thư đến hoặc mục Thư rác (Spam).
+                  Mã xác nhận 6 số đã được gửi qua <strong>Gmail</strong> tới <strong><c:out value="${sessionScope.otpLoginTarget}" /></strong> (dùng trong 5 phút). Vui lòng kiểm tra Hộp thư đến hoặc mục Thư rác.
                 </c:when>
                 <c:otherwise>
-                  Tin nhắn <strong>SMS</strong> chứa mã OTP đã được gửi tới số <strong><c:out value="${sessionScope.otpLoginTarget}" /></strong> (hiệu lực 5 phút).
+                  Tin nhắn chứa mã xác nhận 6 số đã được gửi tới số <strong><c:out value="${sessionScope.otpLoginTarget}" /></strong> (dùng trong 5 phút).
                 </c:otherwise>
               </c:choose>
             </p>
@@ -206,7 +206,7 @@
             <form action="${pageContext.request.contextPath}/login-otp" method="POST" class="space-y-4">
               <input type="hidden" name="action" value="verify" />
               <div>
-                <label for="loginOtpCode" class="block text-sm font-semibold text-slate-700 mb-1.5">Mã OTP (6 chữ số)</label>
+                <label for="loginOtpCode" class="block text-sm font-semibold text-slate-700 mb-1.5">Mã xác nhận (6 chữ số)</label>
                 <input id="loginOtpCode" name="otpCode" type="text" inputmode="numeric" maxlength="6" required autofocus
                        placeholder="Nhập 6 chữ số"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-center text-xl font-bold tracking-widest focus:outline-none focus:border-brand-600" />
@@ -304,18 +304,18 @@
         <!-- ==================== MODE: FORGOT PASSWORD ==================== -->
         <c:if test="${authMode == 'forgot'}">
           <div>
-            <h2 class="text-xl font-bold text-slate-900 mb-1">Khôi phục mật khẩu (Bước 1/3)</h2>
-            <p class="text-xs text-slate-500 mb-4">Nhập <strong>Số điện thoại</strong> để nhận tin nhắn SMS hoặc nhập <strong>Email</strong> đã đăng ký để nhận mã OTP qua Gmail.</p>
+            <h2 class="text-xl font-bold text-slate-900 mb-1">Lấy lại mật khẩu (Bước 1/3)</h2>
+            <p class="text-xs text-slate-500 mb-4">Nhập <strong>Số điện thoại</strong> để nhận tin nhắn hoặc nhập <strong>Email</strong> đã đăng ký để nhận mã xác nhận 6 số qua Gmail.</p>
             <form action="${pageContext.request.contextPath}/forgot-password" method="POST" class="space-y-4">
               <div>
-                <label for="forgotIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại (SMS) hoặc Email (Gmail)</label>
+                <label for="forgotIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại hoặc Email</label>
                 <input id="forgotIdentifier" name="identifier" type="text" required autofocus maxlength="100"
                        value="<c:out value='${requestScope.prefillIdentifier}' />"
                        placeholder="VD: 09xxxxxxxx hoặc email@gmail.com"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-brand-600" />
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition shadow-sm">
-                Gửi mã OTP xác thực
+                Gửi mã xác nhận 6 số
               </button>
             </form>
           </div>
@@ -324,27 +324,27 @@
         <!-- ==================== MODE: VERIFY OTP (RESET) ==================== -->
         <c:if test="${authMode == 'verify-otp'}">
           <div>
-            <h2 class="text-xl font-bold text-slate-900 mb-1">Xác thực mã OTP (Bước 2/3)</h2>
+            <h2 class="text-xl font-bold text-slate-900 mb-1">Nhập mã xác nhận 6 số (Bước 2/3)</h2>
             <p class="text-xs text-slate-500 mb-4">
               <c:choose>
                 <c:when test="${sessionScope.resetTargetChannel == 'EMAIL'}">
-                  Nhập mã 6 chữ số đã gửi qua <strong>Gmail</strong> tới <strong><c:out value="${sessionScope.resetTargetIdentifier}" /></strong> (hiệu lực 5 phút, tối đa 5 lần nhập).
+                  Nhập mã 6 chữ số đã gửi qua <strong>Gmail</strong> tới <strong><c:out value="${sessionScope.resetTargetIdentifier}" /></strong> (dùng trong 5 phút, tối đa 5 lần nhập).
                 </c:when>
                 <c:otherwise>
-                  Nhập mã 6 chữ số đã gửi qua tin nhắn <strong>SMS</strong> tới <strong><c:out value="${sessionScope.resetTargetIdentifier}" /></strong> (hiệu lực 5 phút, tối đa 5 lần nhập).
+                  Nhập mã 6 chữ số đã gửi qua tin nhắn tới <strong><c:out value="${sessionScope.resetTargetIdentifier}" /></strong> (dùng trong 5 phút, tối đa 5 lần nhập).
                 </c:otherwise>
               </c:choose>
             </p>
 
             <form action="${pageContext.request.contextPath}/verify-otp" method="POST" class="space-y-4">
               <div>
-                <label for="resetOtpCode" class="block text-sm font-semibold text-slate-700 mb-1.5">Mã OTP (6 chữ số)</label>
+                <label for="resetOtpCode" class="block text-sm font-semibold text-slate-700 mb-1.5">Mã xác nhận (6 chữ số)</label>
                 <input id="resetOtpCode" name="otpCode" type="text" inputmode="numeric" maxlength="6" required autofocus
                        placeholder="Nhập 6 chữ số"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-center text-xl font-bold tracking-widest focus:outline-none focus:border-brand-600" />
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition shadow-sm">
-                Xác nhận mã OTP
+                Xác nhận mã
               </button>
             </form>
 
@@ -363,13 +363,13 @@
         <c:if test="${authMode == 'reset'}">
           <div>
             <h2 class="text-xl font-bold text-slate-900 mb-1">Đặt mật khẩu mới (Bước 3/3)</h2>
-            <p class="text-xs text-slate-500 mb-4">Tạo mật khẩu mới cho tài khoản của bạn. Sau khi lưu, mã OTP cũ sẽ tự động hết hiệu lực.</p>
+            <p class="text-xs text-slate-500 mb-4">Tạo mật khẩu mới cho tài khoản của bạn. Sau khi lưu, mã xác nhận cũ sẽ tự hết hiệu lực.</p>
             <form action="${pageContext.request.contextPath}/reset-password" method="POST" class="space-y-4">
               <div>
                 <label for="newPass" class="block text-sm font-semibold text-slate-700 mb-1.5">Mật khẩu mới</label>
                 <div class="relative">
                   <input id="newPass" name="newPassword" type="password" required minlength="6" autofocus
-                         placeholder="Tối thiểu 6 ký tự (8 ký tự chữ+số nếu là nhân sự)"
+                         placeholder="Nhập từ 6 ký tự trở lên, dễ nhớ"
                          class="w-full px-4 py-3 pr-24 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-brand-600" />
                   <button type="button" id="toggleNewPass" onclick="togglePassword('newPass', 'toggleNewPass')"
                           class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 flex items-center gap-1">

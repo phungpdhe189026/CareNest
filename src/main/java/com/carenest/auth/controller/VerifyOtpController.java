@@ -64,11 +64,11 @@ public class VerifyOtpController extends HttpServlet {
             session.removeAttribute(ForgotPasswordController.RESET_TARGET_ID_ATTR);
             session.removeAttribute(ForgotPasswordController.RESET_TARGET_INPUT_ATTR);
             session.removeAttribute(ForgotPasswordController.RESET_TARGET_CHANNEL_ATTR);
-            request.setAttribute("errorMessage", "Bạn đã nhập sai mã OTP quá 5 lần. Vui lòng yêu cầu gửi lại mã mới.");
+            request.setAttribute("errorMessage", "Bạn đã nhập sai mã xác nhận quá 5 lần. Vui lòng yêu cầu gửi lại mã mới.");
             AuthSessionHelper.forwardAuth(request, response, "forgot");
             return;
         }
-        request.setAttribute("errorMessage", "Mã OTP không chính xác hoặc đã hết hạn 5 phút.");
+        request.setAttribute("errorMessage", "Mã xác nhận không đúng hoặc đã hết hạn 5 phút.");
         AuthSessionHelper.forwardAuth(request, response, "verify-otp");
     }
 }
