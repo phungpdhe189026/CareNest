@@ -57,6 +57,12 @@ public class FamilyLinkInvitationController extends HttpServlet {
         String path = request.getServletPath();
         try {
             if ("FAMILY".equals(user.getRole()) && "/family/links".equals(path)) {
+                if ("cancel".equals(request.getParameter("action"))) {
+                    int invitationId = Integer.parseInt(request.getParameter("invitationId"));
+                    String result = service.cancel(invitationId, user.getUserId());
+                    response.sendRedirect(request.getContextPath() + "/family/links?result=" + result);
+                    return;
+                }
                 // Người thân gửi lời mời bằng số điện thoại tài khoản người cao tuổi.
                 String result = service.invite(user.getUserId(), request.getParameter("phone"));
                 response.sendRedirect(request.getContextPath() + "/family/links?result=" + result);

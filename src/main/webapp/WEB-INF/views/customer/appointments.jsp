@@ -134,6 +134,11 @@
                         <c:otherwise>${b.paymentMethod} - Chưa thanh toán</c:otherwise>
                       </c:choose>
                     </span>
+                    <c:if test="${b.hasReport && b.bookingStatus != 'COMPLETED'}">
+                      <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-100 text-sky-800">
+                        <i class="fa-solid fa-file-medical mr-1"></i>Đã có báo cáo sau ca
+                      </span>
+                    </c:if>
                   </div>
 
                   <h3 class="text-base font-bold text-slate-900">${b.serviceName}</h3>
@@ -260,10 +265,17 @@
                     </button>
                   </c:if>
 
+                  <c:if test="${b.hasReport && b.bookingStatus != 'COMPLETED'}">
+                    <a href="${pageContext.request.contextPath}/customer/review?bookingId=${b.bookingId}"
+                       class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 text-xs font-semibold transition">
+                      <i class="fa-solid fa-file-medical mr-1"></i> Xem báo cáo sau ca
+                    </a>
+                  </c:if>
+
                   <c:if test="${b.bookingStatus == 'COMPLETED'}">
                     <a href="${pageContext.request.contextPath}/customer/review?bookingId=${b.bookingId}"
                        class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition">
-                      <i class="fa-solid fa-file-medical mr-1"></i> Đánh giá
+                      <i class="fa-solid fa-file-medical mr-1"></i> ${b.hasReport ? 'Báo cáo &amp; Đánh giá' : 'Đánh giá'}
                     </a>
                   </c:if>
                 </div>

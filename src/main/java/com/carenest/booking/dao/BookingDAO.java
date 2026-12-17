@@ -446,6 +446,7 @@ public class BookingDAO {
         String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, b.payment_method, b.payment_status, "
                 + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.total_amount, b.cancel_reason, "
                 + "b.evv_otp, b.checkin_method, b.checkin_time, b.checkout_time, "
+                + "EXISTS (SELECT 1 FROM PostShiftReports pr WHERE pr.booking_id = b.booking_id) AS has_report, "
                 + "s.service_name, b.caregiver_id, u.full_name AS caregiver_name, u.phone AS caregiver_phone, "
                 + "c.rating_avg AS caregiver_rating, c.gender AS caregiver_gender, c.age AS caregiver_age, "
                 + "c.experience_years AS caregiver_exp, c.license_number AS caregiver_license, c.base_address AS caregiver_address "
@@ -506,6 +507,7 @@ public class BookingDAO {
                     row.put("earlyMinutes", earlyMin);
                     row.put("crossDayEarlyRequest", crossDayEarly);
                     row.put("earlyCheckedInMinutes", earlyCheckedInMin);
+                    row.put("hasReport", rs.getBoolean("has_report"));
                     row.put("serviceName", rs.getString("service_name"));
                     row.put("caregiverId", rs.getObject("caregiver_id"));
                     row.put("caregiverName", rs.getString("caregiver_name"));

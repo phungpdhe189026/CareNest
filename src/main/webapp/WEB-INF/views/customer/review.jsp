@@ -106,10 +106,12 @@
       </div>
     </c:if>
 
-    <!-- Form Đánh giá theo phong cách ShopeeFood -->
-    <c:set var="curRating" value="${not empty existingReview ? existingReview.rating : 5}" />
-    <form action="${pageContext.request.contextPath}/customer/review" method="POST"
-          class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-6">
+    <!-- Form Đánh giá theo phong cách ShopeeFood (chỉ mở sau khi ca đã Check-out COMPLETED) -->
+    <c:choose>
+      <c:when test="${booking.bookingStatus == 'COMPLETED'}">
+        <c:set var="curRating" value="${not empty existingReview ? existingReview.rating : 5}" />
+        <form action="${pageContext.request.contextPath}/customer/review" method="POST"
+              class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-6">
       <input type="hidden" name="bookingId" value="${booking.bookingId}" />
       <input type="hidden" name="rating" id="ratingInput" value="${curRating}" />
 
@@ -214,6 +216,19 @@
         </button>
       </div>
     </form>
+      </c:when>
+      <c:otherwise>
+        <div class="rounded-3xl bg-amber-50/80 border border-amber-200 p-5 shadow-sm text-sm text-amber-900 flex items-start gap-3">
+          <i class="fa-solid fa-circle-info text-amber-600 mt-0.5"></i>
+          <div>
+            <div class="font-bold">Đánh giá dịch vụ sẽ mở sau khi điều dưỡng hoàn tất Check-out</div>
+            <p class="text-xs text-amber-800 mt-1">
+              Bạn đã có thể xem đầy đủ Báo cáo tình trạng sau ca ở phía trên ngay bây giờ (không cần chờ thanh toán). Sau khi hoàn tất thanh toán và điều dưỡng Check-out ca, bạn có thể quay lại trang này để gửi đánh giá.
+            </p>
+          </div>
+        </div>
+      </c:otherwise>
+    </c:choose>
   </main>
 
   <script>
@@ -246,7 +261,9 @@
       }
     }
 
-    setRating(${curRating});
+    if (document.getElementById('ratingInput')) {
+      setRating(${not empty existingReview ? existingReview.rating : 5});
+    }
   </script>
 
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>

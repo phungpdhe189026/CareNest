@@ -123,6 +123,17 @@ public class FamilyLinkInvitationDAO {
         return rows;
     }
 
+    /** Hủy lời mời đang chờ do chính tài khoản FAMILY đã gửi. */
+    public String cancelPendingByFamily(int invitationId, int familyUserId) throws SQLException {
+        String sql = "DELETE FROM FamilyLinkInvitations "
+                + "WHERE invitation_id = ? AND family_user_id = ? AND status = 'PENDING'";
+        try (Connection c = DbContext.getConnection(); PreparedStatement p = c.prepareStatement(sql)) {
+            p.setInt(1, invitationId);
+            p.setInt(2, familyUserId);
+            return p.executeUpdate() == 1 ? "cancelled" : "cancelNotFound";
+        }
+    }
+
     /** Tao loi moi neu so dien thoai thuoc mot tai khoan ELDERLY va chua co lien ket. */
     public String create(int familyUserId, String elderlyPhone) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
