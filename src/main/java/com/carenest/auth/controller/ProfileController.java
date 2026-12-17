@@ -1,5 +1,6 @@
 package com.carenest.auth.controller;
 
+import com.carenest.loyalty.controller.LoyaltyView;
 import com.carenest.auth.dao.AuthDAO;
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.auth.service.OtpDeliveryService;
@@ -38,6 +39,10 @@ public class ProfileController extends HttpServlet {
         UserSessionDTO user = session == null ? null : (UserSessionDTO) session.getAttribute("currentUser");
         boolean elderly = user != null && "ELDERLY".equalsIgnoreCase(user.getRole());
         request.setAttribute("isElderlyProfile", elderly);
+        if (elderly || user != null && "FAMILY".equals(user.getRole())) {
+            try { LoyaltyView.load(request, user.getUserId(), null); }
+            catch (SQLException ex) { throw new ServletException("Cannot load points", ex); }
+        }
         if (elderly) {
             try {
                 List<HealthProfileDTO> profiles = healthProfileService.findProfiles(user.getUserId(), user.getRole());

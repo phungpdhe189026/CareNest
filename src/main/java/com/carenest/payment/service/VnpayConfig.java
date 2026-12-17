@@ -75,7 +75,7 @@ public class VnpayConfig {
         return value.movePointRight(2).toBigIntegerExact().toString();
     }
 
-    public static String paymentUrl(String reference, BigDecimal total, String info, String returnUrl, String ip) {
+    public static String paymentUrl(String reference, BigDecimal total, String info, String returnUrl, String ip, LocalDateTime deadline) {
         LocalDateTime now = LocalDateTime.now(ZONE);
         Map<String, String> fields = new HashMap<>();
         fields.put("vnp_Version", VNP_VERSION);
@@ -90,7 +90,7 @@ public class VnpayConfig {
         fields.put("vnp_ReturnUrl", returnUrl);
         fields.put("vnp_IpAddr", ip.contains(":") ? "127.0.0.1" : ip);
         fields.put("vnp_CreateDate", now.format(DATE));
-        fields.put("vnp_ExpireDate", now.plusMinutes(15).format(DATE));
+        fields.put("vnp_ExpireDate", (deadline != null && deadline.isBefore(now.plusMinutes(15)) ? deadline : now.plusMinutes(15)).format(DATE));
         String query = encodeFields(fields);
         return VNP_PAY_URL + "?" + query + "&vnp_SecureHash=" + hmacSHA512(VNP_HASH_SECRET, query);
     }

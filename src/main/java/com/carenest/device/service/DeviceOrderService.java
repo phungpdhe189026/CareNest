@@ -1,5 +1,6 @@
 package com.carenest.device.service;
 
+import com.carenest.loyalty.service.LoyaltyService;
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.device.dao.DeviceOrderDAO;
 import java.math.BigDecimal;
@@ -55,6 +56,8 @@ public class DeviceOrderService {
     public boolean canPayOnline(Map<String, Object> order) {
         return "BANK_TRANSFER".equals(order.get("payment_method")) && "UNPAID".equals(order.get("payment_status"))
                 && order.get("transfer_reported_at") == null
+                && (!(order.get("payment_deadline_at") instanceof java.time.LocalDateTime deadline)
+                    || deadline.isAfter(java.time.LocalDateTime.now()))
                 && List.of("PENDING", "CONFIRMED").contains(order.get("order_status"));
     }
 
@@ -85,7 +88,7 @@ public class DeviceOrderService {
     }
 
     public int createOrder(UserSessionDTO user, Map<String, String> fields, String code,
-                           Map<String, Object> quote) throws SQLException {
+                           Map<String, Object> quote, LoyaltyService.Choice choice) throws SQLException {
         require(isCustomer(user));
         Map<String, String> errors = new LinkedHashMap<>();
         String name = field(fields, errors, "receiverName", "Họ tên", 100);
@@ -114,7 +117,7 @@ public class DeviceOrderService {
         if (quantity > ((Number) quote.get("stock")).longValue()) {
             throw new InvalidOrder(Map.of("quantity", "Số lượng vượt quá tồn kho hiện có."));
         }
-        return dao.createOrder(user.getUserId(), code, quote, quantity, name, phone, address, note, method);
+        return dao.createOrder(user.getUserId(), code, quote, quantity, name, phone, address, note, method, choice);
     }
 
     private static String field(Map<String, String> fields, Map<String, String> errors,

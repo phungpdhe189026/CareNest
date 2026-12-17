@@ -1,5 +1,6 @@
 package com.carenest.device.controller;
 
+import com.carenest.loyalty.controller.LoyaltyView;
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.device.service.DeviceOrderService;
 import jakarta.servlet.ServletException;
@@ -51,6 +52,7 @@ public class DeviceOrderController extends HttpServlet {
                 }
                 req.setAttribute("transfer", order);
             } else {
+                LoyaltyView.load(req, user.getUserId(), null);
                 var product = service.getProduct();
                 req.setAttribute("product", product);
                 if (product != null && "AVAILABLE".equals(product.get("status"))) {
@@ -120,10 +122,10 @@ public class DeviceOrderController extends HttpServlet {
                 synchronized (req.getSession()) {
                     product = quotes(req.getSession(), user).get(code);
                 }
-                int id = service.createOrder(user, fields, code, product);
+                int id = service.createOrder(user, fields, code, product, LoyaltyView.choice(req, user.getUserId()));
                 var saved = service.getCustomerOrder(user, id);
                 req.getSession().setAttribute("deviceMessage", "Đặt hàng thành công.");
-                String next = "BANK_TRANSFER".equals(saved.get("payment_method"))
+                String next = service.canPayOnline(saved)
                         ? "/payment/vnpay/create?type=DEVICE&id=" + id : req.getServletPath() + "?tab=orders";
                 res.sendRedirect(req.getContextPath() + next);
                 return;
