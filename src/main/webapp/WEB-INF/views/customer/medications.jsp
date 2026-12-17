@@ -54,42 +54,6 @@
           </form>
         </section>
 
-        <c:if test="${canManage}">
-          <section class="rounded-3xl border border-slate-200 border-t-4 border-t-teal-600 bg-white p-5 sm:p-7 shadow-sm">
-            <div class="mb-5">
-              <h2 class="text-xl font-extrabold text-slate-900"><c:choose><c:when test="${not empty editingReminder}">Sửa lịch nhắc thuốc</c:when><c:otherwise>Thêm thuốc cần nhắc</c:otherwise></c:choose></h2>
-              <p class="mt-1 text-sm text-slate-500">Nhập theo hướng dẫn đã được kê. Mỗi giờ uống tạo thành một lời nhắc riêng.</p>
-            </div>
-            <form method="post" action="${pageContext.request.contextPath}/customer/medications" class="grid gap-4 sm:grid-cols-2">
-              <input type="hidden" name="action" value="${not empty editingReminder ? 'update' : 'save'}">
-              <input type="hidden" name="recipientId" value="${selectedRecipientId}">
-              <c:if test="${not empty editingReminder}"><input type="hidden" name="reminderId" value="${editingReminder.reminderId}"></c:if>
-              <label class="med-field text-sm font-semibold text-slate-700">Tên thuốc *
-                <input name="medicationName" maxlength="150" required value="<c:out value='${editingReminder.medicationName}'/>" placeholder="Tên ghi trên đơn thuốc">
-              </label>
-              <label class="med-field text-sm font-semibold text-slate-700">Liều dùng / hướng dẫn *
-                <input name="dosageInstruction" maxlength="255" required value="<c:out value='${editingReminder.dosageInstruction}'/>" placeholder="Ví dụ: theo hướng dẫn trên đơn">
-              </label>
-              <label class="med-field text-sm font-semibold text-slate-700">Giờ nhắc mỗi ngày *
-                <input type="time" name="reminderTime" required value="${editingReminder.reminderTime}" >
-              </label>
-              <label class="med-field text-sm font-semibold text-slate-700">Bắt đầu từ ngày *
-                <input type="date" name="startDate" required value="${not empty editingReminder ? editingReminder.startDate : today}">
-              </label>
-              <label class="med-field text-sm font-semibold text-slate-700">Ngày kết thúc
-                <input type="date" name="endDate" value="${editingReminder.endDate}">
-              </label>
-              <label class="med-field text-sm font-semibold text-slate-700">Ghi chú tùy chọn
-                <input name="note" maxlength="500" value="<c:out value='${editingReminder.note}'/>" placeholder="Ví dụ: sau bữa ăn, nếu có ghi trên đơn">
-              </label>
-              <div class="sm:col-span-2 flex flex-wrap justify-end gap-3 pt-2">
-                <c:if test="${not empty editingReminder}"><a href="${pageContext.request.contextPath}/customer/medications?recipientId=${selectedRecipientId}" class="rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50">Hủy sửa</a></c:if>
-                <button type="submit" class="rounded-xl bg-brand-600 px-5 py-3 font-bold text-white shadow-sm hover:bg-brand-700"><i class="fa-solid fa-floppy-disk mr-2"></i>Lưu lịch nhắc</button>
-              </div>
-            </form>
-          </section>
-        </c:if>
-
         <section class="space-y-4">
           <div class="flex flex-wrap items-end justify-between gap-3">
             <div><h2 class="text-xl font-extrabold text-slate-900">Lịch thuốc đang áp dụng</h2><p class="mt-1 text-sm text-slate-500">Trạng thái uống thuốc được ghi nhận theo từng ngày.</p></div>
@@ -133,7 +97,7 @@
                     </div>
                     <c:if test="${canManage}">
                       <div class="mt-4 flex gap-4 border-t border-slate-100 pt-3 text-xs font-semibold">
-                        <a class="text-teal-700 hover:text-teal-900" href="${pageContext.request.contextPath}/customer/medications?action=edit&amp;id=${reminder.reminderId}&amp;recipientId=${selectedRecipientId}"><i class="fa-solid fa-pen mr-1"></i>Sửa</a>
+                        <a class="text-teal-700 hover:text-teal-900" href="${pageContext.request.contextPath}/customer/medications?action=edit&amp;id=${reminder.reminderId}&amp;recipientId=${selectedRecipientId}#medicationFormSection"><i class="fa-solid fa-pen mr-1"></i>Sửa</a>
                         <form method="post" action="${pageContext.request.contextPath}/customer/medications" onsubmit="return confirm('Tắt lời nhắc này? Lịch sử đã ghi sẽ được giữ lại.');"><input type="hidden" name="action" value="deactivate"><input type="hidden" name="reminderId" value="${reminder.reminderId}"><input type="hidden" name="recipientId" value="${selectedRecipientId}"><button class="text-rose-700 hover:text-rose-900" type="submit"><i class="fa-solid fa-bell-slash mr-1"></i>Tắt nhắc</button></form>
                       </div>
                     </c:if>
@@ -145,11 +109,47 @@
               <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-9 text-center text-slate-500">
                 <i class="fa-solid fa-prescription-bottle-medical mb-3 text-3xl text-teal-600"></i>
                 <p class="font-bold text-slate-800">Chưa có lịch nhắc thuốc</p>
-                <p class="mt-1 text-sm"><c:choose><c:when test="${canManage}">Thêm thuốc và giờ nhắc theo đơn đang sử dụng.</c:when><c:otherwise>Hồ sơ này chưa có lời nhắc thuốc được chia sẻ.</c:otherwise></c:choose></p>
+                <p class="mt-1 text-sm"><c:choose><c:when test="${canManage}">Thêm thuốc và giờ nhắc theo đơn đang sử dụng bên dưới.</c:when><c:otherwise>Hồ sơ này chưa có lời nhắc thuốc được chia sẻ.</c:otherwise></c:choose></p>
               </div>
             </c:otherwise>
           </c:choose>
         </section>
+
+        <c:if test="${canManage}">
+          <section id="medicationFormSection" class="rounded-3xl border border-slate-200 border-t-4 border-t-teal-600 bg-white p-5 sm:p-7 shadow-sm">
+            <div class="mb-5">
+              <h2 class="text-xl font-extrabold text-slate-900"><c:choose><c:when test="${not empty editingReminder}">Sửa lịch nhắc thuốc</c:when><c:otherwise>Thêm thuốc cần nhắc</c:otherwise></c:choose></h2>
+              <p class="mt-1 text-sm text-slate-500">Nhập theo hướng dẫn đã được kê. Mỗi giờ uống tạo thành một lời nhắc riêng.</p>
+            </div>
+            <form method="post" action="${pageContext.request.contextPath}/customer/medications" class="grid gap-4 sm:grid-cols-2">
+              <input type="hidden" name="action" value="${not empty editingReminder ? 'update' : 'save'}">
+              <input type="hidden" name="recipientId" value="${selectedRecipientId}">
+              <c:if test="${not empty editingReminder}"><input type="hidden" name="reminderId" value="${editingReminder.reminderId}"></c:if>
+              <label class="med-field text-sm font-semibold text-slate-700">Tên thuốc *
+                <input name="medicationName" maxlength="150" required value="<c:out value='${editingReminder.medicationName}'/>" placeholder="Tên ghi trên đơn thuốc">
+              </label>
+              <label class="med-field text-sm font-semibold text-slate-700">Liều dùng / hướng dẫn *
+                <input name="dosageInstruction" maxlength="255" required value="<c:out value='${editingReminder.dosageInstruction}'/>" placeholder="Ví dụ: theo hướng dẫn trên đơn">
+              </label>
+              <label class="med-field text-sm font-semibold text-slate-700">Giờ nhắc mỗi ngày *
+                <input type="time" name="reminderTime" required value="${editingReminder.reminderTime}" >
+              </label>
+              <label class="med-field text-sm font-semibold text-slate-700">Bắt đầu từ ngày *
+                <input type="date" name="startDate" required value="${not empty editingReminder ? editingReminder.startDate : today}">
+              </label>
+              <label class="med-field text-sm font-semibold text-slate-700">Ngày kết thúc
+                <input type="date" name="endDate" value="${editingReminder.endDate}">
+              </label>
+              <label class="med-field text-sm font-semibold text-slate-700">Ghi chú tùy chọn
+                <input name="note" maxlength="500" value="<c:out value='${editingReminder.note}'/>" placeholder="Ví dụ: sau bữa ăn, nếu có ghi trên đơn">
+              </label>
+              <div class="sm:col-span-2 flex flex-wrap justify-end gap-3 pt-2">
+                <c:if test="${not empty editingReminder}"><a href="${pageContext.request.contextPath}/customer/medications?recipientId=${selectedRecipientId}" class="rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50">Hủy sửa</a></c:if>
+                <button type="submit" class="rounded-xl bg-brand-600 px-5 py-3 font-bold text-white shadow-sm hover:bg-brand-700"><i class="fa-solid fa-floppy-disk mr-2"></i>Lưu lịch nhắc</button>
+              </div>
+            </form>
+          </section>
+        </c:if>
       </c:otherwise>
     </c:choose>
   </main>

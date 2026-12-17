@@ -37,27 +37,20 @@
         <h1 class="text-2xl font-extrabold text-slate-900">Hồ sơ sức khỏe</h1>
         <p class="text-sm text-slate-500 mt-1">Lưu thông tin sức khỏe và cơ sở y tế để điều dưỡng tham khảo khi chăm sóc.</p>
       </div>
-    <%-- Người nhà thêm hồ sơ phụ thuộc; người cao tuổi cập nhật hồ sơ cá nhân đã có. --%>
-    <c:if test="${empty profile}">
-        <c:choose>
-          <c:when test="${isElderly and not empty profiles}">
-            <a href="${pageContext.request.contextPath}/customer/health?action=edit&amp;id=${profiles[0].recipientId}"
-               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">
-              <i class="fa-solid fa-pen"></i> Cập nhật hồ sơ
-            </a>
-          </c:when>
-          <c:otherwise>
-            <a href="${pageContext.request.contextPath}/customer/health?action=new"
-               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">
-              <i class="fa-solid fa-plus"></i> Thêm hồ sơ
-            </a>
-          </c:otherwise>
-        </c:choose>
+    <%-- Chỉ hiển thị nút Thêm hồ sơ khi chưa có hồ sơ cá nhân (ELDERLY) hoặc cho FAMILY; nút Sửa hồ sơ nằm trên từng thẻ. --%>
+    <c:if test="${empty profile and not (isElderly and not empty profiles)}">
+        <a href="${pageContext.request.contextPath}/customer/health?action=new"
+           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">
+          <i class="fa-solid fa-plus"></i> Thêm hồ sơ
+        </a>
       </c:if>
     </div>
 
     <c:if test="${param.saved == '1'}">
       <div data-auto-dismiss="5000" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Hồ sơ sức khỏe đã được lưu.</div>
+    </c:if>
+    <c:if test="${param.medicationImport == 'synced'}">
+      <div data-auto-dismiss="5000" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Thuốc, liều dùng và giờ uống từ hồ sơ đã được đồng bộ sang Lịch nhắc uống thuốc.</div>
     </c:if>
     <c:if test="${param.medicationImport == 'noClockTime'}">
       <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Đã lưu thuốc vào hồ sơ sức khỏe. Phiếu không có giờ đồng hồ cụ thể nên chưa tạo lời nhắc; hệ thống không tự đoán giờ uống.</div>
@@ -80,6 +73,9 @@
     <c:if test="${param.error == 'notFound' or param.error == 'invalidData'}">
       <div data-auto-dismiss="5000" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Không tìm thấy hồ sơ hoặc dữ liệu gửi lên không hợp lệ.</div>
     </c:if>
+    <c:if test="${param.error == 'pdfTooLarge'}">
+      <div data-auto-dismiss="5000" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Tệp PDF vượt quá giới hạn tối đa 5 MB. Vui lòng chọn tệp nhỏ hơn.</div>
+    </c:if>
 
     <c:if test="${not empty profile}">
       <section class="health-edit-panel bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-sm">
@@ -99,7 +95,7 @@
           <section class="border border-teal-200 bg-teal-50/60 rounded-2xl p-5 space-y-3">
             <div>
               <h3 class="text-base font-bold text-slate-900">Điền hồ sơ từ giấy khám PDF</h3>
-              <p class="text-sm text-slate-600 mt-1">Chọn phiếu khám PDF rồi bấm Quét.</p>
+              <p class="text-sm text-slate-600 mt-1">Chọn phiếu khám PDF (tối đa 5 MB) rồi bấm Quét.</p>
             </div>
             <div class="flex flex-wrap items-end gap-3">
               <label class="flex-1 min-w-[240px] text-sm font-semibold text-slate-700">Tệp giấy khám sức khỏe (PDF)
@@ -336,7 +332,7 @@
         const previewText = document.getElementById('healthPdfText');
         const healthForm = scanButton.closest('form');
         const scanPdfUrl = '${pageContext.request.contextPath}/customer/health/scan-pdf';
-        const MAX_PDF_BYTES = 15 * 1024 * 1024;
+        const MAX_PDF_BYTES = 5 * 1024 * 1024;
         const MAX_PDF_PAGES = 10;
 
         async function readPdfTextOnServer(file) {
@@ -582,14 +578,43 @@
           return output;
         }
 
+        function validatePdfSize(file) {
+          if (!file) return true;
+          if (file.size > MAX_PDF_BYTES) {
+            status.textContent = 'PDF vượt quá 5 MB. Vui lòng chọn tệp nhỏ hơn.';
+            status.classList.add('text-rose-600');
+            return false;
+          }
+          status.classList.remove('text-rose-600');
+          return true;
+        }
+
+        fileInput.addEventListener('change', () => {
+          const file = fileInput.files && fileInput.files[0];
+          if (file && !validatePdfSize(file)) {
+            fileInput.value = '';
+          } else if (file) {
+            status.textContent = '';
+          }
+        });
+
+        if (healthForm) {
+          healthForm.addEventListener('submit', event => {
+            const file = fileInput.files && fileInput.files[0];
+            if (!validatePdfSize(file)) {
+              event.preventDefault();
+              fileInput.focus();
+            }
+          });
+        }
+
         scanButton.addEventListener('click', async () => {
           const file = fileInput.files && fileInput.files[0];
           if (!file) {
             status.textContent = 'Vui lòng chọn một tệp PDF trước.';
             return;
           }
-          if (file.size > MAX_PDF_BYTES) {
-            status.textContent = 'PDF vượt quá 15 MB. Vui lòng chọn tệp nhỏ hơn.';
+          if (!validatePdfSize(file)) {
             return;
           }
           scanButton.disabled = true;
