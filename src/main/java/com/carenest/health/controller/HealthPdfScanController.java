@@ -21,10 +21,11 @@ import org.apache.pdfbox.text.PDFTextStripper;
 
 /** Extracts selectable PDF text for the health-profile form without storing the uploaded file. */
 @WebServlet(name = "HealthPdfScanController", urlPatterns = "/customer/health/scan-pdf")
-@MultipartConfig(maxFileSize = 15L * 1024 * 1024, maxRequestSize = 16L * 1024 * 1024,
+@MultipartConfig(maxFileSize = 5L * 1024 * 1024, maxRequestSize = 6L * 1024 * 1024,
         fileSizeThreshold = 1024 * 1024)
 public class HealthPdfScanController extends HttpServlet {
 
+    private static final long MAX_PDF_BYTES = 5L * 1024 * 1024;
     private static final int MAX_PDF_PAGES = 10;
     private static final Gson GSON = new Gson();
 
@@ -50,9 +51,19 @@ public class HealthPdfScanController extends HttpServlet {
                 writeError(response, HttpServletResponse.SC_BAD_REQUEST, "Vui lòng chọn tệp PDF.");
                 return;
             }
+            if (pdfPart.getSize() > MAX_PDF_BYTES) {
+                writeError(response, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE,
+                        "PDF vượt quá giới hạn 5 MB.");
+                return;
+            }
             byte[] pdfBytes;
             try (var input = pdfPart.getInputStream()) {
                 pdfBytes = input.readAllBytes();
+            }
+            if (pdfBytes.length > MAX_PDF_BYTES) {
+                writeError(response, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE,
+                        "PDF vượt quá giới hạn 5 MB.");
+                return;
             }
             if (!hasPdfSignature(pdfBytes)) {
                 writeError(response, HttpServletResponse.SC_UNSUPPORTED_MEDIA_TYPE, "Tệp đã chọn không phải PDF hợp lệ.");
@@ -75,7 +86,7 @@ public class HealthPdfScanController extends HttpServlet {
             }
         } catch (IllegalStateException tooLarge) {
             writeError(response, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE,
-                    "PDF vượt quá giới hạn 15 MB.");
+                    "PDF vượt quá giới hạn 5 MB.");
         } catch (org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException passwordProtected) {
             writeError(response, HttpServletResponse.SC_BAD_REQUEST, "PDF đang được bảo vệ bằng mật khẩu.");
         } catch (IOException pdfError) {

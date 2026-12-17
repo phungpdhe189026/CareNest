@@ -24,11 +24,12 @@ import java.nio.charset.StandardCharsets;
 @WebServlet(name = "HealthProfileController", urlPatterns = {
     "/customer/health", "/caregiver/health-profile", "/family/recipients"
 })
-@MultipartConfig(maxFileSize = 15L * 1024 * 1024, maxRequestSize = 17L * 1024 * 1024)
+@MultipartConfig(maxFileSize = 5L * 1024 * 1024, maxRequestSize = 7L * 1024 * 1024)
 public class HealthProfileController extends HttpServlet {
 
     // JSP hiển thị danh sách hồ sơ và form thêm/sửa.
     private static final String VIEW = "/WEB-INF/views/customer/health.jsp";
+    private static final long MAX_PDF_BYTES = 5L * 1024 * 1024;
 
     // Service là tầng trung gian giữa Controller và DAO.
     private final HealthProfileService profileService = new HealthProfileService();
@@ -101,22 +102,31 @@ if ("/family/recipients".equals(request.getServletPath())) {
         UserSessionDTO user = currentUser(request, response);
         if (user == null) return;
         request.setCharacterEncoding("UTF-8");
-        // Có recipientId nghĩa là sửa; không có nghĩa là tạo hồ sơ mới.
-        boolean editing = request.getParameter("recipientId") != null
-                && !request.getParameter("recipientId").isBlank();
+        boolean editing = false;
+        HealthProfileDTO profile = null;
         try {
+            // Có recipientId nghĩa là sửa; không có nghĩa là tạo hồ sơ mới.
+            editing = request.getParameter("recipientId") != null
+                    && !request.getParameter("recipientId").isBlank();
             // Gom các trường form vào DTO trước khi gọi Service.
-            HealthProfileDTO profile = readProfile(request, editing);
+            profile = readProfile(request, editing);
             Part pdfPart = request.getPart("healthPdf");
             if (pdfPart != null && pdfPart.getSize() > 0) {
+                if (pdfPart.getSize() > MAX_PDF_BYTES) {
+                    forwardFormError(request, response, user, profile, editing,
+                            "Phiếu khám phải là tệp PDF hợp lệ, tối đa 5 MB.");
+                    return;
+                }
                 byte[] pdfBytes;
                 try (var input = pdfPart.getInputStream()) {
                     pdfBytes = input.readAllBytes();
                 }
-                if (pdfBytes.length < 5 || pdfBytes.length > 15 * 1024 * 1024
+                if (pdfBytes.length < 5 || pdfBytes.length > MAX_PDF_BYTES
                         || pdfBytes[0] != '%' || pdfBytes[1] != 'P' || pdfBytes[2] != 'D'
                         || pdfBytes[3] != 'F' || pdfBytes[4] != '-') {
-                    throw new IllegalArgumentException("Phiếu khám phải là tệp PDF hợp lệ, tối đa 15 MB.");
+                    forwardFormError(request, response, user, profile, editing,
+                            "Phiếu khám phải là tệp PDF hợp lệ, tối đa 5 MB.");
+                    return;
                 }
                 profile.setHealthPdf(pdfBytes);
                 String submittedName = pdfPart.getSubmittedFileName();
@@ -128,13 +138,7 @@ if ("/family/recipients".equals(request.getServletPath())) {
             }
             String error = profileService.save(profile, user.getUserId(), user.getRole(), editing);
             if (error != null) {
-                // Có lỗi nghiệp vụ thì giữ nguyên dữ liệu đã nhập và mở lại form.
-                request.setAttribute("profiles", profileService.findProfiles(user.getUserId(), user.getRole()));
-                request.setAttribute("profile", profile);
-                request.setAttribute("editing", editing);
-                request.setAttribute("isElderly", "ELDERLY".equalsIgnoreCase(user.getRole()));
-                request.setAttribute("formError", error);
-                request.getRequestDispatcher(VIEW).forward(request, response);
+                forwardFormError(request, response, user, profile, editing, error);
                 return;
             }
             // Nếu hồ sơ có thuốc, tự đồng bộ thuốc và giờ ghi rõ trên phiếu sang UC nhắc thuốc.
@@ -146,8 +150,7 @@ if ("/family/recipients".equals(request.getServletPath())) {
                             user.getUserId(), user.getRole(), examination.getCurrentMedications(),
                             examination.getMedicationDosage(), examination.getMedicationTiming());
                     if (synced > 0) {
-                        response.sendRedirect(request.getContextPath() + "/customer/medications?recipientId="
-                                + profile.getRecipientId() + "&fromHealthProfile=1");
+                        response.sendRedirect(request.getContextPath() + "/customer/health?saved=1&medicationImport=synced");
                         return;
                     }
                     if (synced == 0) {
@@ -171,11 +174,25 @@ if ("/family/recipients".equals(request.getServletPath())) {
             }
             // Dùng redirect sau khi lưu để tránh gửi lại form khi người dùng refresh.
             response.sendRedirect(request.getContextPath() + "/customer/health?saved=1");
+        } catch (IllegalStateException tooLarge) {
+            response.sendRedirect(request.getContextPath() + "/customer/health?error=pdfTooLarge");
         } catch (DateTimeParseException | NumberFormatException e) {
             response.sendRedirect(request.getContextPath() + "/customer/health?error=invalidData");
         } catch (SQLException | IllegalArgumentException e) {
             throw new ServletException("Unable to save health profile", e);
         }
+    }
+
+    private void forwardFormError(HttpServletRequest request, HttpServletResponse response,
+                                  UserSessionDTO user, HealthProfileDTO profile,
+                                  boolean editing, String error)
+            throws SQLException, ServletException, IOException {
+        request.setAttribute("profiles", profileService.findProfiles(user.getUserId(), user.getRole()));
+        request.setAttribute("profile", profile);
+        request.setAttribute("editing", editing);
+        request.setAttribute("isElderly", "ELDERLY".equalsIgnoreCase(user.getRole()));
+        request.setAttribute("formError", error);
+        request.getRequestDispatcher(VIEW).forward(request, response);
     }
 
     // Luồng xem toàn bộ hồ sơ ở chế độ chỉ đọc cho điều dưỡng được phân công ca.
