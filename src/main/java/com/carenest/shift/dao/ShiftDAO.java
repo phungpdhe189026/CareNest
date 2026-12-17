@@ -1,6 +1,5 @@
 package com.carenest.shift.dao;
 
-import com.carenest.loyalty.service.LoyaltyService;
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.DbContext;
 import com.carenest.common.entity.Caregiver;
@@ -382,7 +381,7 @@ public class ShiftDAO {
                 }
                 conn.commit();
                 return "OK";
-            } catch (SQLException | RuntimeException ex) {
+            } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -493,7 +492,7 @@ public class ShiftDAO {
                 }
                 conn.commit();
                 return nextStatus;
-            } catch (SQLException | RuntimeException ex) {
+            } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -508,7 +507,7 @@ public class ShiftDAO {
      * and releases the caregiver back to the free pool.
      */
     public boolean checkoutService(int bookingId, int caregiverId) throws SQLException {
-        String checkSql = "SELECT (b.total_amount+b.points_discount) AS total_amount, b.booking_status, b.payment_status, "
+        String checkSql = "SELECT b.total_amount, b.booking_status, b.payment_status, "
                 + "EXISTS (SELECT 1 FROM PostShiftReports pr WHERE pr.booking_id = b.booking_id) AS has_report "
                 + "FROM Bookings b WHERE b.booking_id = ? AND b.caregiver_id = ? FOR UPDATE";
         String updateSql = "UPDATE Bookings SET booking_status = 'COMPLETED', checkout_time = NOW(), "
@@ -550,10 +549,9 @@ public class ShiftDAO {
                     psUp.setInt(2, bookingId);
                     psUp.executeUpdate();
                 }
-                LoyaltyService.settle(conn, LoyaltyService.Source.BOOKING, bookingId);
                 conn.commit();
                 return true;
-            } catch (SQLException | RuntimeException ex) {
+            } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -666,7 +664,7 @@ public class ShiftDAO {
                 }
                 conn.commit();
                 return updated > 0;
-            } catch (SQLException | RuntimeException ex) {
+            } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -701,7 +699,7 @@ public class ShiftDAO {
                 }
                 conn.commit();
                 return true;
-            } catch (SQLException | RuntimeException ex) {
+            } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;
             } finally {

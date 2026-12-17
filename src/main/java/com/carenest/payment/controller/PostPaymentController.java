@@ -52,9 +52,10 @@ public class PostPaymentController extends HttpServlet {
                 p.setAmount(booking.getTotalAmount());
                 p.setChannel("CASH");
                 p.setStatus("PENDING");
-                if (paymentDAO.createPayment(p, booking.getBookingStatus()) < 1
-                        || paymentDAO.confirmPayment(p) != PaymentDAO.Outcome.PAID) {
-                    response.sendRedirect(request.getContextPath() + "/customer/appointments?payment=changed");
+                paymentDAO.createPayment(p);
+                if (!paymentDAO.markPaymentSuccess(txnRef, bookingId, booking.getTotalAmount(),
+                        booking.getBookingStatus(), "READY_TO_CHECKOUT", null)) {
+                    response.sendRedirect(request.getContextPath() + "/customer/appointments?error=invalid_state");
                     return;
                 }
                 response.sendRedirect(request.getContextPath() + "/customer/appointments?payment=success&bookingId=" + bookingId);
