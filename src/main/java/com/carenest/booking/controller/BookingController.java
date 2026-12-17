@@ -1,7 +1,5 @@
 package com.carenest.booking.controller;
 
-import com.carenest.loyalty.controller.LoyaltyView;
-import com.carenest.loyalty.service.LoyaltyService;
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.booking.service.BookingService;
@@ -23,8 +21,6 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.LinkedHashSet;
-import jakarta.servlet.http.HttpSession;
 
 /**
  * Handles Be-style Booking creation ({@code INSTANT} immediate scan vs {@code SCHEDULED} open marketplace),
@@ -88,16 +84,6 @@ public class BookingController extends HttpServlet {
                     return;
                 }
             }
-            // Each rendered form owns a unique booking code, including forms in different tabs.
-            String code = "BK-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
-            HttpSession session = request.getSession();
-            synchronized (session) {
-                var forms = bookingForms(session);
-                if (forms.size() >= 32) forms.remove(forms.iterator().next());
-                forms.add(code);
-            }
-            request.setAttribute("bookingCode", code);
-            LoyaltyView.load(request, user.getUserId(), null);
             Map<String, Object> formData = bookingService.loadBookingFormData(user);
             formData.forEach(request::setAttribute);
             request.getRequestDispatcher("/WEB-INF/views/customer/booking.jsp").forward(request, response);
@@ -131,36 +117,13 @@ public class BookingController extends HttpServlet {
             } else {
                 response.sendRedirect(request.getContextPath() + "/customer/booking");
             }
-        } catch (IllegalArgumentException e) {
-            request.setAttribute("error", "Thông tin đơn hoặc số điểm đã thay đổi. Vui lòng kiểm tra trước khi xác nhận lại.");
-            if ("choose_payment".equals(action)) {
-                response.sendRedirect(request.getContextPath() + "/customer/appointments?payment=changed");
-            } else doGet(request, response);
-        } catch (SQLException e) {
+        } catch (SQLException | IllegalArgumentException e) {
             throw new ServletException("Error processing booking action: " + action, e);
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static LinkedHashSet<String> bookingForms(HttpSession session) {
-        var codes = (LinkedHashSet<String>) session.getAttribute("bookingForms");
-        if (codes == null) {
-            codes = new LinkedHashSet<>();
-            session.setAttribute("bookingForms", codes);
-        }
-        return codes;
-    }
-
     private void handleCreateBooking(HttpServletRequest request, HttpServletResponse response, UserSessionDTO user)
             throws SQLException, ServletException, IOException {
-        String code = request.getParameter("bookingCode");
-        HttpSession session = request.getSession();
-        synchronized (session) {
-            if (!bookingForms(session).remove(code)) {
-                response.sendRedirect(request.getContextPath() + "/customer/appointments?booking=duplicate");
-                return;
-            }
-        }
         int serviceId = Integer.parseInt(request.getParameter("serviceId"));
         Service service = serviceDAO.getServiceById(serviceId);
         if (service == null) {
@@ -217,7 +180,7 @@ public class BookingController extends HttpServlet {
         }
 
         Booking b = new Booking();
-        b.setBookingCode(code);
+        b.setBookingCode("BK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         b.setBookingMode(isInstant ? BookingDAO.MODE_INSTANT : BookingDAO.MODE_SCHEDULED);
         b.setCreatorUserId(user.getUserId());
         b.setPayerUserId(user.getUserId());
@@ -242,10 +205,10 @@ public class BookingController extends HttpServlet {
         }
         b.setPaymentMethod(paymentMethod);
 
-        int bookingId = bookingDAO.createBooking(b, LoyaltyView.choice(request, user.getUserId()));
+        int bookingId = bookingDAO.createBooking(b);
 
-        if ("PAY_LATER".equals(paymentMethod) || b.getTotalAmount().signum() == 0) {
-            Booking activated = bookingDAO.getBookingById(bookingId);
+        if ("PAY_LATER".equals(paymentMethod)) {
+            Booking activated = bookingDAO.activateBookingAfterPaymentChoice(bookingId, false);
             forwardConfirmView(request, response, activated, service);
         } else {
             response.sendRedirect(request.getContextPath() + "/payment/vnpay/create?bookingId=" + bookingId);
@@ -307,7 +270,6 @@ public class BookingController extends HttpServlet {
             response.sendRedirect(request.getContextPath() + "/customer/appointments");
             return;
         }
-        LoyaltyView.load(request, user.getUserId(), bookingId);
         request.setAttribute("booking", b);
         request.setAttribute("service", serviceDAO.getServiceById(b.getServiceId()));
         request.getRequestDispatcher("/WEB-INF/views/customer/booking-payment.jsp").forward(request, response);
@@ -323,17 +285,7 @@ public class BookingController extends HttpServlet {
         }
         String method = request.getParameter("paymentMethod");
 
-        var choice = LoyaltyView.choice(request, user.getUserId());
-        boolean later = "PAY_LATER".equals(method);
-        if (later && !"PENDING_PAYMENT".equals(existing.getBookingStatus())) throw LoyaltyService.invalid();
-        if (choice.points() > 0) {
-            Booking saved = bookingDAO.applyPoints(bookingId, choice, later);
-            if (saved.getTotalAmount().signum() == 0 || later) {
-                response.sendRedirect(request.getContextPath() + "/customer/appointments");
-                return;
-            }
-        }
-        if (later) {
+        if ("PAY_LATER".equals(method)) {
             Booking b = bookingDAO.activateBookingAfterPaymentChoice(bookingId, false);
             forwardConfirmView(request, response, b, serviceDAO.getServiceById(b.getServiceId()));
         } else {

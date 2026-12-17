@@ -1,11 +1,5 @@
 package com.carenest.booking.dao;
 
-import com.carenest.loyalty.dao.LoyaltyDAO;
-import com.carenest.payment.dao.PaymentDAO;
-import com.carenest.loyalty.service.LoyaltyService;
-import static com.carenest.loyalty.service.LoyaltyService.Source.BOOKING;
-import static com.carenest.loyalty.dao.LoyaltyDAO.rows;
-import static com.carenest.loyalty.dao.LoyaltyDAO.update;
 import com.carenest.common.DbContext;
 import com.carenest.common.entity.Booking;
 import com.carenest.common.entity.CareRecipient;
@@ -35,7 +29,7 @@ public class BookingDAO {
     public static final String MODE_INSTANT = "INSTANT";
     public static final String MODE_SCHEDULED = "SCHEDULED";
 
-    public static final int DEFAULT_SEARCH_TIMEOUT_MIN = 15;
+    public static final int DEFAULT_SEARCH_TIMEOUT_MIN = 10;
     public static final int DEFAULT_SEARCH_RADIUS_KM = 15;
     public static final int DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN = 0;
 
@@ -122,13 +116,14 @@ public class BookingDAO {
         return null;
     }
 
-    private int insertBooking(Connection conn, Booking b) throws SQLException {
+    public int createBooking(Booking b) throws SQLException {
         String mode = MODE_INSTANT.equalsIgnoreCase(b.getBookingMode()) ? MODE_INSTANT : MODE_SCHEDULED;
         String sql = "INSERT INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, "
                 + "service_id, caregiver_id, start_time, end_time, search_expires_at, pickup_address, pickup_lat, pickup_lng, "
                 + "total_amount, payment_method, payment_status, booking_status) "
                 + "VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'UNPAID', 'PENDING_PAYMENT')";
-        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, b.getBookingCode());
             ps.setString(2, mode);
             ps.setInt(3, b.getCreatorUserId());
@@ -154,73 +149,7 @@ public class BookingDAO {
                 }
             }
         }
-        throw new SQLException("Missing generated booking ID");
-    }
-
-    public int createBooking(Booking b, LoyaltyService.Choice choice) throws SQLException {
-        try (var conn = DbContext.getConnection()) {
-            conn.setAutoCommit(false);
-            try {
-                // Acquire the payer lock before the foreign key takes a shared lock on Users.
-                if (choice.points() > 0) LoyaltyDAO.balance(conn, b.getPayerUserId(), true);
-                int id = insertBooking(conn, b);
-                var net = LoyaltyService.checkout(conn, BOOKING, id, choice, true);
-                b.setTotalAmount(net);
-                if (net.signum() == 0 || "PAY_LATER".equals(b.getPaymentMethod())) {
-                    activate(conn, b, id, net.signum() == 0);
-                }
-                conn.commit();
-                return id;
-            } catch (SQLException | RuntimeException ex) { conn.rollback(); throw ex; }
-        }
-    }
-
-    public Booking applyPoints(int id, LoyaltyService.Choice choice, boolean later) throws SQLException {
-        try (var conn = DbContext.getConnection()) {
-            conn.setAutoCommit(false);
-            try {
-                Booking b = getBookingForUpdate(conn, id);
-                if (b == null || !b.isCreatorOrPayer(choice.customer())
-                        || (later && !"PENDING_PAYMENT".equals(b.getBookingStatus()))) throw LoyaltyService.invalid();
-                var net = LoyaltyService.checkout(conn, BOOKING, id, choice, false);
-                if ("PENDING_PAYMENT".equals(b.getBookingStatus()) && (later || net.signum() == 0)) {
-                    activate(conn, b, id, net.signum() == 0);
-                }
-                conn.commit();
-            } catch (SQLException | RuntimeException ex) { conn.rollback(); throw ex; }
-        }
-        return getBookingById(id);
-    }
-
-    private void activate(Connection conn, Booking b, int bookingId, boolean paidNow) throws SQLException {
-        int timeoutMin = getRuleInt(conn, "INSTANT_SEARCH_TIMEOUT_MIN", DEFAULT_SEARCH_TIMEOUT_MIN);
-        boolean isInstant = MODE_INSTANT.equalsIgnoreCase(b.getBookingMode())
-                || !b.getStartTime().isAfter(LocalDateTime.now());
-
-        String nextStatus = isInstant ? "SEARCHING_CAREGIVER" : "WAIT_CAREGIVER_ACCEPT";
-        String updateSql = "UPDATE Bookings SET "
-                + "payment_deadline_at = NULL, payment_method = ?, "
-                + "payment_status = ?, "
-                + "booking_status = ?, "
-                + "search_expires_at = ? "
-                + "WHERE booking_id = ? AND booking_status = 'PENDING_PAYMENT' "
-                + "AND (payment_deadline_at IS NULL OR payment_deadline_at > NOW())";
-        try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
-            ps.setString(1, paidNow ? "PAY_NOW" : "PAY_LATER");
-            ps.setString(2, paidNow ? "PAID" : "UNPAID");
-            ps.setString(3, nextStatus);
-            if (isInstant) {
-                ps.setTimestamp(4, Timestamp.valueOf(LocalDateTime.now().plusMinutes(timeoutMin)));
-            } else {
-                ps.setNull(4, java.sql.Types.TIMESTAMP);
-            }
-            ps.setInt(5, bookingId);
-            if (ps.executeUpdate() != 1) throw LoyaltyService.invalid();
-        }
-
-        if (isInstant) {
-            tryAssignBestOnlineCaregiver(conn, bookingId);
-        }
+        return -1;
     }
 
     /**
@@ -233,13 +162,39 @@ public class BookingDAO {
             conn.setAutoCommit(false);
             try {
                 Booking b = getBookingForUpdate(conn, bookingId);
-                if (b == null || !"PENDING_PAYMENT".equals(b.getBookingStatus())
-                        || !"UNPAID".equals(b.getPaymentStatus()) || !PaymentDAO.canChangePayment(conn, bookingId)) {
-                    throw LoyaltyService.invalid();
+                if (b == null) {
+                    conn.rollback();
+                    return null;
                 }
-                activate(conn, b, bookingId, paidNow);
+                int timeoutMin = getRuleInt(conn, "INSTANT_SEARCH_TIMEOUT_MIN", DEFAULT_SEARCH_TIMEOUT_MIN);
+                boolean isInstant = MODE_INSTANT.equalsIgnoreCase(b.getBookingMode())
+                        || !b.getStartTime().isAfter(LocalDateTime.now());
+
+                String nextStatus = isInstant ? "SEARCHING_CAREGIVER" : "WAIT_CAREGIVER_ACCEPT";
+                String updateSql = "UPDATE Bookings SET "
+                        + "payment_method = ?, "
+                        + "payment_status = ?, "
+                        + "booking_status = ?, "
+                        + "search_expires_at = ? "
+                        + "WHERE booking_id = ? AND booking_status = 'PENDING_PAYMENT'";
+                try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
+                    ps.setString(1, paidNow ? "PAY_NOW" : "PAY_LATER");
+                    ps.setString(2, paidNow ? "PAID" : "UNPAID");
+                    ps.setString(3, nextStatus);
+                    if (isInstant) {
+                        ps.setTimestamp(4, Timestamp.valueOf(LocalDateTime.now().plusMinutes(timeoutMin)));
+                    } else {
+                        ps.setNull(4, java.sql.Types.TIMESTAMP);
+                    }
+                    ps.setInt(5, bookingId);
+                    ps.executeUpdate();
+                }
+
+                if (isInstant) {
+                    tryAssignBestOnlineCaregiver(conn, bookingId);
+                }
                 conn.commit();
-            } catch (SQLException | RuntimeException ex) {
+            } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -340,7 +295,7 @@ public class BookingDAO {
     public boolean cancelBooking(int bookingId, int userId, String reason) throws SQLException {
         String sql = "UPDATE Bookings "
                 + "SET booking_status = 'CANCELLED', "
-                + "    payment_status = IF(payment_status='PAID' AND total_amount>0,'REFUND_REQUIRED','UNPAID'), "
+                + "    payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
                 + "    cancel_reason = ?, "
                 + "    cancelled_at = NOW() "
                 + "WHERE booking_id = ? "
@@ -352,13 +307,7 @@ public class BookingDAO {
             ps.setInt(2, bookingId);
             ps.setInt(3, userId);
             ps.setInt(4, userId);
-            conn.setAutoCommit(false);
-            try {
-                boolean cancelled = ps.executeUpdate() > 0;
-                if (cancelled) LoyaltyService.settle(conn, BOOKING, bookingId);
-                conn.commit();
-                return cancelled;
-            } catch (SQLException | RuntimeException ex) { conn.rollback(); throw ex; }
+            return ps.executeUpdate() > 0;
         }
     }
 
@@ -392,31 +341,6 @@ public class BookingDAO {
                 ps.executeUpdate();
             }
 
-            // Step 1b: Revoke CONFIRMED scheduled jobs at start_time if assigned caregiver has not checked out previous shift
-            String revokeSql = "UPDATE Bookings b "
-                    + "JOIN ( "
-                    + "    SELECT DISTINCT b1.booking_id "
-                    + "    FROM Bookings b1 "
-                    + "    WHERE b1.booking_status = 'CONFIRMED' "
-                    + "      AND b1.caregiver_id IS NOT NULL "
-                    + "      AND b1.start_time <= NOW() "
-                    + "      AND EXISTS ( "
-                    + "          SELECT 1 FROM Bookings bAct "
-                    + "          WHERE bAct.caregiver_id = b1.caregiver_id "
-                    + "            AND bAct.booking_id <> b1.booking_id "
-                    + "            AND bAct.booking_status IN (" + ONGOING_UNCHECKED_OUT_STATUSES + ") "
-                    + "      ) "
-                    + ") target ON b.booking_id = target.booking_id "
-                    + "SET b.caregiver_id = NULL, "
-                    + "    b.accepted_at = NULL, "
-                    + "    b.evv_otp = NULL, "
-                    + "    b.booking_status = 'SEARCHING_CAREGIVER', "
-                    + "    b.search_expires_at = DATE_ADD(NOW(), INTERVAL ? MINUTE)";
-            try (PreparedStatement ps = conn.prepareStatement(revokeSql)) {
-                ps.setInt(1, timeoutMin);
-                ps.executeUpdate();
-            }
-
             // Step 2: Retry matching open instant scans
             List<Integer> openScanIds = new ArrayList<>();
             String listSql = "SELECT booking_id FROM Bookings "
@@ -434,25 +358,19 @@ public class BookingDAO {
                 scanAndAssignInstantBooking(id);
             }
 
-            String searchDue = "booking_status='SEARCHING_CAREGIVER' AND caregiver_id IS NULL AND search_expires_at<=NOW()";
-            String paymentDue = "booking_status='PENDING_PAYMENT' AND payment_status='UNPAID' AND payment_deadline_at<=NOW()";
-            expire(conn, searchDue, "NO_CAREGIVER_FOUND_TIMEOUT");
-            expire(conn, paymentDue, "PAYMENT_TIMEOUT");
-        }
-    }
-
-    private void expire(Connection c, String condition, String reason) throws SQLException {
-        for (var row : rows(c, "SELECT booking_id FROM Bookings WHERE " + condition + " LIMIT 100")) {
-            int id = (int) row.get("booking_id");
-            c.setAutoCommit(false);
-            try {
-                int changed = update(c, "UPDATE Bookings SET booking_status='CANCELLED', cancelled_at=NOW(), "
-                        + "cancel_reason=?, payment_status=IF(payment_status='PAID' AND total_amount>0,'REFUND_REQUIRED','UNPAID') "
-                        + "WHERE booking_id=? AND " + condition, reason, id);
-                if (changed == 1) LoyaltyService.settle(c, BOOKING, id);
-                c.commit();
-            } catch (SQLException | RuntimeException ex) { c.rollback(); throw ex; }
-            finally { c.setAutoCommit(true); }
+            // Step 3: Expire timed-out searches
+            String expireSql = "UPDATE Bookings "
+                    + "SET booking_status = 'CANCELLED', "
+                    + "    payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
+                    + "    cancel_reason = 'NO_CAREGIVER_FOUND_TIMEOUT', "
+                    + "    cancelled_at = NOW() "
+                    + "WHERE booking_status = 'SEARCHING_CAREGIVER' "
+                    + "  AND caregiver_id IS NULL "
+                    + "  AND search_expires_at IS NOT NULL "
+                    + "  AND search_expires_at <= NOW()";
+            try (PreparedStatement ps = conn.prepareStatement(expireSql)) {
+                ps.executeUpdate();
+            }
         }
     }
 
@@ -501,10 +419,8 @@ public class BookingDAO {
 
     public List<Map<String, Object>> getBookingsByUser(int userId) throws SQLException {
         String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, b.payment_method, b.payment_status, "
-                + "(b.payment_deadline_at IS NULL OR b.payment_deadline_at > NOW()) AS within_deadline, "
-                + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.total_amount, b.cancel_reason, b.payer_user_id, b.creator_user_id, "
+                + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.total_amount, b.cancel_reason, "
                 + "b.evv_otp, b.checkin_method, b.checkin_time, b.checkout_time, "
-                + "EXISTS (SELECT 1 FROM PostShiftReports pr WHERE pr.booking_id = b.booking_id) AS has_report, "
                 + "s.service_name, b.caregiver_id, u.full_name AS caregiver_name, u.phone AS caregiver_phone, "
                 + "c.rating_avg AS caregiver_rating, c.gender AS caregiver_gender, c.age AS caregiver_age, "
                 + "c.experience_years AS caregiver_exp, c.license_number AS caregiver_license, c.base_address AS caregiver_address "
@@ -527,8 +443,6 @@ public class BookingDAO {
                     row.put("bookingId", rs.getInt("booking_id"));
                     row.put("bookingCode", rs.getString("booking_code"));
                     row.put("bookingMode", rs.getString("booking_mode"));
-                    row.put("canPay", rs.getBoolean("within_deadline")
-                            && (rs.getInt("payer_user_id") == userId || rs.getInt("creator_user_id") == userId));
                     row.put("bookingStatus", rs.getString("booking_status"));
                     row.put("paymentMethod", rs.getString("payment_method"));
                     row.put("paymentStatus", rs.getString("payment_status"));
@@ -567,7 +481,6 @@ public class BookingDAO {
                     row.put("earlyMinutes", earlyMin);
                     row.put("crossDayEarlyRequest", crossDayEarly);
                     row.put("earlyCheckedInMinutes", earlyCheckedInMin);
-                    row.put("hasReport", rs.getBoolean("has_report"));
                     row.put("serviceName", rs.getString("service_name"));
                     row.put("caregiverId", rs.getObject("caregiver_id"));
                     row.put("caregiverName", rs.getString("caregiver_name"));
@@ -762,7 +675,6 @@ public class BookingDAO {
         b.setTotalAmount(rs.getBigDecimal("total_amount"));
         b.setGatewayPaid(rs.getBigDecimal("gateway_paid"));
         b.setCaregiverPayout(rs.getBigDecimal("caregiver_payout"));
-        b.setPaymentDeadlineAt(rs.getObject("payment_deadline_at", LocalDateTime.class));
         b.setPaymentMethod(rs.getString("payment_method"));
         b.setPaymentStatus(rs.getString("payment_status"));
         b.setBookingStatus(rs.getString("booking_status"));
