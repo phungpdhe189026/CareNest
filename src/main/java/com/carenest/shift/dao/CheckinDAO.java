@@ -354,12 +354,12 @@ public class CheckinDAO {
                                             int bookingId, String bookingCode, long earlyMinutes,
                                             String earlyReason) throws SQLException {
         String title = earlyMinutes > 0
-                ? "Điều dưỡng Check-in sớm đơn #" + bookingCode
-                : "Điều dưỡng đã Check-in đơn #" + bookingCode;
+                ? "Điều dưỡng báo đến sớm đơn #" + bookingCode
+                : "Điều dưỡng đã báo đến nơi đơn #" + bookingCode;
         String message = earlyMinutes > 0
-                ? "Điều dưỡng đã Check-in sớm " + earlyMinutes + " phút. Lý do: " + earlyReason
+                ? "Điều dưỡng báo đến sớm " + earlyMinutes + " phút. Lý do: " + earlyReason
                         + ". Nếu chưa thấy điều dưỡng đến, hãy bấm Báo cáo sự cố tại Lịch hẹn."
-                : "Điều dưỡng đã Check-in ca #" + bookingCode
+                : "Điều dưỡng đã báo đến nơi cho ca #" + bookingCode
                         + ". Nếu chưa thấy điều dưỡng đến nơi, hãy bấm Báo cáo sự cố tại Lịch hẹn.";
         String sql = "INSERT INTO Notifications (user_id, booking_id, noti_type, title, message, action_url) "
                 + "VALUES (?, ?, 'SHIFT_CHECKED_IN', ?, ?, '/customer/appointments')";

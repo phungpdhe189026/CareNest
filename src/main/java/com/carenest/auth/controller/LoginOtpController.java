@@ -147,14 +147,14 @@ public class LoginOtpController extends HttpServlet {
                     }
                     clearSessionState(session);
                     request.setAttribute("errorMessage", targetUserId == null
-                            ? "Bạn đã nhập sai OTP quá 5 lần. Vui lòng yêu cầu gửi lại mã mới."
-                            : "Bạn đã nhập sai OTP quá 5 lần. Mã OTP đã bị hủy, vui lòng gửi lại mã mới.");
+                            ? "Bạn đã nhập sai mã xác nhận quá 5 lần. Vui lòng yêu cầu gửi lại mã mới."
+                            : "Bạn đã nhập sai mã xác nhận quá 5 lần. Mã cũ đã bị hủy, vui lòng gửi lại mã mới.");
                     AuthSessionHelper.forwardAuth(request, response, "login-otp");
                     return;
                 }
                 request.setAttribute("errorMessage", targetUserId == null
-                        ? "Mã OTP không đúng hoặc đã hết hạn."
-                        : "Mã OTP không chính xác hoặc đã quá hạn 5 phút.");
+                        ? "Mã xác nhận không đúng hoặc đã hết hạn."
+                        : "Mã xác nhận không đúng hoặc đã quá hạn 5 phút.");
                 AuthSessionHelper.forwardAuth(request, response, "login-otp-verify");
                 return;
             }

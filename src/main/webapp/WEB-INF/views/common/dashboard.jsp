@@ -32,7 +32,7 @@
       <div class="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-sm text-amber-900">
         <div class="flex items-center gap-2.5">
           <i class="fa-solid fa-envelope-circle-check text-amber-600 text-lg"></i>
-          <span>Tài khoản của bạn chưa có Email. Vui lòng cập nhật Email để sử dụng Đăng nhập OTP và Khôi phục mật khẩu.</span>
+          <span>Tài khoản của bạn chưa có Email. Vui lòng thêm Email để dùng tính năng Đăng nhập bằng mã 6 số và Lấy lại mật khẩu.</span>
         </div>
         <a href="${pageContext.request.contextPath}/profile"
            class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs transition">
@@ -54,8 +54,8 @@
           <div class="w-11 h-11 rounded-xl bg-brand-50 text-brand-700 flex items-center justify-center text-lg mb-3">
             <i class="fa-solid fa-calendar-plus"></i>
           </div>
-          <h3 class="font-bold text-slate-900">Đặt lịch &amp; Quét tìm Caregiver</h3>
-          <p class="text-xs text-slate-600 mt-1">Đặt ngay (quét tức thì điều dưỡng online quanh bạn) hoặc Đặt trước cho lịch tương lai.</p>
+          <h3 class="font-bold text-slate-900">Đặt lịch &amp; Tìm điều dưỡng</h3>
+          <p class="text-xs text-slate-600 mt-1">Đặt ngay (tìm điều dưỡng đang sẵn sàng quanh bạn) hoặc Đặt trước cho lịch hẹn sắp tới.</p>
         </a>
       </c:if>
 
@@ -65,8 +65,8 @@
           <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center text-lg mb-3">
             <i class="fa-solid fa-heart-pulse"></i>
           </div>
-          <h3 class="font-bold text-slate-900">Smartwatch &amp; An toàn</h3>
-          <p class="text-xs text-slate-600 mt-1">Kết nối đồng hồ theo dõi nhịp tim, SpO2, tùy chỉnh ngưỡng cảnh báo và gửi SOS khẩn cấp.</p>
+          <h3 class="font-bold text-slate-900">Đồng hồ sức khỏe &amp; An toàn</h3>
+          <p class="text-xs text-slate-600 mt-1">Kết nối đồng hồ theo dõi nhịp tim, oxy trong máu (SpO2), cài mức cảnh báo và gửi tín hiệu khẩn cấp.</p>
         </a>
       </c:if>
 
@@ -144,7 +144,7 @@
           <i class="fa-solid fa-user-gear"></i>
         </div>
         <h3 class="font-bold text-slate-900">Hồ sơ cá nhân &amp; Đổi mật khẩu</h3>
-        <p class="text-xs text-slate-600 mt-1">Cập nhật họ tên, số điện thoại, bật chế độ chữ lớn Easy Mode và đổi mật khẩu.</p>
+        <p class="text-xs text-slate-600 mt-1">Cập nhật họ tên, số điện thoại, bật chế độ Chữ lớn và đổi mật khẩu.</p>
       </a>
     </div>
   </main>

@@ -90,8 +90,8 @@ public class ForgotPasswordController extends HttpServlet {
                         session.removeAttribute(RESET_TARGET_ID_ATTR);
                     }
                     String channelMsg = res.channel() == Channel.EMAIL
-                            ? "Nếu email tồn tại và đang hoạt động, mã OTP 6 số đã được gửi qua Gmail tới hộp thư của bạn (hiệu lực 5 phút)."
-                            : "Nếu số điện thoại tồn tại và đang hoạt động, tin nhắn SMS chứa mã OTP 6 số đã được gửi tới máy của bạn (hiệu lực 5 phút).";
+                            ? "Nếu email tồn tại và đang hoạt động, mã xác nhận 6 số đã được gửi qua Gmail tới hộp thư của bạn (dùng trong 5 phút)."
+                            : "Nếu số điện thoại tồn tại và đang hoạt động, tin nhắn chứa mã xác nhận 6 số đã được gửi tới máy của bạn (dùng trong 5 phút).";
                     session.setAttribute("flashInfo", channelMsg);
                     response.sendRedirect(request.getContextPath() + "/verify-otp");
                 }

@@ -237,4 +237,20 @@ public class SosAlertViewDTO {
         }
         return status != null ? status : "";
     }
+
+    public String getElderlyStatusDisplay() {
+        if ("WAITING_ELDERLY".equals(status)) {
+            return "Đang hỏi thăm bạn";
+        }
+        if ("ESCALATED_FAMILY".equals(status)) {
+            return "Đã báo Người thân";
+        }
+        if ("ESCALATED_STAFF".equals(status)) {
+            return "Đã báo Tổng đài hỗ trợ";
+        }
+        if ("RESOLVED".equals(status)) {
+            return "Đã an toàn";
+        }
+        return getStatusDisplay();
+    }
 }

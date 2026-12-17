@@ -36,7 +36,7 @@ public class EasyModeController extends HttpServlet {
             session.setAttribute("currentUser", user);
             session.setAttribute("easyMode", nextEasyMode);
             session.setAttribute("flashSuccess",
-                    nextEasyMode ? "Đã bật Chế độ chữ lớn (Easy Mode)." : "Đã chuyển về giao diện tiêu chuẩn.");
+                    nextEasyMode ? "Đã bật Chế độ chữ lớn." : "Đã chuyển về cỡ chữ bình thường.");
         } catch (SQLException e) {
             throw new ServletException("Failed to toggle Easy Mode", e);
         }

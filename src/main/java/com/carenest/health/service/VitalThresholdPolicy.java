@@ -51,7 +51,7 @@ public final class VitalThresholdPolicy {
                 : PROFILE_DEFAULT;
 
         String profileCode = PROFILE_DEFAULT;
-        String profileLabel = "Chuẩn hệ thống";
+        String profileLabel = "Mức thông thường";
         int baseMinHr = sysMinHr;
         int baseMaxHr = sysMaxHr;
         int minSpo2 = DEFAULT_MIN_SPO2;
@@ -59,14 +59,14 @@ public final class VitalThresholdPolicy {
         switch (rawProfile) {
             case PROFILE_BRADYCARDIA -> {
                 profileCode = PROFILE_BRADYCARDIA;
-                profileLabel = "Nhịp chậm / Dùng thuốc tim mạch";
+                profileLabel = "Nhịp chậm / Thuốc tim mạch";
                 baseMinHr = 45;
                 baseMaxHr = 105;
                 minSpo2 = 90;
             }
             case PROFILE_COPD -> {
                 profileCode = PROFILE_COPD;
-                profileLabel = "Hô hấp mạn tính (COPD)";
+                profileLabel = "Bệnh phổi / Khó thở lâu năm (COPD)";
                 baseMinHr = 50;
                 baseMaxHr = 115;
                 minSpo2 = 88;
@@ -75,7 +75,7 @@ public final class VitalThresholdPolicy {
                 if (recipient != null && isValidCustomValues(
                         recipient.getCustomMinHr(), recipient.getCustomMaxHr(), recipient.getCustomMinSpo2())) {
                     profileCode = PROFILE_CUSTOM;
-                    profileLabel = "Tùy chỉnh theo bác sĩ";
+                    profileLabel = "Theo dặn dò bác sĩ";
                     baseMinHr = recipient.getCustomMinHr();
                     baseMaxHr = recipient.getCustomMaxHr();
                     minSpo2 = recipient.getCustomMinSpo2();
@@ -161,9 +161,9 @@ public final class VitalThresholdPolicy {
     private static String formatSummary(int minHr, int effectiveMaxHr, int minSpo2,
                                         String profileLabel, boolean activeMode) {
         StringBuilder sb = new StringBuilder();
-        sb.append(minHr).append("–").append(effectiveMaxHr).append(" bpm");
+        sb.append(minHr).append("–").append(effectiveMaxHr).append(" nhịp/phút");
         if (activeMode) {
-            sb.append(" (Vận động +").append(ACTIVE_MODE_HR_BONUS).append(")");
+            sb.append(" (Tập thể dục +").append(ACTIVE_MODE_HR_BONUS).append(")");
         }
         sb.append(" • SpO2 ≥ ").append(minSpo2).append("% • ").append(profileLabel);
         return sb.toString();

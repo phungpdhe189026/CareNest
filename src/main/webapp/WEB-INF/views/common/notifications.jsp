@@ -54,7 +54,7 @@
                       <span class="w-2.5 h-2.5 rounded-full bg-brand-600 inline-block"></span>
                     </c:if>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${n.notiType.startsWith('SOS') ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700'}">
-                      <c:out value="${n.notiType}" />
+                      <c:out value="${n.notiTypeDisplay}" />
                     </span>
                     <h3 class="text-sm font-bold text-slate-900"><c:out value="${n.title}" /></h3>
                   </div>
@@ -65,7 +65,7 @@
                   <c:if test="${not empty n.actionUrl}">
                     <a href="${pageContext.request.contextPath}${n.actionUrl}"
                        class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
-                      Mở trang
+                      Xem chi tiết
                     </a>
                   </c:if>
                   <c:if test="${!n.read}">
