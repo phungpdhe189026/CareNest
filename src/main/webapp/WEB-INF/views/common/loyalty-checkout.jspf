@@ -1,0 +1,30 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${not empty lockedPoints}">
+  <p class="text-sm text-slate-600">Đã chốt giảm <fmt:formatNumber value="${lockedPoints.points_discount}"/>đ từ
+    ${lockedPoints.points_used} điểm. Dự kiến nhận ${lockedPoints.expected_points} điểm khi hoàn thành.</p>
+</c:if>
+<c:if test="${loyalty.enabled}">
+  <div id="loyaltyOffer" class="sm:col-span-2 rounded-2xl border border-teal-200 bg-teal-50 p-4 space-y-2"
+       data-currency="VNĐ"
+       data-balance="${loyalty.balance}" data-unit="${earnUnit}" data-step="${loyalty.step}"
+       data-value="${loyalty.value}" data-cap="${loyalty.cap}" data-price="${empty booking ? product.sale_price : booking.totalAmount}">
+    <div class="flex flex-wrap justify-between gap-2 font-bold text-teal-900">
+      <span><i class="fa-solid fa-gift mr-1" aria-hidden="true"></i> Điểm thưởng</span>
+      <span><fmt:formatNumber value="${loyalty.balance}"/> điểm khả dụng</span>
+    </div>
+    <input type="hidden" name="pointsToken" value="${sessionScope.pointsToken}"/>
+    <input type="hidden" name="points" value="0"/>
+    <input type="hidden" name="discount" value="0"/>
+    <label class="flex items-center gap-2 cursor-pointer">
+      <input type="checkbox" name="usePoints" value="yes" disabled style="width:1.25rem;height:1.25rem;accent-color:#0f766e"/>
+      <span id="pointsUnavailable">Chưa đủ điểm hoặc giá trị đơn để quy đổi</span>
+      <span id="pointsAvailable" hidden>Dùng <span id="redeemPoints"></span> điểm để giảm <span id="redeemValue"></span>đ</span>
+    </label>
+    <div class="text-sm text-slate-600">${loyalty.step} điểm giảm <fmt:formatNumber value="${loyalty.value}"/>đ · Tối đa ${loyalty.cap}% mỗi đơn</div>
+    <div class="text-sm text-teal-900" aria-live="polite" id="pointsSummary" hidden>
+      Giảm <span id="pointsDiscount">0</span>đ · Dự kiến nhận <span id="pointsEarned">0</span> điểm sau khi hoàn thành.
+      <span id="pointsPaid" hidden>Đơn được thanh toán toàn bộ bằng điểm.</span>
+    </div>
+  </div>
+  <script charset="UTF-8" src="${pageContext.request.contextPath}/assets/js/loyalty.js?v=20261217-4"></script>
+</c:if>

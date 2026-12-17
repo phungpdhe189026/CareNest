@@ -1,4 +1,5 @@
 target/
+/.local/
 nbproject/
 nb-configuration.xml
 .idea/

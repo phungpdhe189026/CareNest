@@ -40,7 +40,8 @@ public class AuthFilter implements Filter {
             "/customer/", Set.of("ELDERLY", "FAMILY"),
             "/caregiver/", Set.of("CAREGIVER"),
             "/staff/", Set.of("STAFF"),
-            "/manager/", Set.of("MANAGER")
+            "/manager/", Set.of("MANAGER"),
+            "/admin/", Set.of("ADMIN")
     );
 
     private final AuthDAO authDAO = new AuthDAO();
@@ -52,11 +53,14 @@ public class AuthFilter implements Filter {
         HttpServletResponse res = (HttpServletResponse) response;
 
         req.setCharacterEncoding("UTF-8");
-        res.setCharacterEncoding("UTF-8");
 
         String contextPath = req.getContextPath();
         String uri = req.getRequestURI();
         String path = uri.substring(contextPath.length());
+        // Let Tomcat serve static files byte-for-byte without transcoding them.
+        if (!path.startsWith("/assets/")) {
+            res.setCharacterEncoding("UTF-8");
+        }
 
         HttpSession session = req.getSession(false);
         UserSessionDTO currentUser = session != null

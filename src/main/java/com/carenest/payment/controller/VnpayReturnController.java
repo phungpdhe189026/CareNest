@@ -19,7 +19,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.SQLException;
-import java.time.LocalDateTime;
 import java.util.Map;
 
 @WebServlet(name = "VnpayReturnController", urlPatterns = {
@@ -34,7 +33,7 @@ public class VnpayReturnController extends HttpServlet {
 
     private enum Result {
         PAID("00", "Confirm Success"), ALREADY_PAID("02", "Order already confirmed"),
-        FAILED("00", "Transaction unsuccessful"), UNKNOWN("01", "Order not found"),
+        REFUND("00", "Payment recorded for refund"), FAILED("00", "Transaction unsuccessful"), UNKNOWN("01", "Order not found"),
         WRONG_AMOUNT("04", "Invalid amount"), INVALID("97", "Invalid signature"),
         ERROR("99", "Unable to process payment");
 
@@ -68,7 +67,7 @@ public class VnpayReturnController extends HttpServlet {
             } else {
                 Payment payment = payments.getVnpayPayment(callback.reference());
                 if (payment != null) booking = bookings.getBookingById(payment.getBookingId());
-                result = booking == null ? Result.UNKNOWN : payBooking(callback, payment, booking);
+                result = booking == null ? Result.UNKNOWN : payBooking(callback, payment);
             }
 
             if (ipn) {
@@ -80,6 +79,10 @@ public class VnpayReturnController extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + "/customer/devices?tab=orders&payment="
                         + (success ? "success" : "failed"));
             } else {
+                if (result == Result.REFUND) {
+                    response.sendRedirect(request.getContextPath() + "/customer/appointments?payment=refund");
+                    return;
+                }
                 showBookingResult(request, response, booking, success);
             }
         } catch (SQLException | IllegalArgumentException | IllegalStateException ex) {
@@ -107,44 +110,22 @@ public class VnpayReturnController extends HttpServlet {
         return devices.recordOnlinePayment(id, total) ? Result.PAID : Result.ALREADY_PAID;
     }
 
-    private Result payBooking(Callback callback, Payment payment, Booking booking) throws SQLException {
-        if (!callback.matchesAmount(payment.getAmount()) || !callback.matchesAmount(booking.getTotalAmount())) {
-            return Result.WRONG_AMOUNT;
-        }
-        if ("SUCCESS".equals(payment.getStatus())) return Result.ALREADY_PAID;
+    private Result payBooking(Callback callback, Payment payment) throws SQLException {
+        if (!callback.matchesAmount(payment.getAmount())) return Result.WRONG_AMOUNT;
         if (!callback.successful()) {
             payments.markPaymentFailed(callback.reference());
             return Result.FAILED;
         }
-        if (!"PENDING".equals(payment.getStatus())) return Result.ERROR;
-        if (!"UNPAID".equals(booking.getPaymentStatus())) return checkConcurrentPayment(callback.reference());
-
-        String status = booking.getBookingStatus();
-        String next = status;
-        LocalDateTime expires = null;
-        if ("PENDING_PAYMENT".equals(status)) {
-            LocalDateTime now = LocalDateTime.now();
-            boolean instant = BookingDAO.MODE_INSTANT.equalsIgnoreCase(booking.getBookingMode())
-                    || !booking.getStartTime().isAfter(now);
-            next = instant ? "SEARCHING_CAREGIVER" : "WAIT_CAREGIVER_ACCEPT";
-            if (instant) expires = now.plusMinutes(bookings.getInstantSearchTimeoutMinutes());
-        } else if (booking.isPayLaterStage()) {
-            if ("PENDING_FINAL_PAYMENT".equals(status)) next = "READY_TO_CHECKOUT";
-        } else {
-            return Result.ERROR;
-        }
-
-        int id = booking.getBookingId();
-        if (!payments.markPaymentSuccess(callback.reference(), id, payment.getAmount(), status, next, expires)) {
-            return checkConcurrentPayment(callback.reference());
-        }
-        if ("SEARCHING_CAREGIVER".equals(next)) bookings.scanAndAssignInstantBooking(id);
-        return Result.PAID;
-    }
-
-    private Result checkConcurrentPayment(String reference) throws SQLException {
-        Payment current = payments.getVnpayPayment(reference);
-        return current != null && "SUCCESS".equals(current.getStatus()) ? Result.ALREADY_PAID : Result.ERROR;
+        return switch (payments.confirmPayment(payment)) {
+            case SEARCHING -> {
+                bookings.scanAndAssignInstantBooking(payment.getBookingId());
+                yield Result.PAID;
+            }
+            case PAID -> Result.PAID;
+            case ALREADY_PAID -> Result.ALREADY_PAID;
+            case REFUND -> Result.REFUND;
+            case REJECTED -> Result.ERROR;
+        };
     }
 
     private void showBookingResult(HttpServletRequest request, HttpServletResponse response,

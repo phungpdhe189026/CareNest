@@ -65,6 +65,7 @@
     <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
           class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
       <input type="hidden" name="action" value="create" />
+      <input type="hidden" name="bookingCode" value="${bookingCode}" />
       <input type="hidden" id="bookingModeHidden" name="bookingMode" value="INSTANT" />
 
       <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 grid sm:grid-cols-3 gap-4 text-sm">
@@ -182,6 +183,7 @@
           <div id="bookingMapAddressText" class="text-[11px] text-slate-500"></div>
         </div>
 
+        <%@ include file="/WEB-INF/views/common/loyalty-checkout.jspf" %>
         <div class="sm:col-span-2 rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
           <div>
             <span class="text-xs font-semibold uppercase tracking-wider text-brand-700 block">Tổng tiền thanh toán</span>
@@ -203,7 +205,7 @@
             <label class="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 cursor-pointer hover:border-brand-400">
               <input type="radio" name="paymentMethod" value="PAY_NOW" class="text-brand-600 focus:ring-brand-500" />
               <div>
-                <div class="text-sm font-semibold text-slate-900">Thanh toán trước (VNPAY)</div>
+                <div class="text-sm font-semibold text-slate-900">Thanh toán trước (VNPAY, hạn 15 phút)</div>
                 <div class="text-xs text-slate-500">Nếu hủy đơn hoặc hết giờ quét, hệ thống đánh dấu hoàn tiền ngoài</div>
               </div>
             </label>
@@ -313,6 +315,7 @@
       const descText = document.getElementById('serviceDescriptionText');
       if (!opt || !opt.value) {
         totalEl.textContent = '0 VNĐ';
+        window.updateLoyalty?.(0);
         durEl.textContent = 'Vui lòng chọn gói dịch vụ';
         if (descBox) descBox.classList.add('hidden');
         return;
@@ -333,6 +336,7 @@
       const duration = Number(opt.dataset.duration || 0);
       const durationLabel = duration < 1 ? (Math.round(duration * 60) + ' phút') : (duration + ' giờ');
       totalEl.textContent = price.toLocaleString('vi-VN') + ' VNĐ';
+      window.updateLoyalty?.(price);
       durEl.textContent = 'Thời lượng dự kiến: ~' + durationLabel + ' (linh hoạt theo thực tế hoàn thành)';
     }
 

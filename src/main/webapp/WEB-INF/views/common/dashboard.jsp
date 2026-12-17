@@ -65,8 +65,8 @@
           <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center text-lg mb-3">
             <i class="fa-solid fa-heart-pulse"></i>
           </div>
-          <h3 class="font-bold text-slate-900">Smartwatch &amp; An toàn (UC-13/14/15)</h3>
-          <p class="text-xs text-slate-600 mt-1">Kết nối đồng hồ, phản hồi yêu cầu liên kết người thân &amp; xác nhận "I'm Okay".</p>
+          <h3 class="font-bold text-slate-900">Smartwatch &amp; An toàn</h3>
+          <p class="text-xs text-slate-600 mt-1">Kết nối đồng hồ theo dõi nhịp tim, SpO2, tùy chỉnh ngưỡng cảnh báo và gửi SOS khẩn cấp.</p>
         </a>
       </c:if>
 
@@ -76,7 +76,7 @@
           <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-lg mb-3">
             <i class="fa-solid fa-people-roof"></i>
           </div>
-          <h3 class="font-bold text-slate-900">Hồ sơ gia đình &amp; Đặt hộ (UC-05/12)</h3>
+          <h3 class="font-bold text-slate-900">Hồ sơ gia đình &amp; Đặt hộ</h3>
           <p class="text-xs text-slate-600 mt-1">Quản lý hồ sơ người thân phụ thuộc, theo dõi từ xa và thanh toán Family Pay.</p>
         </a>
         <a href="${pageContext.request.contextPath}/family/sos"
@@ -143,7 +143,7 @@
         <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-lg mb-3">
           <i class="fa-solid fa-user-gear"></i>
         </div>
-        <h3 class="font-bold text-slate-900">Hồ sơ cá nhân &amp; Đổi mật khẩu (UC-03)</h3>
+        <h3 class="font-bold text-slate-900">Hồ sơ cá nhân &amp; Đổi mật khẩu</h3>
         <p class="text-xs text-slate-600 mt-1">Cập nhật họ tên, số điện thoại, bật chế độ chữ lớn Easy Mode và đổi mật khẩu.</p>
       </a>
     </div>

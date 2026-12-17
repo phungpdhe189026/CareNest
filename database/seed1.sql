@@ -11,7 +11,7 @@ INSERT IGNORE INTO SystemRules (rule_key, rule_value, description) VALUES
 ('CAREGIVER_SEARCH_RADIUS_KM', '15', 'Bán kính tìm kiếm Caregiver phù hợp (km)'),
 ('PAY_LATER_DEADLINE_HOURS', '2', 'Hạn thanh toán sau khi hoàn thành ca (giờ)');
 
--- 2. Users (MANAGER, STAFF, FAMILY, ELDERLY, CAREGIVERs)
+-- 2. Users (MANAGER, STAFF, FAMILY, ELDERLY, CAREGIVER, ADMIN)
 INSERT IGNORE INTO Users (phone, email, password_hash, full_name, role, status, easy_mode) VALUES
 -- Quản lý & Điều phối
 ('0901000001', 'manager@antamcare.vn',    'pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Quản Lý Điều Hành',      'MANAGER',   'ACTIVE',  FALSE),
@@ -46,6 +46,27 @@ INSERT IGNORE INTO Users (phone, email, password_hash, full_name, role, status, 
 ('0901000034', 'caregiver11@antamcare.vn','pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Lý Thị Hằng',            'CAREGIVER', 'ACTIVE',  FALSE),
 ('0901000016', 'caregiver8@antamcare.vn', 'pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Hoàng Văn Đức',          'CAREGIVER', 'BLOCKED', FALSE),
 ('0901000035', 'caregiver12@antamcare.vn','pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Ngô Văn Kiên',           'CAREGIVER', 'BLOCKED', FALSE);
+
+-- Admin mẫu chỉ dùng khi phát triển. Giữ nguyên Admin đã tạo riêng nếu có.
+INSERT IGNORE INTO Users (phone, email, password_hash, full_name, role, status, easy_mode)
+SELECT '0901000000', 'admin@antamcare.vn', 'pbkdf2$65536$9cPeFdQSGFIN57TWN7/rEg==$VsGWDLEgLe0gM1nnap9Sgr4y7N9QdYJxgoCHqvMixIs=', 'Quản Trị Hệ Thống', 'ADMIN', 'ACTIVE', FALSE
+WHERE NOT EXISTS (SELECT 1 FROM Users WHERE role = 'ADMIN');
+
+-- Điểm mẫu trị giá 50.000đ mỗi khách (250 điểm theo cấu hình mặc định).
+-- Chỉ khởi tạo số dư trống, không cấp lại cho khách đã dùng hết điểm.
+-- Chọn trước các mã khách hàng rồi cập nhật theo khóa chính khi bật Safe Updates.
+UPDATE (
+    SELECT DISTINCT user_id FROM Users
+    WHERE role IN ('FAMILY', 'ELDERLY') AND loyalty_points = 0
+) AS customers
+STRAIGHT_JOIN Users u ON u.user_id = customers.user_id
+JOIN SystemRules step_rule ON step_rule.rule_key = 'LOYALTY_REDEEM_STEP'
+JOIN SystemRules value_rule ON value_rule.rule_key = 'LOYALTY_REDEEM_VALUE'
+SET u.loyalty_points = (50000 DIV value_rule.rule_value) * step_rule.rule_value
+WHERE u.role IN ('FAMILY', 'ELDERLY')
+  AND u.loyalty_points = 0
+  AND value_rule.rule_value > 0 AND MOD(50000, value_rule.rule_value) = 0
+  AND NOT EXISTS (SELECT 1 FROM LoyaltyTransactions t WHERE t.user_id = u.user_id);
 
 -- 3. Services (Danh mục & Dịch vụ)
 INSERT INTO Services (service_name, service_type, description, base_price, duration_hours, target_conditions, late_cancel_fee_pct, is_active)

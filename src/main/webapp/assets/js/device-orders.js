@@ -47,11 +47,13 @@
     byId('plus').disabled = !valid || n >= Number(qty.max);
     byId('pieces').hidden = !valid;
     byId('piece-count').textContent = valid ? n : '';
-    byId('amount').textContent = valid ? format.format(n * price / 100) : '\u2014';
+    const gross = valid ? n * price / 100 : 0;
+    const net = window.updateLoyalty?.(gross) ?? gross;
+    byId('amount').textContent = valid ? format.format(net) : '\u2014';
     byId('currency').hidden = !valid;
-    description.textContent = cash ? description.dataset.cash : transferText;
+    description.textContent = valid && !net ? description.dataset.paid : cash ? description.dataset.cash : transferText;
     buttonLabel.textContent = sending ? submit.dataset.sending
-      : cash ? submit.dataset.cash : transferLabel;
+      : cash || !net ? submit.dataset.cash : transferLabel;
     submit.disabled = sending || !valid || submit.dataset.ready !== 'true';
     return showError(qty, valid ? '' : qty.dataset.range);
   }

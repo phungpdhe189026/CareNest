@@ -10,11 +10,11 @@
 | :--- | :--- |
 | **Ngôn ngữ & Runtime** | Java 17, Jakarta EE 10 (`jakarta.servlet`, `jakarta.servlet.jsp.jstl` 3.0) |
 | **Web Server / Build** | Apache Tomcat 10.1, Maven (`war` packaging — `CareNest.war`) |
-| **Cơ sở dữ liệu** | MySQL 8.0 / 8.4 (`carenest`, InnoDB, `utf8mb4_unicode_ci`, **20 bảng**) |
+| **Cơ sở dữ liệu** | MySQL 8.0 / 8.4 (`carenest`, InnoDB, `utf8mb4_unicode_ci`, **28 bảng khi khởi tạo mới**) |
 | **Giao diện (View)** | JSP + JSTL + Tailwind CSS CDN + FontAwesome + Custom Easy Mode (`app.css`) |
 | **Tích hợp & Tiện ích** | VNPAY Sandbox (`VnpayConfig`), Gmail SMTP OTP (`jakarta.mail`), Gson `2.10.1`, IoT ESP32 HTTP JSON (`/api/iot-telemetry`) |
 | **Tác vụ nền** | `PlatformSchedulerListener` (`@WebListener`) quét điều phối đơn & xử lý leo thang định kỳ 30 giây/lần |
-| **Bảo mật & Phân quyền** | `AuthFilter` (RBAC cho `ELDERLY`, `FAMILY`, `CAREGIVER`, `STAFF`, `MANAGER`), PBKDF2WithHmacSHA256 (`PasswordUtil`), Remember Me cookie ký HMAC |
+| **Bảo mật & Phân quyền** | `AuthFilter` (RBAC cho `ELDERLY`, `FAMILY`, `CAREGIVER`, `STAFF`, `MANAGER`, `ADMIN`), PBKDF2WithHmacSHA256 (`PasswordUtil`), Remember Me cookie ký HMAC |
 
 ---
 
@@ -167,9 +167,15 @@ CONFIRMED
 - **MySQL Server 8.0 / 8.4**
 
 ### 5.2. Khởi tạo Cơ sở dữ liệu
-Chạy lần lượt 2 file SQL trong thư mục `database/`:
-1. [database/schema.sql](database/schema.sql) — tạo toàn bộ 20 bảng, ràng buộc `CHECK`, index và `SystemRules` mặc định.
-2. [database/seed1.sql](database/seed1.sql) — nạp dữ liệu mẫu (dịch vụ, 6 điều dưỡng tại Hà Nội, hồ sơ người nhận chăm sóc và 2 booking đặt trước mẫu `CN-FUT-001`, `CN-FUT-002`).
+**Nếu đã có dữ liệu**, kiểm tra ràng buộc `chk_users_role` của bảng `Users`. Nếu thiếu `ADMIN`, cập nhật riêng ràng buộc này theo định nghĩa trong [database/schema.sql](database/schema.sql). Chạy lại toàn bộ `schema.sql` sẽ xóa dữ liệu cũ.
+
+**Nâng cấp Loyalty trên DB hiện có.** Trong [database/schema.sql](database/schema.sql), chọn đúng phần từ `-- BEGIN LOYALTY UPGRADE` tới `-- END LOYALTY UPGRADE` và chạy một lần trên database `carenest`. Phần này thêm cột vào Users, Bookings và DeviceOrders, tạo LoyaltyTransactions và nạp 5 cấu hình vào SystemRules. Tài khoản cũ bắt đầu với 0 điểm, đơn cũ không tích hồi tố.
+
+**Nâng cấp thời hạn giao dịch.** Sau khi đã nâng cấp Loyalty, nếu bảng `Payments` chưa có `expires_at`, chạy một lần phần từ `-- BEGIN PAYMENT WINDOW UPGRADE` đến `-- END PAYMENT WINDOW UPGRADE` trong [database/schema.sql](database/schema.sql). Giao dịch cũ đang chờ có thời hạn tối đa 15 phút tính từ lúc nâng cấp, giới hạn bởi hạn thanh toán của đơn. Không chạy lại các phần tạo bảng trên DB có dữ liệu.
+
+**Nếu khởi tạo mới**, chạy lần lượt hai file sau.
+1. [database/schema.sql](database/schema.sql) — tạo 28 bảng, ràng buộc `CHECK`, index và `SystemRules` mặc định.
+2. [database/seed1.sql](database/seed1.sql) — chỉ dùng cho môi trường phát triển và kiểm thử. File nạp dữ liệu mẫu, bao gồm tài khoản Admin dùng mật khẩu chung nếu chưa có Admin.
 
 ### 5.3. Cấu hình kết nối DB & Email OTP
 Tạo/chỉnh sửa file cấu hình trong `src/main/resources/`:
@@ -188,10 +194,25 @@ mvn clean package
 ```
 Hoặc mở dự án bằng Apache NetBeans 17, chọn **Run** với Tomcat 10.1 tại `http://localhost:9999/CareNest/`.
 
+#### Quản lý tài khoản hệ thống
+
+Nếu đã nạp `seed1.sql` trên DB mới, dùng tài khoản ở mục 5.5. Nếu DB đã có Admin, `seed1.sql` giữ nguyên thông tin đăng nhập của Admin đó.
+
+Sau khi đăng nhập, Admin vào `/admin/accounts` để tạo Manager, tìm kiếm, sửa họ tên, số điện thoại, email và đổi trạng thái của Manager, Staff, Caregiver, Elderly hoặc Family. Danh sách và thống kê chỉ gồm năm nhóm này. Mỗi trang hiển thị tối đa 20 tài khoản.
+
+Admin quản lý điểm tại `/admin/loyalty`. Mặc định 10.000đ được 1 điểm, đổi 10 điểm giảm 2.000đ, tối đa 20% mỗi đơn. Tổng đã đổi tính cả các lần đổi được hoàn sau đó. Số dư hiện hành lấy từ Users.
+
+Đơn mới lưu tiền cần thu trong `total_amount`. Giá gốc bằng `total_amount + points_discount` và là cơ sở tính tiền công. Tỷ lệ tích được chốt khi tạo đơn, tỷ lệ đổi được chốt khi xác nhận dùng điểm. Đơn trả trước chờ thanh toán hết hạn sau 15 phút. Đơn thiết bị đã báo chuyển khoản chờ nhân viên đối soát. Đơn được khôi phục sẽ trừ lại số điểm đã hoàn nếu số dư đủ. Booking được khôi phục khi chưa thu tiền sẽ chuyển sang trả sau và bỏ hạn thanh toán cũ.
+
+Mỗi lần mở form đặt lịch có một mã riêng. Gửi lại cùng form sẽ không tạo thêm đơn. Khi có giao dịch đang chờ, hệ thống tạm khóa đổi điểm, đổi phương thức và tạo giao dịch khác cho cùng booking. Hết hạn giao dịch trả sau, khách có thể thử lại nếu đơn vẫn chưa thanh toán.
+
+Khi VNPay báo thành công muộn, hệ thống kiểm tra lại giá và trạng thái dưới khóa của đơn. Đơn đã hủy hoặc quá hạn trả trước chuyển sang chờ hoàn tiền. Nếu giá đã đổi hoặc đơn đã được thanh toán bằng giao dịch khác, hệ thống gắn `REFUND_REQUIRED` cho khoản thu phát sinh trong `Payments` và gửi thông báo cho Staff. Nhân viên cần đối soát và hoàn tiền ngoài hệ thống.
+
 ### 5.5. Tài khoản mẫu (`seed1.sql` — Mật khẩu chung: `AnTam2026`)
 
 | Vai trò | SĐT | Email | Ghi chú nhanh |
 | :--- | :--- | :--- | :--- |
+| **ADMIN** | `0901000000` | `admin@antamcare.vn` | Quản lý tài khoản hệ thống tại `/admin/accounts` |
 | **MANAGER** | `0901000001` | `manager@antamcare.vn` | Quản trị dịch vụ, nhân sự, cấu hình rule, live shifts |
 | **STAFF** | `0901000002` | `staff@antamcare.vn` | Xử lý hoàn tiền ngoài (`/staff/incidents`), SOS, ticket |
 | **CAREGIVER** | `0901000003` | `caregiver1@antamcare.vn` | Vào `/caregiver/shifts` bấm **Bật Online ngay** để nhận quét Đặt ngay |
@@ -203,4 +224,4 @@ Hoặc mở dự án bằng Apache NetBeans 17, chọn **Run** với Tomcat 10.1
 ## 6. Quy tắc làm việc Git cho nhóm 5 người
 1. Luôn tạo nhánh riêng theo thành viên hoặc tính năng (`git checkout -b feature/<ten-chuc-nang>` từ `main` mới nhất).
 2. Trước khi code hoặc mở Pull Request, luôn chạy `git pull origin main` (hoặc `git merge origin/main`) để giải quyết conflict tại local trước khi push.
-3. Khi có thay đổi trong `database/schema.sql` được merge lên `main`, cả nhóm chạy lại `schema.sql` và `seed1.sql` để đồng bộ DB trước khi Run.
+3. Khi có thay đổi trong `database/schema.sql` được merge lên `main`, đồng bộ DB theo mục 5.2 trước khi Run.

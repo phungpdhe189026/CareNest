@@ -1,5 +1,6 @@
 package com.carenest.payment.controller;
 
+import com.carenest.loyalty.controller.LoyaltyView;
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.entity.Booking;
@@ -53,10 +54,11 @@ public class PaymentViewController extends HttpServlet {
                     res.sendError(HttpServletResponse.SC_NOT_FOUND);
                     return;
                 }
-                if (!"PENDING_PAYMENT".equals(booking.getBookingStatus()) || !"UNPAID".equals(booking.getPaymentStatus())) {
+                if (!java.util.Set.of("PENDING_PAYMENT","PENDING_FINAL_PAYMENT").contains(booking.getBookingStatus()) || !"UNPAID".equals(booking.getPaymentStatus())) {
                     res.sendError(HttpServletResponse.SC_CONFLICT, "Vui lòng sử dụng thao tác thanh toán phù hợp trong Lịch hẹn.");
                     return;
                 }
+                LoyaltyView.load(req, user.getUserId(), id);
                 req.setAttribute("booking", booking);
                 req.setAttribute("service", services.getServiceById(booking.getServiceId()));
             }

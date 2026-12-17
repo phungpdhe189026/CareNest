@@ -5,6 +5,7 @@ import com.carenest.common.entity.User;
 import com.carenest.common.util.Pagination;
 import com.carenest.common.util.PasswordUtil;
 import com.carenest.management.dao.StaffManagementDAO;
+import com.carenest.management.service.AccountValidation;
 import com.carenest.management.service.StaffManagementService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -40,16 +41,16 @@ public class ManagerStaffController extends HttpServlet {
         String search = value(request, "q");
         request.setAttribute("staffSearch", search);
         String filter = value(request, "status");
-        if (!StaffManagementService.isValidStatus(filter)) filter = "";
+        if (!AccountValidation.isValidStatus(filter)) filter = "";
         request.setAttribute("staffStatusFilter", filter);
         for (String key : new String[]{"staffError", "staffSuccess", "staffEntered"}) {
             request.setAttribute(key, session.getAttribute(key));
             session.removeAttribute(key);
         }
         try {
-            var counts = dao.getStaffCounts(search, filter);
+            var counts = dao.getCounts("", search, filter);
             var pagination = new Pagination(Pagination.parsePage(request.getParameter("page")), counts.get("matched").intValue());
-            request.setAttribute("staffMembers", dao.findStaff(search, filter, pagination));
+            request.setAttribute("staffMembers", dao.findAccounts("", search, filter, pagination));
             request.setAttribute("staffCounts", counts);
             request.setAttribute("pagination", pagination);
             String selected = value(request, "staffId");

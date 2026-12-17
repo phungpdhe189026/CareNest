@@ -88,8 +88,8 @@ public class CaregiverShiftController extends HttpServlet {
                         ? "?reported=1&nextStatus=" + nextStatus
                         : "?reported=0"));
             } else if ("checkout".equals(action) || "complete".equals(action)) {
-                boolean ok = shiftDAO.checkoutService(bookingId, user.getUserId());
-                response.sendRedirect(baseRedirect + (ok ? "?checkout=1" : "?checkoutError=1"));
+                // Route all check-out requests through EVV GPS/OTP verification.
+                response.sendRedirect(request.getContextPath() + "/caregiver/checkout?bookingId=" + bookingId);
             } else {
                 response.sendRedirect(baseRedirect);
             }

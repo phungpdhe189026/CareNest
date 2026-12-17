@@ -22,6 +22,7 @@
       <p>Model <c:out value="${o.model}"/> · Số lượng ${empty o.quantity ? 1 : o.quantity}</p>
     </div>
     <span>${cod ? 'Tiền mặt khi nhận hàng' : 'Online / Chuyển khoản'}</span>
+    <c:if test="${o.points_used gt 0}"><span>Giảm <fmt:formatNumber value="${o.points_discount}"/> ₫ từ ${o.points_used} điểm</span></c:if>
     <strong class="price"><fmt:formatNumber value="${o.total_amount}"/> ₫</strong>
   </div>
   <details>

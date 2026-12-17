@@ -1,7 +1,7 @@
 -- ============================================================================
 -- CareNest - Smart Elderly Home Care Platform (Be-style On-Demand & Scheduled)
 -- MySQL 8.0 / 8.4 LTS Schema (UTF-8 / InnoDB)
--- Total Tables: 27
+-- Total Tables: 28
 -- Chạy toàn bộ file sẽ xóa dữ liệu cũ. Để nâng cấp kho thiết bị, xem phần cuối file.
 -- ============================================================================
 
@@ -13,6 +13,7 @@ USE carenest;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS LoyaltyTransactions;
 DROP TABLE IF EXISTS DeviceOrderItems;
 DROP TABLE IF EXISTS DeviceOrders;
 DROP TABLE IF EXISTS Devices;
@@ -64,7 +65,7 @@ CREATE TABLE Users (
     created_at         DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT chk_users_role
-        CHECK (role IN ('ELDERLY', 'FAMILY', 'CAREGIVER', 'STAFF', 'MANAGER')),
+        CHECK (role IN ('ELDERLY', 'FAMILY', 'CAREGIVER', 'STAFF', 'MANAGER', 'ADMIN')),
     CONSTRAINT chk_users_status
         CHECK (status IN ('ACTIVE', 'INACTIVE', 'BLOCKED')),
     CONSTRAINT chk_users_late_cancel_nonneg
@@ -785,6 +786,80 @@ INSERT INTO SystemRules (rule_key, rule_value, description) VALUES
 ('TREND_CONSECUTIVE_REPORTS', '3',    'So ca bao cao bat thuong lien tiep de canh bao xu huong suc khoe');
 
 -- ============================================================================
+-- BEGIN LOYALTY UPGRADE
+-- Existing databases: run only this section once. total_amount stores the net payable price.
+ALTER TABLE Users ADD COLUMN loyalty_points INT NOT NULL DEFAULT 0,
+    ADD CONSTRAINT chk_loyalty_balance CHECK (loyalty_points >= 0);
+
+ALTER TABLE Bookings
+    ADD COLUMN loyalty_unit INT NULL COMMENT 'NULL legacy, 0 disabled, otherwise VND per point',
+    ADD COLUMN points_used INT NOT NULL DEFAULT 0,
+    ADD COLUMN points_discount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    ADD COLUMN expected_points INT NOT NULL DEFAULT 0,
+    ADD CHECK (points_used >= 0 AND points_discount >= 0 AND expected_points >= 0),
+    ADD CHECK ((points_used = 0) = (points_discount = 0)),
+    ADD COLUMN loyalty_cycle INT NOT NULL DEFAULT 1,
+    ADD INDEX idx_booking_payment_due (booking_status, payment_status, payment_deadline_at);
+
+ALTER TABLE DeviceOrders
+    ADD COLUMN loyalty_unit INT NULL COMMENT 'NULL legacy, 0 disabled, otherwise VND per point',
+    ADD COLUMN points_used INT NOT NULL DEFAULT 0,
+    ADD COLUMN points_discount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    ADD COLUMN expected_points INT NOT NULL DEFAULT 0,
+    ADD CHECK (points_used >= 0 AND points_discount >= 0 AND expected_points >= 0),
+    ADD CHECK ((points_used = 0) = (points_discount = 0)),
+    ADD COLUMN payment_deadline_at DATETIME NULL,
+    ADD INDEX idx_device_payment_due (payment_status, payment_deadline_at),
+    DROP CHECK chk_device_orders_amount,
+    ADD CONSTRAINT chk_device_orders_amount CHECK (total_amount >= 0 AND total_amount + points_discount > 0);
+
+CREATE TABLE LoyaltyTransactions (
+    transaction_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    booking_id INT NULL,
+    device_order_id INT NULL,
+    transaction_type VARCHAR(10) NOT NULL,
+    cycle_no INT NOT NULL DEFAULT 1,
+    points_change INT NOT NULL,
+    balance_after INT NOT NULL,
+    amount_value DECIMAL(12,2) NOT NULL DEFAULT 0,
+    description VARCHAR(180) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id),
+    FOREIGN KEY (booking_id) REFERENCES Bookings(booking_id),
+    FOREIGN KEY (device_order_id) REFERENCES DeviceOrders(device_order_id),
+    CHECK ((booking_id IS NULL) <> (device_order_id IS NULL)),
+    CHECK (balance_after >= 0 AND cycle_no > 0 AND amount_value >= 0),
+    CHECK ((transaction_type IN ('EARN','REFUND') AND points_change > 0)
+        OR (transaction_type = 'REDEEM' AND points_change < 0)),
+    UNIQUE KEY uq_loyalty_booking (booking_id, transaction_type, cycle_no),
+    UNIQUE KEY uq_loyalty_device (device_order_id, transaction_type, cycle_no),
+    INDEX idx_loyalty_user (user_id, transaction_id),
+    INDEX idx_loyalty_time (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO SystemRules (rule_key, rule_value, description) VALUES
+('LOYALTY_ENABLED','1','Bật chương trình tích điểm'),
+('LOYALTY_EARN_UNIT','10000','Số đồng chi tiêu để nhận một điểm'),
+('LOYALTY_REDEEM_STEP','10','Số điểm mỗi lần quy đổi'),
+('LOYALTY_REDEEM_VALUE','2000','Số đồng giảm cho mỗi mốc'),
+('LOYALTY_MAX_DISCOUNT_PCT','20','Phần trăm giảm tối đa trên một đơn');
+-- END LOYALTY UPGRADE
+
+-- BEGIN PAYMENT WINDOW UPGRADE
+-- Run once after Loyalty. Keep legacy pending links valid for at most one more window.
+ALTER TABLE Payments
+    ADD COLUMN expires_at DATETIME NULL,
+    ADD INDEX idx_payment_expiry (status, expires_at),
+    DROP CHECK chk_payment_status,
+    ADD CONSTRAINT chk_payment_window_status
+        CHECK (status IN ('PENDING', 'SUCCESS', 'FAILED', 'EXPIRED', 'REFUND_REQUIRED'));
+
+UPDATE Payments p JOIN Bookings b ON b.booking_id = p.booking_id
+SET p.expires_at = LEAST(COALESCE(b.payment_deadline_at, NOW() + INTERVAL 15 MINUTE), NOW() + INTERVAL 15 MINUTE)
+WHERE p.status = 'PENDING' AND p.expires_at IS NULL;
+-- END PAYMENT WINDOW UPGRADE
+
 -- NÂNG CẤP KHO THIẾT BỊ TRÊN DATABASE CŨ
 -- Chỉ áp dụng một lần nếu bảng Devices còn cột serial_number.
 -- Tạm dừng nhập kho. Chỉ chọn và chạy từ USE carenest đến UNLOCK TABLES

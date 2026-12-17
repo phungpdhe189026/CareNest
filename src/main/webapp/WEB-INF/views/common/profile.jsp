@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -11,10 +12,23 @@
 
   <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-8">
     <div class="mb-6">
-      <h1 class="text-2xl font-extrabold text-slate-900">Quản lý hồ sơ cá nhân &amp; mật khẩu (UC-03)</h1>
+      <h1 class="text-2xl font-extrabold text-slate-900">Quản lý hồ sơ cá nhân &amp; mật khẩu</h1>
       <p class="text-sm text-slate-500">Cập nhật thông tin tài khoản và bảo mật đăng nhập của bạn.</p>
     </div>
 
+    <c:if test="${not empty loyalty}">
+      <section class="mb-6 rounded-2xl p-6 bg-teal-50 border border-teal-200 text-teal-950">
+        <h2 class="font-bold text-lg"><i class="fa-solid fa-gift mr-2" aria-hidden="true"></i>Điểm thưởng CareNest</h2>
+        <p class="text-3xl font-extrabold my-2"><fmt:formatNumber value="${loyalty.balance}"/> điểm</p>
+        <c:choose>
+          <c:when test="${loyalty.enabled}">
+            <p>Tương đương <strong><fmt:formatNumber value="${loyalty.equivalent}"/>đ</strong> giảm giá.</p>
+            <p class="mt-1">Mỗi ${loyalty.step} điểm giảm <fmt:formatNumber value="${loyalty.value}"/>đ, tối đa ${loyalty.cap}% mỗi đơn.</p>
+          </c:when>
+          <c:otherwise>Chương trình đang tạm dừng. Số điểm của bạn được bảo lưu.</c:otherwise>
+        </c:choose>
+      </section>
+    </c:if>
     <div class="grid md:grid-cols-2 gap-6">
       <!-- Personal Info -->
       <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs">

@@ -22,7 +22,8 @@
             </summary>
             <div class="site-panel site-links">
               <a href="${pageContext.request.contextPath}${sessionScope.currentUser.dashboardPath}">
-                <i class="fa-solid fa-house-chimney" aria-hidden="true"></i> Bảng điều khiển
+                <i class="fa-solid fa-house-chimney" aria-hidden="true"></i>
+                ${sessionScope.currentUser.role == 'ADMIN' ? 'Quản lý tài khoản' : 'Bảng điều khiển'}
               </a>
               <c:if test="${sessionScope.currentUser.role == 'FAMILY' or sessionScope.currentUser.role == 'ELDERLY'}">
                 <a href="${pageContext.request.contextPath}/customer/devices">
@@ -34,14 +35,14 @@
                 <a href="${pageContext.request.contextPath}/customer/booking">
                   <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Đặt lịch
                 </a>
-                <a href="${pageContext.request.contextPath}/customer/health">
-                  <i class="fa-solid fa-notes-medical" aria-hidden="true"></i> Hồ sơ SK
-                </a>
                 <a href="${pageContext.request.contextPath}/customer/medications">
                   <i class="fa-solid fa-capsules" aria-hidden="true"></i> Nhắc uống thuốc
                 </a>
               </c:if>
               <c:if test="${sessionScope.currentUser.role == 'ELDERLY'}">
+                <a href="${pageContext.request.contextPath}/customer/health">
+                  <i class="fa-solid fa-notes-medical" aria-hidden="true"></i> Hồ sơ SK
+                </a>
                 <a href="${pageContext.request.contextPath}/elderly/smartwatch">
                   <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Smartwatch
                 </a>
@@ -88,6 +89,11 @@
                 <a href="${pageContext.request.contextPath}/staff/incidents">
                   <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> Xử lý sự cố
                   <span id="staffIncidentBadge" class="site-count hidden">0</span>
+                </a>
+              </c:if>
+              <c:if test="${sessionScope.currentUser.role == 'ADMIN'}">
+                <a href="${pageContext.request.contextPath}/admin/loyalty">
+                  <i class="fa-solid fa-gift" aria-hidden="true"></i> Quản lý tích điểm
                 </a>
               </c:if>
               <c:if test="${sessionScope.currentUser.role == 'MANAGER'}">

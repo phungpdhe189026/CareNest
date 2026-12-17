@@ -51,4 +51,10 @@ public class FamilyLinkInvitationService {
         if (invitationId < 1) return "notFound";
         return dao.respond(invitationId, elderlyUserId, accept);
     }
+
+    /** Hủy lời mời đang chờ do tài khoản FAMILY đã gửi. */
+    public String cancel(int invitationId, int familyUserId) throws SQLException {
+        if (invitationId < 1 || familyUserId < 1) return "cancelNotFound";
+        return dao.cancelPendingByFamily(invitationId, familyUserId);
+    }
 }
