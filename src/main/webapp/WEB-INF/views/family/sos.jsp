@@ -38,6 +38,7 @@
             <c:when test="${param.msg == 'resolved'}">Đã xác nhận người thân an toàn và đóng cảnh báo SOS.</c:when>
             <c:when test="${param.msg == 'bound'}">Đã gắn mã đồng hồ cho người phụ thuộc thành công!</c:when>
             <c:when test="${param.msg == 'thresholds_saved'}">Đã lưu ngưỡng cảnh báo nhịp tim &amp; SpO2 cho người thân!</c:when>
+            <c:when test="${param.msg == 'sos_sent'}">Đã phát tín hiệu SOS khẩn cấp tới gia đình!</c:when>
             <c:otherwise>Đã cập nhật trạng thái.</c:otherwise>
           </c:choose>
         </span>

@@ -1,9 +1,10 @@
 package com.carenest.auth.controller;
 
-import com.carenest.auth.dao.AuthDAO;
 import com.carenest.auth.dto.UserSessionDTO;
+import com.carenest.auth.service.AuthService;
+import com.carenest.auth.service.AuthService.PasswordAuthOutcome;
+import com.carenest.auth.service.AuthService.PasswordAuthResult;
 import com.carenest.common.entity.User;
-import com.carenest.common.util.PasswordUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -21,7 +22,7 @@ public class LoginController extends HttpServlet {
 
     private static final String FAIL_ATTR = "loginFailCount";
     private static final String LOCK_ATTR = "loginLockUntil";
-    private final AuthDAO authDAO = new AuthDAO();
+    private final AuthService authService = new AuthService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -64,32 +65,18 @@ public class LoginController extends HttpServlet {
             return;
         }
 
-        if (identifier == null || identifier.isBlank() || password == null || password.isEmpty()) {
-            request.setAttribute("errorMessage", "Vui lòng nhập đầy đủ số điện thoại/email và mật khẩu.");
-            AuthSessionHelper.forwardAuth(request, response, "login");
-            return;
-        }
-
         try {
-            User user = authDAO.findByPhoneOrEmail(identifier);
-            if (user == null || !PasswordUtil.verifyPassword(password, user.getPasswordHash())) {
-                AuthSessionHelper.recordFailure(session, FAIL_ATTR, LOCK_ATTR);
-                request.setAttribute("errorMessage", "Số điện thoại/Email hoặc mật khẩu không chính xác.");
+            PasswordAuthResult result = authService.authenticateByPassword(identifier, password);
+            if (!result.isSuccess()) {
+                if (result.outcome() == PasswordAuthOutcome.INVALID_CREDENTIALS) {
+                    AuthSessionHelper.recordFailure(session, FAIL_ATTR, LOCK_ATTR);
+                }
+                request.setAttribute("errorMessage", result.message());
                 AuthSessionHelper.forwardAuth(request, response, "login");
                 return;
             }
 
-            if (user.isBlocked() || "BLOCKED".equals(user.getStatus())) {
-                request.setAttribute("errorMessage", "Tài khoản này đang bị khóa. Vui lòng liên hệ bộ phận hỗ trợ.");
-                AuthSessionHelper.forwardAuth(request, response, "login");
-                return;
-            }
-            if (!"ACTIVE".equals(user.getStatus())) {
-                request.setAttribute("errorMessage", "Tài khoản hiện không ở trạng thái hoạt động.");
-                AuthSessionHelper.forwardAuth(request, response, "login");
-                return;
-            }
-
+            User user = result.user();
             AuthSessionHelper.clearFailures(session, FAIL_ATTR, LOCK_ATTR);
             AuthSessionHelper.completeLogin(request, response, user,
                     "Chào mừng " + user.getFullName() + " quay trở lại AnTâmCare!", rememberMe);

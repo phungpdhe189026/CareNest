@@ -91,16 +91,8 @@ public class CheckinService {
     }
 
     /**
-     * Legacy customer approval support kept harmless if called on older links.
+     * Loads EVV check-in context and overlap flags for {@code caregiverId}.
      */
-    public boolean approveRemoteCheckinByCustomer(int bookingId, int customerUserId) throws SQLException {
-        return checkinDAO.approveRemoteCheckinByCustomer(bookingId, customerUserId, CHECKIN_LEAD_WINDOW_MINUTES);
-    }
-
-    public boolean rejectRemoteCheckinByCustomer(int bookingId, int customerUserId) throws SQLException {
-        return checkinDAO.rejectRemoteCheckinByCustomer(bookingId, customerUserId);
-    }
-
     private CheckinResult handleGpsCheckin(CheckinDetailDTO detail, int caregiverId,
                                            Double lat, Double lng, String earlyReason) throws SQLException {
         if (lat == null || lng == null) {
@@ -160,16 +152,11 @@ public class CheckinService {
     public record CheckinResult(Outcome outcome, String message) {
         public enum Outcome {
             COMPLETED,
-            PENDING_OVERRIDE,
             ERROR
         }
 
         public static CheckinResult completed(String message) {
             return new CheckinResult(Outcome.COMPLETED, message);
-        }
-
-        public static CheckinResult pending(String message) {
-            return new CheckinResult(Outcome.PENDING_OVERRIDE, message);
         }
 
         public static CheckinResult error(String message) {

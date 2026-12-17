@@ -1,7 +1,7 @@
 package com.carenest.auth.controller;
 
-import com.carenest.auth.dao.AuthDAO;
 import com.carenest.auth.dto.UserSessionDTO;
+import com.carenest.auth.service.AuthService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -17,7 +17,7 @@ import java.sql.SQLException;
 @WebServlet(name = "EasyModeController", urlPatterns = {"/toggle-easy-mode"})
 public class EasyModeController extends HttpServlet {
 
-    private final AuthDAO authDAO = new AuthDAO();
+    private final AuthService authService = new AuthService();
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
@@ -31,7 +31,7 @@ public class EasyModeController extends HttpServlet {
 
         boolean nextEasyMode = !user.isEasyMode();
         try {
-            authDAO.updateEasyMode(user.getUserId(), nextEasyMode);
+            authService.updateEasyMode(user.getUserId(), nextEasyMode);
             user.setEasyMode(nextEasyMode);
             session.setAttribute("currentUser", user);
             session.setAttribute("easyMode", nextEasyMode);

@@ -5,6 +5,7 @@ import com.carenest.common.entity.CareRecipient;
 import com.carenest.common.entity.Notification;
 import com.carenest.common.util.GeoUtil;
 import com.carenest.health.dto.EffectiveVitalThresholdsDTO;
+import com.carenest.health.dto.NotificationFeedItem;
 import com.carenest.health.dto.SmartwatchOverviewDTO;
 import com.carenest.health.dto.SosAlertViewDTO;
 import com.carenest.health.dto.TelemetryIngestResultDTO;
@@ -18,6 +19,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -942,6 +947,99 @@ public class TelemetrySosDAO {
              ResultSet rs = ps.executeQuery()) {
             return rs.next() ? rs.getInt(1) : 0;
         }
+    }
+
+    /**
+     * Loads the top-bar dropdown notification feed combining persistent {@code Notifications}
+     * with recent customer booking status events.
+     */
+    public List<NotificationFeedItem> loadCustomerNotificationFeed(int customerId, LocalDateTime lastReadAt)
+            throws SQLException {
+        List<NotificationFeedItem> list = new ArrayList<>();
+        LocalDate today = LocalDate.now();
+        String dbNotiSql = "SELECT title, message, action_url, is_read, created_at FROM Notifications "
+                + "WHERE user_id = ? ORDER BY created_at DESC, notification_id DESC LIMIT 10";
+        String bookingSql = "SELECT b.booking_code, b.booking_status, b.cancel_reason, b.payment_status, "
+                + "COALESCE(b.cancelled_at, b.accepted_at, b.created_at) AS event_time "
+                + "FROM Bookings b "
+                + "WHERE (b.creator_user_id = ? OR b.payer_user_id = ?) "
+                + "  AND b.booking_status IN ('CANCELLED', 'CONFIRMED', 'IN_PROGRESS', 'CHECKIN_PENDING_OVERRIDE', 'COMPLETED') "
+                + "ORDER BY event_time DESC LIMIT 10";
+
+        try (Connection conn = DbContext.getConnection()) {
+            try (PreparedStatement ps = conn.prepareStatement(dbNotiSql)) {
+                ps.setInt(1, customerId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        String title = rs.getString("title");
+                        String body = rs.getString("message");
+                        String msg = (title != null && !title.isBlank()) ? (title + ": " + body) : body;
+                        Timestamp ts = rs.getTimestamp("created_at");
+                        LocalDateTime dt = ts != null ? ts.toLocalDateTime() : LocalDateTime.now();
+                        boolean isRead = rs.getBoolean("is_read");
+                        String url = rs.getString("action_url");
+                        String group = dt.toLocalDate().equals(today) ? "Hôm nay" : "Trước đó";
+                        list.add(new NotificationFeedItem(
+                                msg, formatRelativeTime(dt), group, url != null ? url : "/notifications", isRead));
+                    }
+                }
+            }
+
+            try (PreparedStatement ps = conn.prepareStatement(bookingSql)) {
+                ps.setInt(1, customerId);
+                ps.setInt(2, customerId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        String code = rs.getString("booking_code");
+                        String status = rs.getString("booking_status");
+                        String reason = rs.getString("cancel_reason");
+                        String payStatus = rs.getString("payment_status");
+                        Timestamp ts = rs.getTimestamp("event_time");
+                        LocalDateTime dt = ts != null ? ts.toLocalDateTime() : LocalDateTime.now();
+
+                        String msg;
+                        if ("CANCELLED".equals(status)) {
+                            String reasonText = "NO_CAREGIVER_AVAILABLE".equals(reason)
+                                    ? "do hiện tại không có Caregiver sẵn sàng cho dịch vụ này"
+                                    : "theo yêu cầu";
+                            msg = "Đơn #" + code + " đã bị hủy " + reasonText + ".";
+                        } else if ("CHECKIN_PENDING_OVERRIDE".equals(status)) {
+                            msg = "Đơn #" + code + " đang sẵn sàng để Điều dưỡng Check-in.";
+                        } else if ("CONFIRMED".equals(status)) {
+                            msg = "Đơn #" + code + " đã được gán Điều dưỡng thành công.";
+                        } else if ("IN_PROGRESS".equals(status)) {
+                            msg = "Điều dưỡng đã Check-in và bắt đầu ca chăm sóc cho đơn #" + code + ".";
+                        } else {
+                            msg = "Đơn #" + code + " đã hoàn tất. Bạn có thể gửi báo cáo và đánh giá dịch vụ.";
+                        }
+                        if ("REFUND_REQUIRED".equals(payStatus)) {
+                            msg += " (Đang chờ hoàn tiền ngoài hệ thống)";
+                        }
+
+                        boolean isRead = lastReadAt != null && !dt.isAfter(lastReadAt);
+                        String group = dt.toLocalDate().equals(today) ? "Hôm nay" : "Trước đó";
+                        list.add(new NotificationFeedItem(
+                                msg, formatRelativeTime(dt), group, "/customer/appointments", isRead));
+                    }
+                }
+            }
+        }
+        return list;
+    }
+
+    private static String formatRelativeTime(LocalDateTime dt) {
+        long mins = Duration.between(dt, LocalDateTime.now()).toMinutes();
+        if (mins < 1) {
+            return "Vừa xong";
+        }
+        if (mins < 60) {
+            return mins + " phút trước";
+        }
+        long hours = mins / 60;
+        if (hours < 24 && dt.toLocalDate().equals(LocalDate.now())) {
+            return hours + " giờ trước";
+        }
+        return dt.format(DateTimeFormatter.ofPattern("dd/MM/yyyy 'lúc' HH:mm"));
     }
 
     public boolean markNotificationRead(int notificationId, int userId) throws SQLException {

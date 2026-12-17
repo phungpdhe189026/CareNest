@@ -282,6 +282,21 @@ public class ShiftIncidentTicketDAO {
         }
     }
 
+    /**
+     * Counts pending Staff refund bookings plus open/in-progress shift incident tickets.
+     */
+    public int countPendingStaffIncidents() throws SQLException {
+        String sql = "SELECT "
+                + "(SELECT COUNT(*) FROM Bookings WHERE booking_status = 'CANCELLED' AND payment_status = 'REFUND_REQUIRED') "
+                + "+ (SELECT COUNT(*) FROM SupportTickets t WHERE " + ticketTypesPredicate()
+                + " AND t.status IN ('OPEN', 'IN_PROGRESS'))";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getInt(1) : 0;
+        }
+    }
+
     private static String ticketTypesPredicate() {
         return "t.ticket_type IN (" + ALLOWED_TICKET_TYPES_SQL + ")";
     }

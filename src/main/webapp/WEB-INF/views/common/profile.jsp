@@ -52,19 +52,19 @@
           <input type="hidden" name="action" value="updateProfile" />
           <div>
             <label for="profName" class="block text-sm font-semibold text-slate-700 mb-1">Họ và tên</label>
-            <input id="profName" name="fullName" type="text" required
+            <input id="profName" name="fullName" type="text" required minlength="2" maxlength="100"
                    value="<c:out value='${requestScope.prefillFullName != null ? requestScope.prefillFullName : sessionScope.currentUser.fullName}' />"
                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />
           </div>
           <div>
             <label for="profPhone" class="block text-sm font-semibold text-slate-700 mb-1">Số điện thoại</label>
-            <input id="profPhone" name="phone" type="tel" required
+            <input id="profPhone" name="phone" type="tel" required maxlength="20"
                    value="<c:out value='${requestScope.prefillPhone != null ? requestScope.prefillPhone : sessionScope.currentUser.phone}' />"
                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />
           </div>
           <div>
             <label for="profEmail" class="block text-sm font-semibold text-slate-700 mb-1">Email (Bắt buộc - nhận mã OTP)</label>
-            <input id="profEmail" name="email" type="email" required
+            <input id="profEmail" name="email" type="email" required maxlength="100"
                    value="<c:out value='${requestScope.prefillEmail != null ? requestScope.prefillEmail : sessionScope.currentUser.email}' />"
                    placeholder="email@gmail.com"
                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />

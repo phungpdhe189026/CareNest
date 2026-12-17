@@ -1,6 +1,5 @@
 package com.carenest.shift.dao;
 
-import com.carenest.loyalty.service.LoyaltyService;
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.DbContext;
 import com.carenest.common.entity.Caregiver;
@@ -11,7 +10,6 @@ import com.carenest.common.util.OtpUtil;
 import com.carenest.shift.dto.CaregiverLocationDTO;
 import com.carenest.shift.dto.CaregiverShiftDTO;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -30,7 +28,6 @@ public class ShiftDAO {
 
     private static final String ONGOING_UNCHECKED_OUT_STATUSES =
             "'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT'";
-    private static final int DEFAULT_COMMISSION_PCT = 20;
 
     private final BookingDAO bookingDAO = new BookingDAO();
 
@@ -494,66 +491,6 @@ public class ShiftDAO {
                 }
                 conn.commit();
                 return nextStatus;
-            } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
-                throw ex;
-            } finally {
-                conn.setAutoCommit(true);
-            }
-        }
-    }
-
-    /**
-     * Completes final Check-out ONLY after Post-Shift Report is submitted AND payment is {@code PAID}.
-     * Sets {@code checkout_time = NOW()}, computes {@code caregiver_payout}, transitions to {@code COMPLETED},
-     * and releases the caregiver back to the free pool.
-     */
-    public boolean checkoutService(int bookingId, int caregiverId) throws SQLException {
-        String checkSql = "SELECT (b.total_amount+b.points_discount) AS total_amount, b.booking_status, b.payment_status, "
-                + "EXISTS (SELECT 1 FROM PostShiftReports pr WHERE pr.booking_id = b.booking_id) AS has_report "
-                + "FROM Bookings b WHERE b.booking_id = ? AND b.caregiver_id = ? FOR UPDATE";
-        String updateSql = "UPDATE Bookings SET booking_status = 'COMPLETED', checkout_time = NOW(), "
-                + "caregiver_payout = ? WHERE booking_id = ?";
-
-        try (Connection conn = DbContext.getConnection()) {
-            conn.setAutoCommit(false);
-            try {
-                BigDecimal totalAmount = null;
-                String status = null;
-                String paymentStatus = null;
-                boolean hasReport = false;
-                try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
-                    ps.setInt(1, bookingId);
-                    ps.setInt(2, caregiverId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            totalAmount = rs.getBigDecimal("total_amount");
-                            status = rs.getString("booking_status");
-                            paymentStatus = rs.getString("payment_status");
-                            hasReport = rs.getBoolean("has_report");
-                        }
-                    }
-                }
-
-                boolean validStatus = "READY_TO_CHECKOUT".equals(status) || "WAIT_REPORT".equals(status);
-                if (totalAmount == null || !validStatus || !"PAID".equals(paymentStatus) || !hasReport) {
-                    conn.rollback();
-                    return false;
-                }
-
-                int commissionPct = getRuleInt(conn, "CAREGIVER_COMMISSION_PCT", DEFAULT_COMMISSION_PCT);
-                BigDecimal payout = totalAmount
-                        .multiply(BigDecimal.valueOf(100 - commissionPct))
-                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-
-                try (PreparedStatement psUp = conn.prepareStatement(updateSql)) {
-                    psUp.setBigDecimal(1, payout);
-                    psUp.setInt(2, bookingId);
-                    psUp.executeUpdate();
-                }
-                LoyaltyService.settle(conn, LoyaltyService.Source.BOOKING, bookingId);
-                conn.commit();
-                return true;
             } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
