@@ -335,7 +335,11 @@ public class BookingController extends HttpServlet {
         }
         if (later) {
             Booking b = bookingDAO.activateBookingAfterPaymentChoice(bookingId, false);
-            forwardConfirmView(request, response, b, serviceDAO.getServiceById(b.getServiceId()));
+            if ("appointments".equals(request.getParameter("from"))) {
+                response.sendRedirect(request.getContextPath() + "/customer/appointments");
+            } else {
+                forwardConfirmView(request, response, b, serviceDAO.getServiceById(b.getServiceId()));
+            }
         } else {
             response.sendRedirect(request.getContextPath() + "/payment/vnpay/create?bookingId=" + bookingId);
         }

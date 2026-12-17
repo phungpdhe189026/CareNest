@@ -234,8 +234,16 @@ public class BookingDAO {
             try {
                 Booking b = getBookingForUpdate(conn, bookingId);
                 if (b == null || !"PENDING_PAYMENT".equals(b.getBookingStatus())
-                        || !"UNPAID".equals(b.getPaymentStatus()) || !PaymentDAO.canChangePayment(conn, bookingId)) {
+                        || !"UNPAID".equals(b.getPaymentStatus())
+                        || (paidNow && !PaymentDAO.canChangePayment(conn, bookingId))) {
                     throw LoyaltyService.invalid();
+                }
+                if (!paidNow) {
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE Payments SET status = 'FAILED' WHERE booking_id = ? AND status = 'PENDING'")) {
+                        ps.setInt(1, bookingId);
+                        ps.executeUpdate();
+                    }
                 }
                 activate(conn, b, bookingId, paidNow);
                 conn.commit();

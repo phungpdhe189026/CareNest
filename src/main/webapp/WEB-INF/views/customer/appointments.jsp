@@ -44,7 +44,7 @@
     </c:if>
     <c:if test="${param.payment == 'failed'}">
       <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
-        <i class="fa-solid fa-circle-exclamation mr-1.5"></i> Thanh toán không thành công. Bạn có thể thử lại bên dưới.
+        <i class="fa-solid fa-circle-exclamation mr-1.5"></i> Thanh toán không thành công. Bạn có thể thử lại.
       </div>
     </c:if>
     <c:if test="${param.rescanned == 'matched'}">
@@ -243,12 +243,25 @@
                   </c:if>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <div class="flex flex-col items-stretch gap-2 shrink-0">
                   <c:if test="${(b.bookingStatus == 'PENDING_PAYMENT' or b.bookingStatus == 'PENDING_FINAL_PAYMENT') and b.paymentStatus == 'UNPAID' and b.canPay}">
-                    <a href="${pageContext.request.contextPath}/payment?type=BOOKING&amp;id=${b.bookingId}"
-                       class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
+                    <a href="${pageContext.request.contextPath}/payment/vnpay/create?bookingId=${b.bookingId}"
+                       class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold text-center transition">
                       <i class="fa-solid fa-credit-card mr-1"></i> Thanh toán VNPAY
                     </a>
+                  </c:if>
+
+                  <c:if test="${b.bookingStatus == 'PENDING_PAYMENT' and b.paymentStatus == 'UNPAID'}">
+                    <form action="${pageContext.request.contextPath}/customer/booking" method="POST">
+                      <input type="hidden" name="action" value="choose_payment" />
+                      <input type="hidden" name="from" value="appointments" />
+                      <input type="hidden" name="bookingId" value="${b.bookingId}" />
+                      <input type="hidden" name="paymentMethod" value="PAY_LATER" />
+                      <button type="submit"
+                              class="w-full px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-semibold text-center transition">
+                        <i class="fa-solid fa-clock mr-1"></i> Thanh toán sau
+                      </button>
+                    </form>
                   </c:if>
 
 
@@ -275,7 +288,7 @@
                   <%-- Hủy đơn (action=cancel, from=appointments) mở popup chọn lý do trước khi gửi POST tới BookingController (/customer/booking) --%>
                   <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER' || b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT' || b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'PENDING_PAYMENT'}">
                     <button type="button" onclick="openCancelModal('${b.bookingId}', '${b.bookingCode}')"
-                            class="px-3.5 py-2 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold transition">
+                            class="w-full px-3.5 py-2 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold text-center transition">
                       <i class="fa-solid fa-xmark mr-1"></i> Hủy đơn
                     </button>
                   </c:if>
