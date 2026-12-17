@@ -91,6 +91,11 @@
                   <span id="staffIncidentBadge" class="site-count hidden">0</span>
                 </a>
               </c:if>
+              <c:if test="${sessionScope.currentUser.role == 'ADMIN'}">
+                <a href="${pageContext.request.contextPath}/admin/loyalty">
+                  <i class="fa-solid fa-gift" aria-hidden="true"></i> Quản lý tích điểm
+                </a>
+              </c:if>
               <c:if test="${sessionScope.currentUser.role == 'MANAGER'}">
                 <a href="${pageContext.request.contextPath}/manager/devices" ${requestScope['jakarta.servlet.forward.servlet_path'] == '/manager/devices' ? 'aria-current="page"' : ''}>
                   <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Quản lý thiết bị

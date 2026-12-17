@@ -1,5 +1,8 @@
 package com.carenest.management.dao;
 
+import com.carenest.loyalty.service.LoyaltyService;
+import com.carenest.payment.dao.PaymentDAO;
+import static com.carenest.loyalty.service.LoyaltyService.Source.BOOKING;
 import com.carenest.common.DbContext;
 import java.sql.Connection;
 import java.sql.Date;
@@ -336,8 +339,10 @@ public class StaffDispatchDAO {
         String exclInsertSql = "INSERT INTO BookingExcludedCaregivers (booking_id, caregiver_id, cancel_reason, cancelled_at) "
                 + "VALUES (?, ?, ?, NOW()) "
                 + "ON DUPLICATE KEY UPDATE cancel_reason = VALUES(cancel_reason), cancelled_at = NOW()";
-        String updateBookingSql = "UPDATE Bookings SET caregiver_id = ?, booking_status = 'CONFIRMED', "
-                + "payment_status = CASE WHEN payment_status = 'REFUND_REQUIRED' THEN 'PAID' ELSE payment_status END, "
+        String updateBookingSql = "UPDATE Bookings SET caregiver_id = ?, "
+                + "payment_method = IF(booking_status='CANCELLED' AND payment_status='UNPAID' AND total_amount>0, 'PAY_LATER', payment_method), "
+                + "payment_deadline_at = NULL, booking_status = 'CONFIRMED', "
+                + "payment_status = CASE WHEN payment_status = 'REFUND_REQUIRED' OR total_amount=0 THEN 'PAID' ELSE payment_status END, "
                 + "cancel_reason = NULL, cancelled_at = NULL, "
                 + "accepted_at = NOW(), checkin_time = NULL, checkin_method = NULL, checkin_lat = NULL, checkin_lng = NULL "
                 + "WHERE booking_id = ?";
@@ -399,6 +404,15 @@ public class StaffDispatchDAO {
                     return "Đơn này đã được hoàn tiền ngoài hệ thống, không thể khôi phục gán ca.";
                 }
 
+                if ("PENDING_PAYMENT".equals(status) || ("CANCELLED".equals(status) && "UNPAID".equals(paymentStatus)
+                        && PaymentDAO.pendingUntil(conn, bookingId) != null)) {
+                    conn.rollback();
+                    return "Đơn đang chờ thanh toán. Vui lòng kiểm tra lại sau khi giao dịch kết thúc.";
+                }
+                if ("CANCELLED".equals(status) && !LoyaltyService.restore(conn, bookingId)) {
+                    conn.rollback();
+                    return "Khách hàng không còn đủ điểm để khôi phục đơn đã giảm giá.";
+                }
                 String newCgName;
                 try (PreparedStatement ps = conn.prepareStatement(verifyCgSql)) {
                     ps.setInt(1, newCaregiverId);
@@ -474,7 +488,7 @@ public class StaffDispatchDAO {
 
                 conn.commit();
                 return "OK";
-            } catch (SQLException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -573,7 +587,7 @@ public class StaffDispatchDAO {
 
                 conn.commit();
                 return "OK";
-            } catch (SQLException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -591,7 +605,7 @@ public class StaffDispatchDAO {
                 + "VALUES (?, ?, ?, NOW()) "
                 + "ON DUPLICATE KEY UPDATE cancel_reason = VALUES(cancel_reason), cancelled_at = NOW()";
         String cancelSql = "UPDATE Bookings SET booking_status = 'CANCELLED', "
-                + "payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
+                + "payment_status = IF(payment_status='PAID' AND total_amount>0,'REFUND_REQUIRED','UNPAID'), "
                 + "caregiver_id = NULL, cancel_reason = ?, cancelled_at = NOW() "
                 + "WHERE booking_id = ?";
 
@@ -671,9 +685,10 @@ public class StaffDispatchDAO {
                         custMsg,
                         "/customer/appointments");
 
+                LoyaltyService.settle(conn, BOOKING, bookingId);
                 conn.commit();
                 return "OK";
-            } catch (SQLException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -693,8 +708,9 @@ public class StaffDispatchDAO {
                 + "FROM Bookings WHERE booking_id = ? FOR UPDATE";
         String completeSql = "UPDATE Bookings "
                 + "SET booking_status = 'COMPLETED', "
-                + "payment_status = 'PAID', "
                 + "gateway_paid = CASE WHEN payment_status = 'PAID' THEN gateway_paid ELSE total_amount END, "
+                + "payment_status = 'PAID', "
+                + "caregiver_payout=ROUND((total_amount+points_discount)*(100-COALESCE((SELECT rule_value FROM SystemRules WHERE rule_key='CAREGIVER_COMMISSION_PCT'),20))/100,2), "
                 + "checkout_time = COALESCE(end_time, NOW()) "
                 + "WHERE booking_id = ?";
         String pendingPaySql = "UPDATE Bookings "
@@ -742,6 +758,10 @@ public class StaffDispatchDAO {
                         ? reason.trim()
                         : "Đã xác minh hoàn thành ca — Đóng ca quá hạn do điều dưỡng quên Check-out";
 
+                if (markPaidExternal && !"PAID".equals(paymentStatus) && PaymentDAO.pendingUntil(conn, bookingId) != null) {
+                    conn.rollback();
+                    return "Đang có giao dịch chờ xử lý. Vui lòng đối soát trước khi xác nhận đã thu tiền.";
+                }
                 boolean willComplete = "PAID".equals(paymentStatus) || markPaidExternal;
                 try (PreparedStatement psUp = conn.prepareStatement(willComplete ? completeSql : pendingPaySql)) {
                     psUp.setInt(1, bookingId);
@@ -766,9 +786,10 @@ public class StaffDispatchDAO {
                         custMsg,
                         "/customer/appointments");
 
+                LoyaltyService.settle(conn, BOOKING, bookingId);
                 conn.commit();
                 return "OK";
-            } catch (SQLException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -789,7 +810,7 @@ public class StaffDispatchDAO {
                 + "VALUES (?, ?, ?, NOW()) "
                 + "ON DUPLICATE KEY UPDATE cancel_reason = VALUES(cancel_reason), cancelled_at = NOW()";
         String cancelSql = "UPDATE Bookings SET booking_status = 'CANCELLED', "
-                + "payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
+                + "payment_status = IF(payment_status='PAID' AND total_amount>0,'REFUND_REQUIRED','UNPAID'), "
                 + "caregiver_id = NULL, cancel_reason = ?, cancelled_at = NOW() "
                 + "WHERE booking_id = ?";
 
@@ -868,9 +889,10 @@ public class StaffDispatchDAO {
                         custMsg,
                         "/customer/appointments");
 
+                LoyaltyService.settle(conn, BOOKING, bookingId);
                 conn.commit();
                 return "OK";
-            } catch (SQLException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
             } finally {

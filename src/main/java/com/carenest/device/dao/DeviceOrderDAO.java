@@ -1,5 +1,7 @@
 package com.carenest.device.dao;
 
+import com.carenest.loyalty.service.LoyaltyService;
+import static com.carenest.loyalty.service.LoyaltyService.Source.DEVICE;
 import com.carenest.common.DbContext;
 import com.carenest.common.util.Pagination;
 import java.math.BigDecimal;
@@ -147,7 +149,7 @@ public class DeviceOrderDAO {
     }
 
     public int createOrder(int customerId, String code, Map<String, Object> quote, int quantity,
-                           String receiver, String phone, String address, String note, String method) throws SQLException {
+                           String receiver, String phone, String address, String note, String method, LoyaltyService.Choice choice) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
             c.setAutoCommit(false);
             try {
@@ -183,6 +185,7 @@ public class DeviceOrderDAO {
                         id = rs.getInt(1);
                     }
                 }
+                LoyaltyService.checkout(c, DEVICE, id, choice, true);
                 reserve(c, id, stock);
                 c.commit();
                 return id;
@@ -246,6 +249,18 @@ public class DeviceOrderDAO {
         return "CANCELLED".equals(orderStatus) || "REJECTED".equals(orderStatus) ? "REFUND_REQUIRED" : "PAID";
     }
 
+    public void expireUnpaid() throws SQLException {
+        List<Map<String,Object>> due;
+        try (Connection c = DbContext.getConnection()) {
+            due = rows(c, "SELECT device_order_id FROM DeviceOrders WHERE payment_status='UNPAID' "
+                    + "AND payment_deadline_at<=NOW() AND transfer_reported_at IS NULL "
+                    + "AND order_status IN ('PENDING','CONFIRMED') LIMIT 100");
+        }
+        for (var order : due) {
+            transition((int) order.get("device_order_id"), 0, true, "expire");
+        }
+    }
+
     public void transition(int id, int actorId, boolean staff, String action) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
             c.setAutoCommit(false);
@@ -262,6 +277,10 @@ public class DeviceOrderDAO {
                 boolean pending = "PENDING".equals(state);
                 boolean confirmed = "CONFIRMED".equals(state);
                 boolean unpaid = "UNPAID".equals(payment);
+                if ("expire".equals(action) && actorId == 0 && (!(pending || confirmed) || !unpaid || reported)) {
+                    c.rollback();
+                    return;
+                }
                 if (!staff && !("report_transfer".equals(action) || "cancel".equals(action) && pending && unpaid)) {
                     throw new SecurityException("Không có quyền cập nhật đơn.");
                 }
@@ -312,15 +331,16 @@ public class DeviceOrderDAO {
                         if ("expire".equals(action)) {
                             require(staff && unpaid && bank);
                             require(one(c, "SELECT device_order_id FROM DeviceOrders WHERE device_order_id = ? "
-                                    + "AND created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)", id) != null);
+                                    + "AND COALESCE(payment_deadline_at, DATE_ADD(created_at, INTERVAL 24 HOUR))<=NOW()", id) != null);
                         }
                         if (confirmed || one(c, "SELECT 1 FROM DeviceOrderItems WHERE device_order_id = ? LIMIT 1", id) != null) {
                             moveStock(c, id, quantity, "RESERVED", "AVAILABLE");
                         }
                         update(c, "UPDATE DeviceOrders SET order_status = ?, "
-                                + "payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END, "
+                                + "paid_at=IF(total_amount=0,NULL,paid_at), "
+                                + "payment_status = IF(payment_status='PAID' AND total_amount>0,'REFUND_REQUIRED','UNPAID'), "
                                 + "staff_id = COALESCE(?, staff_id) WHERE device_order_id = ?",
-                                reject ? "REJECTED" : "CANCELLED", staff ? actorId : null, id);
+                                reject ? "REJECTED" : "CANCELLED", staff && actorId > 0 ? actorId : null, id);
                     }
                     case "refund" -> {
                         require(staff && ("CANCELLED".equals(state) || "REJECTED".equals(state)) && "REFUND_REQUIRED".equals(payment));
@@ -328,6 +348,7 @@ public class DeviceOrderDAO {
                     }
                     default -> throw new IllegalArgumentException("Thao tác không hợp lệ.");
                 }
+                LoyaltyService.settle(c, DEVICE, id);
                 c.commit();
             } catch (SQLException | RuntimeException ex) {
                 c.rollback();

@@ -1,5 +1,6 @@
 package com.carenest.payment.controller;
 
+import java.time.LocalDateTime;
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.entity.Booking;
@@ -17,6 +18,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.Map;
+import java.util.UUID;
 
 @WebServlet(name = "VnpayCreateController", urlPatterns = {"/payment/vnpay/create", "/payment/vnpay/device/create"})
 public class VnpayCreateController extends HttpServlet {
@@ -24,7 +26,7 @@ public class VnpayCreateController extends HttpServlet {
     private final PaymentDAO payments = new PaymentDAO();
     private final DeviceOrderService devices = new DeviceOrderService();
 
-    private record Checkout(String reference, BigDecimal total, String info) {}
+    private record Checkout(String reference, BigDecimal total, String info, LocalDateTime deadline) {}
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -61,7 +63,7 @@ public class VnpayCreateController extends HttpServlet {
             String returnUrl = request.getScheme() + "://" + request.getServerName() + ":" + request.getServerPort()
                     + request.getContextPath() + VnpayConfig.VNP_RETURN_PATH;
             response.sendRedirect(VnpayConfig.paymentUrl(checkout.reference(), checkout.total(), checkout.info(),
-                    returnUrl, request.getRemoteAddr()));
+                    returnUrl, request.getRemoteAddr(), checkout.deadline()));
         } catch (NumberFormatException ex) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST);
         } catch (SQLException ex) {
@@ -82,7 +84,7 @@ public class VnpayCreateController extends HttpServlet {
         }
         String code = (String) order.get("order_code");
         BigDecimal total = (BigDecimal) order.get("total_amount");
-        return new Checkout(VnpayConfig.deviceReference(id, code, total), total, "Thanh toan thiet bi " + code);
+        return new Checkout(VnpayConfig.deviceReference(id, code, total), total, "Thanh toan thiet bi " + code, (LocalDateTime) order.get("payment_deadline_at"));
     }
 
     private Checkout bookingCheckout(UserSessionDTO user, int id, HttpServletResponse response)
@@ -102,7 +104,7 @@ public class VnpayCreateController extends HttpServlet {
             return null;
         }
 
-        String reference = booking.getBookingCode() + "-" + System.currentTimeMillis();
+        String reference = booking.getBookingCode() + "-" + UUID.randomUUID().toString().replace("-", "");
         Payment payment = new Payment();
         payment.setBookingId(id);
         payment.setPayerUserId(user.getUserId());
@@ -110,7 +112,10 @@ public class VnpayCreateController extends HttpServlet {
         payment.setAmount(booking.getTotalAmount());
         payment.setChannel("VNPAY");
         payment.setStatus("PENDING");
-        payments.createPayment(payment);
-        return new Checkout(reference, booking.getTotalAmount(), "Thanh toan CareNest " + booking.getBookingCode());
+        if (payments.createPayment(payment, booking.getBookingStatus()) < 1) {
+            response.sendError(409, "Đơn đã hết hạn, thay đổi hoặc có giao dịch đang chờ xử lý.");
+            return null;
+        }
+        return new Checkout(reference, booking.getTotalAmount(), "Thanh toan CareNest " + booking.getBookingCode(), payment.getExpiresAt());
     }
 }
