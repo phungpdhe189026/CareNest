@@ -64,20 +64,41 @@
             if (onError) onError({ message: 'Trình duyệt không hỗ trợ GPS' });
             return;
         }
-        const opts = options || { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 };
+        const opts = options || { enableHighAccuracy: true, timeout: 5000, maximumAge: 30000 };
+        let settled = false;
+        const finishSuccess = pos => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(watchdog);
+            if (onSuccess) onSuccess(pos);
+        };
+        const finishError = err => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(watchdog);
+            if (onError) onError(err);
+        };
+        const watchdog = setTimeout(() => {
+            finishError({
+                code: 3,
+                message: 'Quá thời gian chờ vị trí từ trình duyệt — hãy kiểm tra quyền vị trí trên thanh địa chỉ'
+            });
+        }, 10500);
+
         navigator.geolocation.getCurrentPosition(
-            onSuccess,
+            finishSuccess,
             err => {
+                if (settled) return;
                 // Retry once without high-accuracy flag if Wi-Fi/laptop geolocation timed out.
                 if (opts.enableHighAccuracy && err && err.code !== 1) {
                     navigator.geolocation.getCurrentPosition(
-                        onSuccess,
-                        onError,
-                        { enableHighAccuracy: false, timeout: 6000, maximumAge: 30000 }
+                        finishSuccess,
+                        finishError,
+                        { enableHighAccuracy: false, timeout: 4000, maximumAge: 60000 }
                     );
                     return;
                 }
-                if (onError) onError(err);
+                finishError(err);
             },
             opts
         );
@@ -104,6 +125,7 @@
     function createEvvController(opts) {
         let map = null;
         let pin = null;
+        let activeRequestSeq = 0;
         const radiusM = Number(opts.radiusMeters || 50);
         const pLat = Number(opts.pickupLat);
         const pLng = Number(opts.pickupLng);
@@ -121,17 +143,20 @@
         function updatePin(lat, lng, distM) {
             const link = opts.gmapsLinkId ? document.getElementById(opts.gmapsLinkId) : null;
             if (link) link.href = googleMapsUrl(lat, lng);
-            if (!map) return;
-
-            if (!pin) {
-                const cgIcon = createPinIcon('#0D9488', 'fa-solid fa-user-nurse');
-                pin = L.marker([lat, lng], { icon: cgIcon }).addTo(map);
-            } else {
-                pin.setLatLng([lat, lng]);
+            if (!map || typeof L === 'undefined') return;
+            try {
+                if (!pin) {
+                    const cgIcon = createPinIcon('#0D9488', 'fa-solid fa-user-nurse');
+                    pin = L.marker([lat, lng], { icon: cgIcon }).addTo(map);
+                } else {
+                    pin.setLatLng([lat, lng]);
+                }
+                pin.bindPopup('<strong>Vị trí hiện tại của bạn</strong><br/>Cách điểm hẹn ~' + distM + ' m').openPopup();
+                const bounds = L.latLngBounds([[pLat, pLng], [lat, lng]]);
+                map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
+            } catch (ignored) {
+                // Keep GPS verification flowing even if map rendering fails.
             }
-            pin.bindPopup('<strong>Vị trí hiện tại của bạn</strong><br/>Cách điểm hẹn ~' + distM + ' m').openPopup();
-            const bounds = L.latLngBounds([[pLat, pLng], [lat, lng]]);
-            map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
         }
 
         function renderState(html, boxClass, allowSubmit) {
@@ -148,22 +173,27 @@
 
         function initMap() {
             if (!isValidLatLng(pLat, pLng) || !opts.mapId) return;
-            map = createMap(opts.mapId, pLat, pLng, 16);
-            if (!map) return;
-            const pickupIcon = createPinIcon('#E11D48', 'fa-solid fa-house-medical');
-            L.marker([pLat, pLng], { icon: pickupIcon })
-                .addTo(map)
-                .bindPopup('<strong>Điểm hẹn chăm sóc</strong><br/>Phạm vi ' + escapeHtml(actionLabel) + ': ' + radiusM + ' m');
-            L.circle([pLat, pLng], {
-                radius: radiusM,
-                color: '#0D9488',
-                fillColor: '#14B8A6',
-                fillOpacity: 0.14,
-                weight: 2
-            }).addTo(map);
+            try {
+                map = createMap(opts.mapId, pLat, pLng, 16);
+                if (!map) return;
+                const pickupIcon = createPinIcon('#E11D48', 'fa-solid fa-house-medical');
+                L.marker([pLat, pLng], { icon: pickupIcon })
+                    .addTo(map)
+                    .bindPopup('<strong>Điểm hẹn chăm sóc</strong><br/>Phạm vi ' + escapeHtml(actionLabel) + ': ' + radiusM + ' m');
+                L.circle([pLat, pLng], {
+                    radius: radiusM,
+                    color: '#0D9488',
+                    fillColor: '#14B8A6',
+                    fillOpacity: 0.14,
+                    weight: 2
+                }).addTo(map);
+            } catch (ignored) {
+                map = null;
+            }
         }
 
         function refreshGps() {
+            const seq = ++activeRequestSeq;
             if (!navigator.geolocation) {
                 renderState(
                     '<div class="font-bold text-rose-700"><i class="fa-solid fa-circle-xmark mr-1"></i> Trình duyệt không hỗ trợ GPS.</div>'
@@ -180,6 +210,7 @@
             );
             acquireBrowserGps(
                 pos => {
+                    if (seq !== activeRequestSeq) return;
                     const lat = pos.coords.latitude;
                     const lng = pos.coords.longitude;
                     const acc = Math.round(pos.coords.accuracy || 0);
@@ -210,6 +241,7 @@
                     }
                 },
                 err => {
+                    if (seq !== activeRequestSeq) return;
                     renderState(
                         '<div class="font-bold text-rose-700"><i class="fa-solid fa-location-crosshairs mr-1"></i> Không lấy được GPS (' + escapeHtml((err && err.message) || 'Từ chối quyền vị trí') + ').</div>'
                         + '<p class="text-slate-600">' + (opts.gpsErrorHint || 'Bạn vẫn có thể thực hiện bằng mã EVV OTP 6 số ở cột bên cạnh.') + '</p>',

@@ -12,7 +12,7 @@
 
   <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-8">
     <div class="mb-6">
-      <h1 class="text-2xl font-extrabold text-slate-900">Quản lý hồ sơ cá nhân &amp; mật khẩu (UC-03)</h1>
+      <h1 class="text-2xl font-extrabold text-slate-900">Quản lý hồ sơ cá nhân &amp; mật khẩu</h1>
       <p class="text-sm text-slate-500">Cập nhật thông tin tài khoản và bảo mật đăng nhập của bạn.</p>
     </div>
 

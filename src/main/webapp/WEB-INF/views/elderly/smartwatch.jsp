@@ -36,7 +36,6 @@
           <c:choose>
             <c:when test="${param.err == 'invalid_code'}">Mã thiết bị không hợp lệ (cần 4–50 ký tự chữ in hoa, số, dấu gạch ngang hoặc gạch dưới).</c:when>
             <c:when test="${param.err == 'duplicate_device'}">Mã thiết bị này đang được gắn cho một hồ sơ khác. Vui lòng kiểm tra lại mã trên đồng hồ.</c:when>
-            <c:when test="${param.err == 'locked_by_family'}">Ngưỡng cảnh báo của bạn hiện đang được Người thân giám hộ quản lý.</c:when>
             <c:when test="${param.err == 'invalid_profile'}">Chế độ ngưỡng sức khỏe không hợp lệ.</c:when>
             <c:when test="${param.err == 'invalid_threshold_range'}">Ngưỡng nhịp tim phải nằm trong biên an toàn (Min: 40–80 bpm, Max: 85–140 bpm).</c:when>
             <c:when test="${param.err == 'threshold_too_narrow'}">Khoảng nhịp tim Min–Max phải cách nhau ít nhất 15 bpm để tránh báo giả.</c:when>
@@ -50,9 +49,9 @@
     <!-- Header & Manual SOS Trigger -->
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Smartwatch &amp; An toàn (ESP32 IoT)</h1>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Smartwatch &amp; An toàn</h1>
         <p class="text-sm text-slate-500 mt-1">
-          Theo dõi nhịp tim, SpO2 thời gian thực và cảnh báo SOS đa tầng (<span id="headerThresholdSummary"><c:out value="${overview.thresholds.summaryText}" /></span>).
+          Theo dõi nhịp tim, nồng độ oxy (SpO2) và cảnh báo SOS khẩn cấp.
         </p>
       </div>
       <form id="manualSosForm" method="POST" action="${pageContext.request.contextPath}/elderly/smartwatch">
@@ -177,7 +176,7 @@
 
       <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
         <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
-          <span>Trạng thái thiết bị ESP32</span>
+          <span>Trạng thái đồng hồ</span>
           <i class="fa-solid fa-microchip text-sky-600 text-base"></i>
         </div>
         <div id="liveDeviceStatus" class="text-lg font-extrabold mt-2 ${overview.deviceOnline ? 'text-emerald-700' : 'text-slate-700'}">
@@ -199,7 +198,7 @@
       <section class="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
         <div>
           <h2 class="text-lg font-extrabold text-slate-900">Kết nối &amp; Cài đặt Smartwatch</h2>
-          <p class="text-xs text-slate-500 mt-1">Gắn đúng mã thiết bị <code class="px-1.5 py-0.5 rounded bg-slate-100 font-mono">DEVICE_CODE</code> nạp trong code ESP32 của bạn (VD: <code class="font-mono">ANTAM-ESP32-01</code>).</p>
+          <p class="text-xs text-slate-500 mt-1">Nhập mã in trên đồng hồ của bạn (VD: <code class="font-mono">ANTAM-ESP32-01</code>).</p>
         </div>
 
         <form method="POST" action="${pageContext.request.contextPath}/elderly/smartwatch" class="space-y-4">
@@ -258,14 +257,6 @@
               <c:out value="${overview.thresholds.profileLabel}" />
             </span>
           </div>
-          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-1">
-            <div>Nhịp tim an toàn: <strong class="text-slate-900">${overview.thresholds.minHeartRate}–${overview.thresholds.effectiveMaxHeartRate} bpm</strong>
-              <c:if test="${overview.thresholds.activeMode}">
-                <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Vận động +20</span>
-              </c:if>
-            </div>
-            <div>Ngưỡng báo SpO2 thấp: <strong class="text-slate-900">&lt; ${overview.thresholds.minSpo2}%</strong></div>
-          </div>
 
           <form method="POST" action="${pageContext.request.contextPath}/elderly/smartwatch" class="space-y-3">
             <input type="hidden" name="action" value="update_thresholds" />
@@ -292,12 +283,6 @@
             </div>
           </c:if>
         </div>
-
-        <div class="rounded-2xl bg-slate-900 text-slate-100 p-4 text-xs space-y-1.5">
-          <div class="font-bold text-teal-300"><i class="fa-solid fa-code mr-1"></i> Endpoint nhận dữ liệu từ ESP32</div>
-          <div class="font-mono break-all text-slate-200">POST ${pageContext.request.scheme}://${pageContext.request.serverName}:${pageContext.request.serverPort}${pageContext.request.contextPath}/api/iot-telemetry</div>
-          <div class="font-mono text-[11px] text-slate-400">{"deviceCode":"ANTAM-ESP32-01","heartRate":78,"spo2":98,"sos":false}</div>
-        </div>
       </section>
 
       <!-- Recent Vitals Table & Trend Sparkline -->
@@ -305,7 +290,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-lg font-extrabold text-slate-900">Biểu đồ &amp; Lịch sử đo gần đây</h2>
-            <p class="text-xs text-slate-500">Tự động cập nhật mỗi 3 giây khi mạch ESP32 gửi dữ liệu về máy chủ.</p>
+            <p class="text-xs text-slate-500">Tự động cập nhật khi đồng hồ gửi dữ liệu mới.</p>
           </div>
           <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700" id="telemetryCountBadge">${overview.recentTelemetry.size()} mẫu gần nhất</span>
         </div>
@@ -315,11 +300,11 @@
             <div class="flex flex-wrap items-center gap-3">
               <span class="inline-flex items-center gap-1.5">
                 <span class="w-4 border-t-2 border-dashed border-rose-600 inline-block"></span>
-                <span class="text-rose-700">Ngưỡng tối đa (<span id="chartMaxHrLegend">${overview.thresholds.effectiveMaxHeartRate}</span> bpm)</span>
+                <span class="text-rose-700">Ngưỡng tối đa</span>
               </span>
               <span class="inline-flex items-center gap-1.5">
                 <span class="w-4 border-t-2 border-dashed border-amber-600 inline-block"></span>
-                <span class="text-amber-700">Ngưỡng tối thiểu (<span id="chartMinHrLegend">${overview.thresholds.minHeartRate}</span> bpm)</span>
+                <span class="text-amber-700">Ngưỡng tối thiểu</span>
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-3">
@@ -332,7 +317,7 @@
             </div>
           </div>
           <svg id="hrSparkline" viewBox="0 0 640 164" class="w-full h-40 overflow-hidden">
-            <text x="336" y="86" text-anchor="middle" fill="#94a3b8" font-size="12">Đang chờ dữ liệu nhịp tim từ ESP32...</text>
+            <text x="280" y="86" text-anchor="middle" fill="#94a3b8" font-size="12">Đang chờ dữ liệu nhịp tim từ đồng hồ...</text>
           </svg>
         </div>
 
@@ -341,7 +326,6 @@
             <thead class="bg-slate-50 text-xs uppercase text-slate-500 sticky top-0">
               <tr>
                 <th class="px-4 py-2.5">Thời gian</th>
-                <th class="px-4 py-2.5">Mã đồng hồ</th>
                 <th class="px-4 py-2.5">Nhịp tim</th>
                 <th class="px-4 py-2.5">SpO2</th>
               </tr>
@@ -349,13 +333,12 @@
             <tbody id="telemetryTableBody" class="divide-y divide-slate-100">
               <c:choose>
                 <c:when test="${empty overview.recentTelemetry}">
-                  <tr><td colspan="4" class="px-4 py-6 text-center text-slate-400 text-xs">Chưa có dữ liệu từ Smartwatch.</td></tr>
+                  <tr><td colspan="3" class="px-4 py-6 text-center text-slate-400 text-xs">Chưa có dữ liệu từ Smartwatch.</td></tr>
                 </c:when>
                 <c:otherwise>
                   <c:forEach var="t" items="${overview.recentTelemetry}">
                     <tr class="hover:bg-slate-50">
                       <td class="px-4 py-2 text-xs text-slate-600"><fmt:formatDate value="${t.recordedAt}" pattern="HH:mm:ss dd/MM" /></td>
-                      <td class="px-4 py-2 font-mono text-xs text-slate-700"><c:out value="${t.deviceCode}" /></td>
                       <td class="px-4 py-2 font-bold ${t.heartRate lt overview.thresholds.minHeartRate || t.heartRate gt overview.thresholds.effectiveMaxHeartRate ? 'text-rose-600' : 'text-slate-900'}">${t.heartRate} bpm</td>
                       <td class="px-4 py-2 font-semibold ${t.spo2 != null && t.spo2 lt overview.thresholds.minSpo2 ? 'text-rose-600' : 'text-brand-700'}">${t.spo2 != null ? t.spo2 : '--'}%</td>
                     </tr>
@@ -439,7 +422,7 @@
       const minV = Math.min(40, MIN_HR - 10, ...hrs);
       const maxV = Math.max(140, MAX_HR + 10, ...hrs);
       const span = Math.max(20, maxV - minV);
-      const plotLeft = 42, plotRight = 546, plotTop = 22, plotBottom = 142;
+      const plotLeft = 16, plotRight = 546, plotTop = 22, plotBottom = 142;
       const plotW = plotRight - plotLeft;
       const plotH = plotBottom - plotTop;
       const dataLeft = plotLeft + 10, dataRight = plotRight - 10;
@@ -454,18 +437,16 @@
         + '<rect x="' + plotLeft + '" y="' + yMax.toFixed(1) + '" width="' + plotW + '" height="' + safeH.toFixed(1) + '" fill="#ecfdf5" opacity="0.7" />'
         + '<line x1="' + plotLeft + '" y1="' + plotTop + '" x2="' + plotLeft + '" y2="' + plotBottom + '" stroke="#cbd5e1" stroke-width="1" />'
         + '<line x1="' + plotLeft + '" y1="' + yMax.toFixed(1) + '" x2="' + plotRight + '" y2="' + yMax.toFixed(1) + '" stroke="#e11d48" stroke-width="1.6" stroke-dasharray="6 4" />'
-        + '<text x="' + (plotLeft - 6) + '" y="' + (yMax + 3.5).toFixed(1) + '" text-anchor="end" fill="#be123c" font-size="11" font-weight="700">' + MAX_HR + '</text>'
         + '<rect x="552" y="' + (yMax - 9).toFixed(1) + '" width="84" height="18" rx="6" fill="#fff1f2" stroke="#fecdd3" stroke-width="1" />'
         + '<text x="594" y="' + (yMax + 3.5).toFixed(1) + '" text-anchor="middle" fill="#be123c" font-size="10" font-weight="700">Tối đa: ' + MAX_HR + '</text>'
         + '<line x1="' + plotLeft + '" y1="' + yMin.toFixed(1) + '" x2="' + plotRight + '" y2="' + yMin.toFixed(1) + '" stroke="#d97706" stroke-width="1.6" stroke-dasharray="6 4" />'
-        + '<text x="' + (plotLeft - 6) + '" y="' + (yMin + 3.5).toFixed(1) + '" text-anchor="end" fill="#b45309" font-size="11" font-weight="700">' + MIN_HR + '</text>'
         + '<rect x="552" y="' + (yMin - 9).toFixed(1) + '" width="84" height="18" rx="6" fill="#fffbeb" stroke="#fde68a" stroke-width="1" />'
         + '<text x="594" y="' + (yMin + 3.5).toFixed(1) + '" text-anchor="middle" fill="#b45309" font-size="10" font-weight="700">Tối thiểu: ' + MIN_HR + '</text>';
 
       if (ordered.length === 0) {
         const midY = ((yMax + yMin) / 2 + 4).toFixed(1);
         svg.innerHTML = guides
-          + '<text x="' + ((plotLeft + plotRight) / 2) + '" y="' + midY + '" text-anchor="middle" fill="#94a3b8" font-size="12">Chưa có dữ liệu nhịp tim từ ESP32...</text>';
+          + '<text x="' + ((plotLeft + plotRight) / 2) + '" y="' + midY + '" text-anchor="middle" fill="#94a3b8" font-size="12">Chưa có dữ liệu nhịp tim từ đồng hồ...</text>';
         return;
       }
 
@@ -514,14 +495,6 @@
             MAX_HR = data.thresholds.effectiveMaxHeartRate;
             MIN_SPO2 = data.thresholds.minSpo2;
             REC_SPO2 = data.thresholds.safeRecoveryMinSpo2;
-            const minLeg = document.getElementById('chartMinHrLegend');
-            const maxLeg = document.getElementById('chartMaxHrLegend');
-            if (minLeg) minLeg.textContent = MIN_HR;
-            if (maxLeg) maxLeg.textContent = MAX_HR;
-            const hdrSum = document.getElementById('headerThresholdSummary');
-            if (hdrSum && data.thresholds.summaryText) {
-              hdrSum.textContent = data.thresholds.summaryText;
-            }
           }
           const latest = data.latestTelemetry;
           const hrEl = document.getElementById('liveHrValue');
@@ -584,7 +557,6 @@
               const bad = t.heartRate < MIN_HR || t.heartRate > MAX_HR;
               return '<tr class="hover:bg-slate-50">'
                 + '<td class="px-4 py-2 text-xs text-slate-600">' + escapeText(t.recordedAt || '--') + '</td>'
-                + '<td class="px-4 py-2 font-mono text-xs text-slate-700">' + escapeText(t.deviceCode) + '</td>'
                 + '<td class="px-4 py-2 font-bold ' + (bad ? 'text-rose-600' : 'text-slate-900') + '">' + t.heartRate + ' bpm</td>'
                 + '<td class="px-4 py-2 font-semibold ' + (t.spo2 != null && t.spo2 < MIN_SPO2 ? 'text-rose-600' : 'text-brand-700') + '">' + (t.spo2 != null ? t.spo2 : '--') + '%</td>'
                 + '</tr>';

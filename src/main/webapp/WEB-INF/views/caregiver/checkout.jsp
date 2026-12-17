@@ -54,13 +54,13 @@
         </div>
         <ul class="list-disc pl-5 text-xs space-y-0.5 text-amber-800">
           <c:if test="${!detail.hasReport}">
-            <li>Bạn cần nộp <strong>Báo cáo sau ca</strong> trước khi Check-out.</li>
+            <li>Cần nộp <strong>Báo cáo sau ca</strong> trước khi Check-out.</li>
           </c:if>
           <c:if test="${!detail.paid}">
-            <li>Đơn chưa ở trạng thái <strong>Đã thanh toán (PAID)</strong> — theo quy định, cần hoàn tất thanh toán trước khi Check-out.</li>
+            <li>Khách hàng cần <strong>hoàn tất thanh toán</strong> trước khi Check-out.</li>
           </c:if>
           <c:if test="${detail.hasReport && detail.paid && !detail.readyStatus}">
-            <li>Trạng thái ca hiện tại là <strong>${detail.bookingStatus}</strong> nên chưa sẵn sàng Check-out.</li>
+            <li>Ca làm chưa sẵn sàng để Check-out lúc này.</li>
           </c:if>
         </ul>
       </div>
@@ -144,9 +144,6 @@
           <div class="font-semibold text-slate-800 mt-1">
             <i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>
             <c:out value="${detail.pickupAddress}" />
-          </div>
-          <div class="text-[11px] font-mono text-slate-500 mt-1">
-            Tọa độ điểm hẹn: ${detail.pickupLat}, ${detail.pickupLng}
           </div>
         </div>
       </div>
@@ -239,20 +236,13 @@
               <p class="text-xs text-slate-500 mt-1">
                 <c:choose>
                   <c:when test="${detail.tooEarlyToCheckout}">
-                    Bắt buộc dùng mã EVV OTP 6 số từ khách hàng để xác nhận đồng ý kết thúc ca sớm.
+                    Cần mã EVV OTP 6 số của khách hàng để kết thúc ca sớm.
                   </c:when>
                   <c:otherwise>
-                    Dùng khi GPS trong nhà bị lệch vượt ${detail.evvRadiusMeters} m hoặc thiết bị chưa mở định vị.
+                    Dùng khi GPS trong nhà bị lệch hoặc thiết bị chưa mở định vị.
                   </c:otherwise>
                 </c:choose>
               </p>
-            </div>
-
-            <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 text-xs text-slate-700 space-y-1.5">
-              <div class="font-bold text-slate-800">
-                <i class="fa-solid fa-circle-info text-brand-600 mr-1"></i> Hướng dẫn đối chiếu nhanh
-              </div>
-              <p>Khách hàng / Người nhà xem <strong>Mã EVV OTP 6 số</strong> ngay tại mục <em>Lịch sử &amp; Đơn chăm sóc</em> và đọc cho bạn nhập trước khi ra về.</p>
             </div>
 
             <form action="${pageContext.request.contextPath}/caregiver/checkout" method="POST" class="space-y-3 pt-1">
@@ -276,11 +266,6 @@
                 ${detail.tooEarlyToCheckout ? 'Xác nhận kết thúc ca bằng OTP' : 'Check-out bằng mã OTP'}
               </button>
             </form>
-          </div>
-
-          <div class="rounded-2xl bg-teal-50/70 border border-teal-200/80 p-3.5 text-xs text-teal-900">
-            <i class="fa-solid fa-calendar-check text-teal-600 mr-1"></i>
-            Sau khi Check-out thành công, ca làm chuyển sang <strong>Hoàn thành</strong> và lịch của bạn được giải phóng ngay để nhận đơn mới.
           </div>
         </section>
       </div>
@@ -307,9 +292,7 @@
       radiusMeters: EVV_RADIUS_M,
       gpsWindowReady: GPS_CHECKOUT_READY,
       actionLabel: 'Check-out',
-      lockedHintHtml: TOO_EARLY_CHECKOUT
-        ? 'Vì mới chăm sóc dưới ' + MIN_SHIFT_MINUTES + ' phút, nút Check-out GPS tự động tạm khóa — vui lòng nhập mã EVV OTP 6 số của khách hàng.'
-        : '',
+      lockedHintHtml: '',
       unsupportedHint: 'Hãy sử dụng mã EVV OTP 6 số ở cột bên cạnh.',
       outOfRangeHint: 'Nếu GPS bị lệch hoặc ở trong nhà, hãy nhập <strong>mã EVV OTP 6 số</strong> từ Lịch hẹn của khách hàng.',
       gpsErrorHint: 'Bạn vẫn có thể hoàn tất Check-out bằng mã EVV OTP 6 số ở cột bên cạnh.'
@@ -320,8 +303,8 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      evvController.initMap();
       refreshGps();
+      evvController.initMap();
     });
   </script>
 

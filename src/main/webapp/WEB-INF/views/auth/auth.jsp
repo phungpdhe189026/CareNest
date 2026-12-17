@@ -51,11 +51,11 @@
           </div>
           <div class="flex items-center gap-2.5">
             <i class="fa-solid fa-circle-check text-teal-200"></i>
-            <span>Tự động ghép điều dưỡng quen &amp; kiểm tra hiện diện EVV</span>
+            <span>Điều dưỡng tận tâm, theo dõi lịch hẹn minh bạch</span>
           </div>
           <div class="flex items-center gap-2.5">
             <i class="fa-solid fa-circle-check text-teal-200"></i>
-            <span>Thanh toán linh hoạt Pay Now / Family Pay / Pay Later</span>
+            <span>Hỗ trợ thanh toán linh hoạt, gia đình đặt hộ dễ dàng</span>
           </div>
         </div>
       </div>
@@ -71,10 +71,6 @@
           <a href="${pageContext.request.contextPath}/register"
              class="px-4 py-2 rounded-xl text-sm font-semibold transition ${authMode == 'register' ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}">
             Đăng ký
-          </a>
-          <a href="${pageContext.request.contextPath}/forgot-password"
-             class="px-4 py-2 rounded-xl text-sm font-semibold transition ${(authMode == 'forgot' or authMode == 'verify-otp' or authMode == 'reset') ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}">
-            Quên mật khẩu
           </a>
         </div>
 
@@ -107,7 +103,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 class="text-xl font-bold text-slate-900">Đăng nhập tài khoản</h2>
-                <p class="text-xs text-slate-500">Hỗ trợ SĐT hoặc Email. Nếu khó nhớ mật khẩu, hãy chọn đăng nhập OTP.</p>
+                <p class="text-xs text-slate-500">Hỗ trợ đăng nhập bằng số điện thoại hoặc Email.</p>
               </div>
             </div>
 
@@ -155,7 +151,6 @@
               <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition shadow-sm">
                 Đăng nhập
               </button>
-              <p class="text-center text-xs text-slate-500">Chưa có tài khoản? <a href="${pageContext.request.contextPath}/register" class="text-brand-700 font-semibold hover:underline">Đăng ký</a></p>
             </form>
           </div>
         </c:if>
@@ -183,7 +178,7 @@
                 <label for="otpIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại (SMS) hoặc Email (Gmail)</label>
                 <input id="otpIdentifier" name="identifier" type="text" required autofocus
                        value="<c:out value='${requestScope.prefillIdentifier}' />"
-                       placeholder="VD: 0901000005 hoặc elderly@antamcare.vn"
+                       placeholder="VD: 09xxxxxxxx hoặc email@gmail.com"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-brand-600" />
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition shadow-sm">
@@ -261,14 +256,14 @@
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label for="regPhone" class="block text-sm font-semibold text-slate-700 mb-1">Số điện thoại (Bắt buộc)</label>
+                  <label for="regPhone" class="block text-sm font-semibold text-slate-700 mb-1">Số điện thoại</label>
                   <input id="regPhone" name="phone" type="tel" required
                          value="<c:out value='${requestScope.prefillPhone}' />"
                          placeholder="09xxxxxxxx"
                          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />
                 </div>
                 <div>
-                  <label for="regEmail" class="block text-sm font-semibold text-slate-700 mb-1">Email (Bắt buộc)</label>
+                  <label for="regEmail" class="block text-sm font-semibold text-slate-700 mb-1">Email</label>
                   <input id="regEmail" name="email" type="email" required
                          value="<c:out value='${requestScope.prefillEmail}' />"
                          placeholder="email@gmail.com"
@@ -302,7 +297,6 @@
               <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition shadow-sm">
                 Tạo tài khoản ngay
               </button>
-              <p class="text-center text-xs text-slate-500">Đã có tài khoản? <a href="${pageContext.request.contextPath}/login" class="text-brand-700 font-semibold hover:underline">Đăng nhập</a></p>
             </form>
           </div>
         </c:if>
@@ -317,15 +311,12 @@
                 <label for="forgotIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại (SMS) hoặc Email (Gmail)</label>
                 <input id="forgotIdentifier" name="identifier" type="text" required autofocus
                        value="<c:out value='${requestScope.prefillIdentifier}' />"
-                       placeholder="VD: 0901000005 hoặc elderly@antamcare.vn"
+                       placeholder="VD: 09xxxxxxxx hoặc email@gmail.com"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-brand-600" />
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base transition shadow-sm">
                 Gửi mã OTP xác thực
               </button>
-              <p class="text-center text-xs text-slate-500">
-                <a href="${pageContext.request.contextPath}/login" class="text-brand-700 font-semibold hover:underline">Quay lại đăng nhập</a>
-              </p>
             </form>
           </div>
         </c:if>

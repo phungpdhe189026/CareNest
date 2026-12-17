@@ -20,9 +20,6 @@
         <h1 class="text-2xl font-extrabold text-slate-900">
           Check-in GPS &amp; Xác minh EVV <span class="text-brand-600">#<c:out value="${detail.bookingCode}" /></span>
         </h1>
-        <p class="text-sm text-slate-500 mt-0.5">
-          Hệ thống xác minh bạn đang ở gần địa điểm chăm sóc (&le; ${detail.evvRadiusMeters} m) hoặc qua mã EVV OTP 6 số từ khách hàng.
-        </p>
       </div>
     </div>
 
@@ -49,7 +46,7 @@
       <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800 flex flex-wrap items-center justify-between gap-3">
         <div>
           <i class="fa-solid fa-circle-check mr-1.5"></i>
-          Ca làm việc này đã Check-in (trạng thái: <strong>${detail.bookingStatus}</strong>).
+          Ca làm việc này đã được Check-in.
         </div>
         <a href="${pageContext.request.contextPath}/caregiver/shifts"
            class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
@@ -92,7 +89,7 @@
     <c:if test="${!detail.checkedInAlready && detail.bookingStatus != 'CONFIRMED' && detail.bookingStatus != 'CHECKIN_PENDING_OVERRIDE'}">
       <div class="rounded-2xl bg-slate-100 border border-slate-300 px-4 py-3 text-sm font-medium text-slate-700">
         <i class="fa-solid fa-circle-info mr-1.5"></i>
-        Ca làm việc đang ở trạng thái <strong>${detail.bookingStatus}</strong> nên không thể Check-in.
+        Ca làm việc này hiện chưa ở trạng thái cho phép Check-in.
       </div>
     </c:if>
 
@@ -103,10 +100,6 @@
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2.5 py-1 rounded-full text-xs font-bold ${detail.bookingMode == 'INSTANT' ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700'}">
               ${detail.bookingMode == 'INSTANT' ? 'Đặt ngay' : 'Đặt trước'}
-            </span>
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${detail.laborContract ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
-              <i class="fa-solid ${detail.laborContract ? 'fa-id-card-clip' : 'fa-user-tag'} mr-1"></i>
-              ${detail.laborContract ? 'Hợp đồng lao động' : 'Hợp đồng cộng tác viên'}
             </span>
           </div>
           <h2 class="text-lg font-extrabold text-slate-900 mt-2"><c:out value="${detail.serviceName}" /></h2>
@@ -136,9 +129,6 @@
             <i class="fa-solid fa-location-dot text-rose-500 mr-1"></i>
             <c:out value="${detail.pickupAddress}" />
           </div>
-          <div class="text-[11px] font-mono text-slate-500 mt-1">
-            Tọa độ điểm hẹn: ${detail.pickupLat}, ${detail.pickupLng}
-          </div>
         </div>
       </div>
 
@@ -151,18 +141,18 @@
           <c:choose>
             <c:when test="${detail.canViewHealthProfile}">
               <p class="text-xs text-sky-900/90">
-                Bạn thuộc nhóm <strong>Hợp đồng lao động chính thức</strong> — được phép xem đầy đủ hồ sơ bệnh án người bệnh trong ca này.
+                Được phép xem theo quyền <strong>Hợp đồng lao động</strong> trong ca này.
               </p>
             </c:when>
             <c:when test="${!detail.laborContract}">
               <p class="text-xs text-slate-600">
                 <i class="fa-solid fa-lock text-amber-600 mr-1"></i>
-                Tài khoản hiện tại thuộc <strong>Hợp đồng cộng tác viên</strong> nên <strong>không được phép xem hồ sơ bệnh án</strong>. Chỉ điều dưỡng Hợp đồng lao động chính thức mới có quyền xem thông tin y tế chi tiết.
+                Tài khoản <strong>Hợp đồng cộng tác viên</strong> không có quyền xem thông tin y tế chi tiết.
               </p>
             </c:when>
             <c:otherwise>
               <p class="text-xs text-slate-600">
-                Hồ sơ bệnh án chỉ mở trong giai đoạn ca làm đang chờ hoặc đang thực hiện chăm sóc.
+                Chỉ mở xem khi ca đang chờ hoặc đang thực hiện chăm sóc.
               </p>
             </c:otherwise>
           </c:choose>
@@ -249,7 +239,7 @@
               <i class="fa-solid fa-key text-brand-600 mr-1.5"></i> 2. Nhập mã EVV OTP hoặc Xác nhận từ xa
             </h2>
             <p class="text-xs text-slate-500 mt-1">
-              ${detail.earlyCheckin ? 'Bắt buộc dùng 1 trong 2 cách có sự xác nhận của khách khi Check-in sớm (&gt; 30 phút trước giờ hẹn).' : 'Dùng khi đang ở trong nhà sóng GPS yếu hoặc thiết bị chưa mở định vị.'}
+              ${detail.earlyCheckin ? 'Cần có sự xác nhận của khách hàng khi Check-in sớm.' : 'Dùng khi GPS trong nhà yếu hoặc thiết bị chưa mở định vị.'}
             </p>
           </div>
 
@@ -317,11 +307,9 @@
       radiusMeters: EVV_RADIUS_M,
       gpsWindowReady: GPS_WINDOW_READY,
       actionLabel: 'Check-in',
-      lockedHintHtml: EARLY_CHECKIN
-        ? 'Vì đang Check-in sớm (&gt; 30 phút trước giờ hẹn), nút Check-in GPS tự động tạm khóa — vui lòng dùng mã EVV OTP hoặc gửi yêu cầu khách duyệt.'
-        : '',
+      lockedHintHtml: '',
       unsupportedHint: 'Hãy sử dụng mã EVV OTP 6 số hoặc yêu cầu xác nhận từ xa ở cột bên cạnh.',
-      outOfRangeHint: 'Nếu đang dùng máy tính ở nhà để test hoặc GPS bị lệch, hãy nhập <strong>mã EVV OTP 6 số</strong> hoặc gửi yêu cầu xác nhận từ xa.',
+      outOfRangeHint: 'Nếu GPS bị lệch, hãy nhập <strong>mã EVV OTP 6 số</strong> hoặc gửi yêu cầu xác nhận từ xa.',
       gpsErrorHint: 'Bạn vẫn có thể Check-in bằng mã EVV OTP 6 số hoặc gửi yêu cầu khách xác nhận từ xa.'
     });
 
@@ -330,8 +318,8 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      evvController.initMap();
       refreshGps();
+      evvController.initMap();
     });
   </script>
 
