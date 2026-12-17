@@ -6,11 +6,21 @@ import com.carenest.common.entity.User;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.text.Normalizer;
 
 /** The Manager's Staff tab cannot access accounts outside the Staff role. */
 public class StaffManagementDAO extends ManagedAccountDAO {
     public StaffManagementDAO() {
-        super("role = 'STAFF'");
+        super("role = 'STAFF'", "full_name COLLATE utf8mb4_0900_ai_ci LIKE ? ESCAPE '!'");
+    }
+
+    @Override
+    String nameParameter(String search) {
+        // Keep typed wildcards literal. Allow omitted middle names between search words.
+        String words = Normalizer.normalize(search, Normalizer.Form.NFC)
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_")
+                .replaceAll("(?U)\\s+", "% ");
+        return "%" + words + "%";
     }
 
     public void createStaff(User user) throws SQLException {

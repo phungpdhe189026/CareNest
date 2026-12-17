@@ -14,31 +14,43 @@ import java.util.Map;
 /** Account queries shared by Manager and Admin. Only subclasses define the fixed SQL scope. */
 public abstract class ManagedAccountDAO {
     private static final String STATUS = "CASE WHEN is_blocked = 1 THEN 'BLOCKED' ELSE status END";
-    private static final String FILTER =
-            "(? = '' OR role = ?) AND (? = '' OR LOCATE(?, full_name) > 0 OR LOCATE(?, email) > 0 "
+    private static final String FILTER_TEMPLATE =
+            "(? = '' OR role = ?) AND (? = '' OR %s OR LOCATE(?, email) > 0 "
             + "OR LOCATE(?, phone) > 0 OR CAST(user_id AS CHAR) = ?) "
             + "AND (? = '' OR " + STATUS + " = ?)";
     private final String scope;
     private final String select;
+    private final String filter;
 
     ManagedAccountDAO(String scope) {
+        this(scope, "LOCATE(?, full_name) > 0");
+    }
+
+    ManagedAccountDAO(String scope, String namePredicate) {
         this.scope = scope;
+        this.filter = FILTER_TEMPLATE.formatted(namePredicate);
         // Never include passwords or OTPs in a management view.
         this.select = "SELECT user_id, full_name, phone, email, role, status, is_blocked, created_at "
                 + "FROM Users WHERE " + scope;
     }
 
-    private static void bindFilter(PreparedStatement ps, String role, String search, String status)
+    String nameParameter(String search) {
+        return search;
+    }
+
+    private void bindFilter(PreparedStatement ps, String role, String search, String status)
             throws SQLException {
         ps.setString(1, role);
         ps.setString(2, role);
-        for (int i = 3; i <= 7; i++) ps.setString(i, search);
+        ps.setString(3, search);
+        ps.setString(4, nameParameter(search));
+        for (int i = 5; i <= 7; i++) ps.setString(i, search);
         ps.setString(8, status);
         ps.setString(9, status);
     }
 
     public Map<String, Long> getCounts(String role, String search, String status) throws SQLException {
-        String sql = "SELECT COUNT(*) AS total, COUNT(CASE WHEN " + FILTER + " THEN 1 END) AS matched, "
+        String sql = "SELECT COUNT(*) AS total, COUNT(CASE WHEN " + filter + " THEN 1 END) AS matched, "
                 + "COUNT(CASE WHEN " + STATUS + " = 'ACTIVE' THEN 1 END) AS active, "
                 + "COUNT(CASE WHEN " + STATUS + " = 'INACTIVE' THEN 1 END) AS inactive, "
                 + "COUNT(CASE WHEN " + STATUS + " = 'BLOCKED' THEN 1 END) AS blocked "
@@ -56,7 +68,7 @@ public abstract class ManagedAccountDAO {
 
     public List<User> findAccounts(String role, String search, String status, Pagination pagination)
             throws SQLException {
-        String sql = select + " AND " + FILTER + " ORDER BY user_id DESC LIMIT ? OFFSET ?";
+        String sql = select + " AND " + filter + " ORDER BY user_id DESC LIMIT ? OFFSET ?";
         List<User> users = new ArrayList<>();
         try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             bindFilter(ps, role, search, status);
