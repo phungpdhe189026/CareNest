@@ -22,6 +22,7 @@ public class CheckoutDetailDTO {
     private Timestamp endTime;
     private Timestamp checkinTime;
     private String checkinMethod;
+    private String earlyCheckinReason;
     private Timestamp checkoutTime;
     private String pickupAddress;
     private double pickupLat;
@@ -128,6 +129,14 @@ public class CheckoutDetailDTO {
 
     public void setCheckinMethod(String checkinMethod) {
         this.checkinMethod = checkinMethod;
+    }
+
+    public String getEarlyCheckinReason() {
+        return earlyCheckinReason;
+    }
+
+    public void setEarlyCheckinReason(String earlyCheckinReason) {
+        this.earlyCheckinReason = earlyCheckinReason;
     }
 
     public Timestamp getCheckoutTime() {
@@ -317,12 +326,11 @@ public class CheckoutDetailDTO {
     }
 
     public boolean isTooEarlyToCheckout() {
-        long elapsed = getElapsedMinutes();
-        return elapsed >= 0 && elapsed < minShiftMinutes;
+        return false;
     }
 
     public boolean isGpsCheckoutReady() {
-        return isReadyToCheckout() && !isTooEarlyToCheckout();
+        return isReadyToCheckout();
     }
 
     public boolean isOtpCheckoutReady() {

@@ -29,19 +29,6 @@
       </div>
     </c:if>
 
-    <c:if test="${param.pending == '1' || detail.pendingOverride}">
-      <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-medium text-amber-900 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <i class="fa-solid fa-clock mr-1.5"></i>
-          Đã gửi yêu cầu xác nhận từ xa. Hãy nhờ khách hàng bấm <strong>"Xác nhận Điều dưỡng đã đến"</strong> trên trang Lịch hẹn (hoặc đọc mã EVV OTP 6 số cho bạn nhập bên dưới).
-        </div>
-        <a href="${pageContext.request.contextPath}/caregiver/checkin?bookingId=${detail.bookingId}"
-           class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shrink-0">
-          <i class="fa-solid fa-rotate mr-1"></i> Kiểm tra lại
-        </a>
-      </div>
-    </c:if>
-
     <c:if test="${detail.checkedInAlready}">
       <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -68,14 +55,13 @@
           <i class="fa-regular fa-hourglass-half mr-1.5"></i>
           Hiện còn sớm <strong>${detail.earlyMinutes} phút</strong> so với giờ hẹn
           (<fmt:formatDate value="${detail.startTime}" pattern="dd/MM/yyyy  HH:mm" />).
-          Nút <strong>Check-in GPS tự động (&le; ${detail.evvRadiusMeters} m)</strong> chỉ mở trong vòng <strong>${detail.leadWindowMinutes} phút</strong> trước giờ hẹn để tránh tự ý check-in một phía.
+          Hệ thống vẫn cho phép Check-in, bạn cần nhập <strong>lý do Check-in sớm</strong> bên dưới.
         </div>
-        <p class="text-xs text-amber-800">
-          Nếu bạn đã liên hệ và được khách hàng đồng ý làm sớm, hãy dùng <strong>Mã EVV OTP 6 số</strong> do khách cung cấp hoặc gửi <strong>Yêu cầu khách xác nhận từ xa</strong> ở cột bên phải.
-          <c:if test="${detail.crossDayEarlyCheckin}">
-            <strong>Lưu ý:</strong> Ca này thuộc lịch ngày khác — khi khách đồng ý Check-in sớm, hệ thống sẽ tự cập nhật giờ ca sang bắt đầu ngay bây giờ.
-          </c:if>
-        </p>
+        <c:if test="${detail.crossDayEarlyCheckin}">
+          <p class="text-xs text-amber-800">
+            <strong>Lưu ý:</strong> Ca này thuộc lịch ngày khác — khi hoàn tất Check-in sớm, hệ thống sẽ tự cập nhật giờ ca sang bắt đầu ngay bây giờ.
+          </p>
+        </c:if>
       </div>
     </c:if>
 
@@ -175,6 +161,37 @@
     </section>
 
     <c:if test="${!detail.checkedInAlready}">
+      <c:if test="${detail.earlyCheckin}">
+        <section class="bg-white rounded-3xl border border-amber-300 p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="sharedEarlyReason" class="text-sm font-extrabold text-slate-900">
+              <i class="fa-solid fa-pen-to-square text-amber-600 mr-1.5"></i> Lý do Check-in sớm <span class="text-rose-600">*</span>
+            </label>
+            <span class="text-xs text-slate-500">Hiển thị minh bạch cho khách hàng trên Lịch hẹn</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="pickEarlyReason('Đã gọi trao đổi và khách đồng ý đến sớm')"
+                    class="px-3 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-semibold text-amber-900 transition">
+              Đã trao đổi, khách đồng ý đến sớm
+            </button>
+            <button type="button" onclick="pickEarlyReason('Khách hàng / người nhà nhờ đến hỗ trợ sớm')"
+                    class="px-3 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-semibold text-amber-900 transition">
+              Khách nhờ đến hỗ trợ sớm
+            </button>
+            <button type="button" onclick="pickEarlyReason('Điều chỉnh thời gian theo thỏa thuận hai bên')"
+                    class="px-3 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-semibold text-amber-900 transition">
+              Thỏa thuận đổi giờ với khách
+            </button>
+          </div>
+          <textarea id="sharedEarlyReason" rows="2" maxlength="255"
+                    placeholder="Nhập lý do Check-in sớm (tối thiểu 5 ký tự)..."
+                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500"><c:out value="${earlyReasonValue}" /></textarea>
+          <p id="earlyReasonError" class="hidden text-xs font-semibold text-rose-600">
+            Vui lòng nhập lý do Check-in sớm (tối thiểu 5 ký tự) trước khi xác nhận.
+          </p>
+        </section>
+      </c:if>
+
       <div class="grid lg:grid-cols-2 gap-6">
         <!-- Phương án 1: Check-in bằng GPS -->
         <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between space-y-4">
@@ -213,17 +230,13 @@
             </div>
           </div>
 
-          <form id="gpsCheckinForm" action="${pageContext.request.contextPath}/caregiver/checkin" method="POST" class="space-y-3">
+          <form id="gpsCheckinForm" action="${pageContext.request.contextPath}/caregiver/checkin" method="POST"
+                onsubmit="return prepareCheckinSubmit(this)" class="space-y-3">
             <input type="hidden" name="bookingId" value="${detail.bookingId}" />
             <input type="hidden" name="mode" value="gps" />
             <input type="hidden" id="gpsLat" name="lat" />
             <input type="hidden" id="gpsLng" name="lng" />
-
-            <c:if test="${detail.earlyCheckin}">
-              <div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-semibold text-amber-800">
-                <i class="fa-solid fa-lock mr-1"></i> Tạm khóa Check-in GPS tự động vì còn sớm &gt; ${detail.leadWindowMinutes} phút trước giờ hẹn.
-              </div>
-            </c:if>
+            <input type="hidden" name="earlyReason" class="early-reason-hidden" />
 
             <button id="gpsSubmitBtn" type="submit" disabled
                     class="w-full px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
@@ -232,57 +245,45 @@
           </form>
         </section>
 
-        <!-- Phương án 2: Dự phòng EVV OTP 6 số & Xác nhận từ xa -->
-        <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
-          <div>
-            <h2 class="text-base font-extrabold text-slate-900">
-              <i class="fa-solid fa-key text-brand-600 mr-1.5"></i> 2. Nhập mã EVV OTP hoặc Xác nhận từ xa
-            </h2>
-            <p class="text-xs text-slate-500 mt-1">
-              ${detail.earlyCheckin ? 'Cần có sự xác nhận của khách hàng khi Check-in sớm.' : 'Dùng khi GPS trong nhà yếu hoặc thiết bị chưa mở định vị.'}
-            </p>
-          </div>
-
-          <form action="${pageContext.request.contextPath}/caregiver/checkin" method="POST" class="space-y-3 border-b border-slate-100 pb-5">
-            <input type="hidden" name="bookingId" value="${detail.bookingId}" />
-            <input type="hidden" name="mode" value="otp" />
-            <input type="hidden" class="shared-lat" name="lat" />
-            <input type="hidden" class="shared-lng" name="lng" />
-
+        <!-- Phương án 2: Dự phòng EVV OTP 6 số -->
+        <section class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
             <div>
-              <label for="evvOtpInput" class="block text-xs font-bold text-slate-700 mb-1">
-                Mã EVV OTP 6 số (xem trên màn Lịch hẹn của khách)
-              </label>
-              <input id="evvOtpInput" type="text" name="evvOtp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required
-                     placeholder="Nhập 6 chữ số OTP..."
-                     ${detail.customerVerifiedCheckinReady ? '' : 'disabled'}
-                     class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono tracking-widest focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:bg-slate-100" />
+              <h2 class="text-base font-extrabold text-slate-900">
+                <i class="fa-solid fa-key text-brand-600 mr-1.5"></i> 2. Dự phòng bằng mã EVV OTP
+              </h2>
+              <p class="text-xs text-slate-500 mt-1">
+                Dùng khi GPS trong nhà bị lệch vượt ${detail.evvRadiusMeters} m hoặc thiết bị chưa mở định vị.
+              </p>
             </div>
-            <button type="submit" ${detail.customerVerifiedCheckinReady ? '' : 'disabled'}
-                    class="w-full px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold transition flex items-center justify-center gap-2">
-              <i class="fa-solid fa-shield-check"></i> ${detail.earlyCheckin ? 'Check-in sớm bằng mã OTP' : 'Check-in bằng mã OTP'}
-            </button>
-          </form>
 
-          <form action="${pageContext.request.contextPath}/caregiver/checkin" method="POST" class="space-y-2.5">
-            <input type="hidden" name="bookingId" value="${detail.bookingId}" />
-            <input type="hidden" name="mode" value="remote_request" />
-            <input type="hidden" class="shared-lat" name="lat" />
-            <input type="hidden" class="shared-lng" name="lng" />
+            <form action="${pageContext.request.contextPath}/caregiver/checkin" method="POST"
+                  onsubmit="return prepareCheckinSubmit(this)" class="space-y-3">
+              <input type="hidden" name="bookingId" value="${detail.bookingId}" />
+              <input type="hidden" name="mode" value="otp" />
+              <input type="hidden" class="shared-lat" name="lat" />
+              <input type="hidden" class="shared-lng" name="lng" />
+              <input type="hidden" name="earlyReason" class="early-reason-hidden" />
 
-            <p class="text-xs text-slate-600">
-              ${detail.earlyCheckin ? 'Hoặc gửi yêu cầu để Người cao tuổi / Người nhà bấm xác nhận đồng ý cho Check-in sớm:' : 'Hoặc gửi thông báo để Người cao tuổi / Người nhà bấm xác nhận từ xa:'}
-            </p>
-            <button type="submit" ${detail.customerVerifiedCheckinReady && !detail.pendingOverride ? '' : 'disabled'}
-                    class="w-full px-4 py-2.5 rounded-xl border border-amber-400 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 disabled:cursor-not-allowed text-amber-900 text-xs font-bold transition flex items-center justify-center gap-2">
-              <i class="fa-solid fa-user-check"></i>
-              <c:choose>
-                <c:when test="${detail.pendingOverride}">Đã gửi yêu cầu — Chờ khách duyệt</c:when>
-                <c:when test="${detail.earlyCheckin}">Gửi yêu cầu xin Check-in sớm (trước ${detail.earlyMinutes} phút)</c:when>
-                <c:otherwise>Gửi yêu cầu khách xác nhận từ xa</c:otherwise>
-              </c:choose>
-            </button>
-          </form>
+              <div>
+                <label for="evvOtpInput" class="block text-xs font-bold text-slate-700 mb-1">
+                  Mã EVV OTP 6 số (xem trên màn Lịch hẹn của khách)
+                </label>
+                <input id="evvOtpInput" type="text" name="evvOtp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required
+                       placeholder="Nhập 6 chữ số OTP..."
+                       ${detail.customerVerifiedCheckinReady ? '' : 'disabled'}
+                       class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono tracking-widest focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:bg-slate-100" />
+              </div>
+              <button type="submit" ${detail.customerVerifiedCheckinReady ? '' : 'disabled'}
+                      class="w-full px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-shield-check"></i> Check-in bằng mã OTP
+              </button>
+            </form>
+          </div>
+          <p class="text-xs text-slate-500">
+            <i class="fa-solid fa-circle-info text-brand-600 mr-1"></i>
+            Thông thường bạn chỉ cần dùng Check-in GPS ở cột bên trái; mã OTP chỉ cần khi thiết bị bị lệch GPS.
+          </p>
         </section>
       </div>
     </c:if>
@@ -308,10 +309,39 @@
       gpsWindowReady: GPS_WINDOW_READY,
       actionLabel: 'Check-in',
       lockedHintHtml: '',
-      unsupportedHint: 'Hãy sử dụng mã EVV OTP 6 số hoặc yêu cầu xác nhận từ xa ở cột bên cạnh.',
-      outOfRangeHint: 'Nếu GPS bị lệch, hãy nhập <strong>mã EVV OTP 6 số</strong> hoặc gửi yêu cầu xác nhận từ xa.',
-      gpsErrorHint: 'Bạn vẫn có thể Check-in bằng mã EVV OTP 6 số hoặc gửi yêu cầu khách xác nhận từ xa.'
+      unsupportedHint: 'Hãy sử dụng mã EVV OTP 6 số ở cột bên cạnh.',
+      outOfRangeHint: 'Nếu GPS bị lệch, hãy nhập <strong>mã EVV OTP 6 số</strong> ở cột bên cạnh.',
+      gpsErrorHint: 'Bạn vẫn có thể Check-in bằng mã EVV OTP 6 số ở cột bên cạnh.'
     });
+
+    function pickEarlyReason(text) {
+      const box = document.getElementById('sharedEarlyReason');
+      const err = document.getElementById('earlyReasonError');
+      if (box) {
+        box.value = text;
+        box.focus();
+      }
+      if (err) err.classList.add('hidden');
+    }
+
+    function prepareCheckinSubmit(form) {
+      if (!EARLY_CHECKIN) return true;
+      const box = document.getElementById('sharedEarlyReason');
+      const err = document.getElementById('earlyReasonError');
+      const val = box ? box.value.trim() : '';
+      if (val.length < 5) {
+        if (err) err.classList.remove('hidden');
+        if (box) {
+          box.focus();
+          box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return false;
+      }
+      if (err) err.classList.add('hidden');
+      const hidden = form.querySelector('.early-reason-hidden');
+      if (hidden) hidden.value = val;
+      return true;
+    }
 
     function refreshGps() {
       evvController.refreshGps();

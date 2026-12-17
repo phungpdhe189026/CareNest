@@ -205,7 +205,7 @@
             <label class="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 cursor-pointer hover:border-brand-400">
               <input type="radio" name="paymentMethod" value="PAY_NOW" class="text-brand-600 focus:ring-brand-500" />
               <div>
-                <div class="text-sm font-semibold text-slate-900">Thanh toán trước (VNPAY, hạn 15 phút)</div>
+                <div class="text-sm font-semibold text-slate-900">Thanh toán trước (VNPAY)</div>
                 <div class="text-xs text-slate-500">Nếu hủy đơn hoặc hết giờ quét, hệ thống đánh dấu hoàn tiền ngoài</div>
               </div>
             </label>

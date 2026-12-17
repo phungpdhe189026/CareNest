@@ -34,7 +34,7 @@ public class CheckoutDAO {
     public CheckoutDetailDTO findCheckoutDetail(int bookingId, int caregiverId) throws SQLException {
         String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, "
                 + "b.payment_method, b.payment_status, (b.total_amount + COALESCE(b.points_discount, 0)) AS total_amount, "
-                + "b.start_time, b.end_time, b.checkin_time, b.checkin_method, b.checkout_time, "
+                + "b.start_time, b.end_time, b.checkin_time, b.checkin_method, b.early_checkin_reason, b.checkout_time, "
                 + "b.pickup_address, b.pickup_lat, b.pickup_lng, b.evv_otp, "
                 + "s.service_name, r.full_name AS recipient_name, r.home_phone AS recipient_phone, "
                 + "u.full_name AS customer_name, u.phone AS customer_phone, "
@@ -66,12 +66,6 @@ public class CheckoutDAO {
             dto.setCommissionPct(commissionPct);
             if (dto.getTotalAmount() != null) {
                 dto.setEstimatedPayout(computePayout(dto.getTotalAmount(), commissionPct));
-            }
-            if (dto.isReadyToCheckout() && (dto.getEvvOtp() == null || dto.getEvvOtp().isBlank())) {
-                String otp = CheckinDAO.ensureEvvOtp(conn, bookingId);
-                if (otp != null) {
-                    dto.setEvvOtp(otp);
-                }
             }
             return dto;
         }
@@ -136,13 +130,6 @@ public class CheckoutDAO {
                 }
 
                 LocalDateTime now = LocalDateTime.now();
-                if (!otpVerified && checkinTs != null) {
-                    long elapsedMin = Duration.between(checkinTs.toLocalDateTime(), now).toMinutes();
-                    if (elapsedMin < minShiftMinutes) {
-                        conn.rollback();
-                        return false;
-                    }
-                }
 
                 int commissionPct = CheckinDAO.readRuleInt(conn, "CAREGIVER_COMMISSION_PCT", DEFAULT_COMMISSION_PCT);
                 BigDecimal payout = computePayout(totalAmount, commissionPct);
@@ -226,6 +213,7 @@ public class CheckoutDAO {
         d.setEndTime(rs.getTimestamp("end_time"));
         d.setCheckinTime(rs.getTimestamp("checkin_time"));
         d.setCheckinMethod(rs.getString("checkin_method"));
+        d.setEarlyCheckinReason(rs.getString("early_checkin_reason"));
         d.setCheckoutTime(rs.getTimestamp("checkout_time"));
         d.setPickupAddress(rs.getString("pickup_address"));
         d.setPickupLat(rs.getDouble("pickup_lat"));

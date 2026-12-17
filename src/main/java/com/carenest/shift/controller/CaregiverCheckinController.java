@@ -62,10 +62,11 @@ public class CaregiverCheckinController extends HttpServlet {
         Double lat = GeoUtil.parseCoordinate(request.getParameter("lat"));
         Double lng = GeoUtil.parseCoordinate(request.getParameter("lng"));
         String evvOtp = request.getParameter("evvOtp");
+        String earlyReason = request.getParameter("earlyReason");
 
         try {
             CheckinResult result = checkinService.processCaregiverCheckin(
-                    bookingId, user.getUserId(), mode, lat, lng, evvOtp);
+                    bookingId, user.getUserId(), mode, lat, lng, evvOtp, earlyReason);
 
             if (result.outcome() == CheckinResult.Outcome.COMPLETED) {
                 HttpSession session = request.getSession(true);
@@ -79,6 +80,7 @@ public class CaregiverCheckinController extends HttpServlet {
                 return;
             }
 
+            request.setAttribute("earlyReasonValue", earlyReason);
             request.setAttribute("checkinError", result.message());
             forwardDetailView(request, response, bookingId, user.getUserId());
         } catch (SQLException e) {

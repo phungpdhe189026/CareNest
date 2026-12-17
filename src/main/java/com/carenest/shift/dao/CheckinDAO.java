@@ -45,6 +45,7 @@ public class CheckinDAO {
         String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, "
                 + "b.start_time, b.end_time, b.pickup_address, b.pickup_lat, b.pickup_lng, "
                 + "b.evv_otp, b.checkin_method, b.checkin_time, b.checkin_lat, b.checkin_lng, "
+                + "b.early_checkin_reason, "
                 + "s.service_name, r.full_name AS recipient_name, r.home_phone AS recipient_phone, "
                 + "u.full_name AS customer_name, u.phone AS customer_phone, "
                 + "c.contract_type "
@@ -129,18 +130,25 @@ public class CheckinDAO {
      */
     public boolean completeCheckin(int bookingId, int caregiverId, String checkinMethod,
                                    Double lat, Double lng) throws SQLException {
-        return completeCheckin(bookingId, caregiverId, checkinMethod, lat, lng, DEFAULT_LEAD_WINDOW_MINUTES);
+        return completeCheckin(bookingId, caregiverId, checkinMethod, lat, lng, DEFAULT_LEAD_WINDOW_MINUTES, null);
+    }
+
+    public boolean completeCheckin(int bookingId, int caregiverId, String checkinMethod,
+                                   Double lat, Double lng, int leadWindowMinutes) throws SQLException {
+        return completeCheckin(bookingId, caregiverId, checkinMethod, lat, lng, leadWindowMinutes, null);
     }
 
     /**
      * Transitions an assigned shift into {@code IN_PROGRESS} after EVV verification,
-     * blocking GPS auto check-in before the lead window and preventing early-check-in schedule overlaps.
+     * allowing early check-in when an {@code earlyReason} is recorded and preventing early schedule overlaps.
      */
     public boolean completeCheckin(int bookingId, int caregiverId, String checkinMethod,
-                                   Double lat, Double lng, int leadWindowMinutes) throws SQLException {
+                                   Double lat, Double lng, int leadWindowMinutes, String earlyReason) throws SQLException {
         String lockCaregiverSql = "SELECT caregiver_id FROM Caregivers WHERE caregiver_id = ? FOR UPDATE";
-        String lockBookingSql = "SELECT booking_status, start_time, end_time FROM Bookings "
-                + "WHERE booking_id = ? AND caregiver_id = ? FOR UPDATE";
+        String lockBookingSql = "SELECT b.booking_code, b.booking_status, b.start_time, b.end_time, "
+                + "b.creator_user_id, b.payer_user_id, r.elderly_user_id, r.guardian_user_id "
+                + "FROM Bookings b LEFT JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
+                + "WHERE b.booking_id = ? AND b.caregiver_id = ? FOR UPDATE";
         try (Connection conn = DbContext.getConnection()) {
             conn.setAutoCommit(false);
             try {
@@ -152,17 +160,24 @@ public class CheckinDAO {
                     conn.rollback();
                     return false;
                 }
+                String bookingCode = null;
                 String status = null;
                 Timestamp startTs = null;
                 Timestamp endTs = null;
+                java.util.Set<Integer> notifyUsers = new java.util.LinkedHashSet<>();
                 try (PreparedStatement psBook = conn.prepareStatement(lockBookingSql)) {
                     psBook.setInt(1, bookingId);
                     psBook.setInt(2, caregiverId);
                     try (ResultSet rs = psBook.executeQuery()) {
                         if (rs.next()) {
+                            bookingCode = rs.getString("booking_code");
                             status = rs.getString("booking_status");
                             startTs = rs.getTimestamp("start_time");
                             endTs = rs.getTimestamp("end_time");
+                            addOptionalInt(notifyUsers, rs, "creator_user_id");
+                            addOptionalInt(notifyUsers, rs, "payer_user_id");
+                            addOptionalInt(notifyUsers, rs, "elderly_user_id");
+                            addOptionalInt(notifyUsers, rs, "guardian_user_id");
                         }
                     }
                 }
@@ -171,14 +186,26 @@ public class CheckinDAO {
                     return false;
                 }
                 int bufferMin = readRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN);
+                LocalDateTime now = LocalDateTime.now();
                 EarlyCheckState early = inspectEarlyCheckState(
-                        conn, caregiverId, bookingId, startTs, endTs, LocalDateTime.now(), leadWindowMinutes, bufferMin);
-                if ((early.early() && "GPS_AUTO_OVERRIDE".equals(checkinMethod)) || early.scheduleOverlap()) {
+                        conn, caregiverId, bookingId, startTs, endTs, now, leadWindowMinutes, bufferMin);
+                String trimmedReason = earlyReason != null ? earlyReason.trim() : "";
+                if (trimmedReason.length() > 255) {
+                    trimmedReason = trimmedReason.substring(0, 255);
+                }
+                if (early.scheduleOverlap() || (early.early() && trimmedReason.isEmpty())) {
                     conn.rollback();
                     return false;
                 }
+                String reasonToStore = early.early() ? trimmedReason : null;
                 boolean ok = markBookingInProgress(
-                        conn, bookingId, checkinMethod, lat, lng, CHECKIN_ALLOWED_STATUSES, early);
+                        conn, bookingId, checkinMethod, lat, lng, reasonToStore, CHECKIN_ALLOWED_STATUSES, early);
+                if (ok && bookingCode != null && !notifyUsers.isEmpty()) {
+                    long earlyMin = (early.early() && startTs != null)
+                            ? Math.max(1L, Duration.between(now, startTs.toLocalDateTime()).toMinutes())
+                            : 0L;
+                    insertCheckinNotifications(conn, notifyUsers, bookingId, bookingCode, earlyMin, reasonToStore);
+                }
                 conn.commit();
                 return ok;
             } catch (SQLException ex) {
@@ -335,7 +362,7 @@ public class CheckinDAO {
                     return false;
                 }
                 boolean ok = markBookingInProgress(
-                        conn, bookingId, "REMOTE_APPROVE", null, null, "'CHECKIN_PENDING_OVERRIDE'", early);
+                        conn, bookingId, "REMOTE_APPROVE", null, null, null, "'CHECKIN_PENDING_OVERRIDE'", early);
                 conn.commit();
                 return ok;
             } catch (SQLException ex) {
@@ -440,7 +467,7 @@ public class CheckinDAO {
     }
 
     private boolean markBookingInProgress(Connection conn, int bookingId, String checkinMethod,
-                                          Double lat, Double lng, String allowedStatuses,
+                                          Double lat, Double lng, String earlyReason, String allowedStatuses,
                                           EarlyCheckState earlyState) throws SQLException {
         String rescheduleClause = earlyState.crossDay()
                 ? ", start_time = NOW(), end_time = DATE_ADD(NOW(), INTERVAL ? MINUTE) "
@@ -450,7 +477,8 @@ public class CheckinDAO {
                 + "    checkin_method = ?, "
                 + "    checkin_time = NOW(), "
                 + "    checkin_lat = COALESCE(?, checkin_lat), "
-                + "    checkin_lng = COALESCE(?, checkin_lng)"
+                + "    checkin_lng = COALESCE(?, checkin_lng), "
+                + "    early_checkin_reason = ?"
                 + rescheduleClause
                 + "WHERE booking_id = ? "
                 + "  AND booking_status IN (" + allowedStatuses + ")";
@@ -459,11 +487,48 @@ public class CheckinDAO {
             ps.setString(idx++, checkinMethod);
             setOptionalCoord(ps, idx++, lat);
             setOptionalCoord(ps, idx++, lng);
+            if (earlyReason != null && !earlyReason.isBlank()) {
+                ps.setString(idx++, earlyReason);
+            } else {
+                ps.setNull(idx++, Types.VARCHAR);
+            }
             if (earlyState.crossDay()) {
                 ps.setLong(idx++, earlyState.durationMinutes());
             }
             ps.setInt(idx, bookingId);
             return ps.executeUpdate() > 0;
+        }
+    }
+
+    private void addOptionalInt(java.util.Set<Integer> target, ResultSet rs, String col) throws SQLException {
+        int val = rs.getInt(col);
+        if (!rs.wasNull() && val > 0) {
+            target.add(val);
+        }
+    }
+
+    private void insertCheckinNotifications(Connection conn, java.util.Set<Integer> userIds,
+                                            int bookingId, String bookingCode, long earlyMinutes,
+                                            String earlyReason) throws SQLException {
+        String title = earlyMinutes > 0
+                ? "Điều dưỡng Check-in sớm đơn #" + bookingCode
+                : "Điều dưỡng đã Check-in đơn #" + bookingCode;
+        String message = earlyMinutes > 0
+                ? "Điều dưỡng đã Check-in sớm " + earlyMinutes + " phút. Lý do: " + earlyReason
+                        + ". Nếu chưa thấy điều dưỡng đến, hãy bấm Báo cáo sự cố tại Lịch hẹn."
+                : "Điều dưỡng đã Check-in ca #" + bookingCode
+                        + ". Nếu chưa thấy điều dưỡng đến nơi, hãy bấm Báo cáo sự cố tại Lịch hẹn.";
+        String sql = "INSERT INTO Notifications (user_id, booking_id, noti_type, title, message, action_url) "
+                + "VALUES (?, ?, 'SHIFT_CHECKED_IN', ?, ?, '/customer/appointments')";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int uid : userIds) {
+                ps.setInt(1, uid);
+                ps.setInt(2, bookingId);
+                ps.setString(3, title);
+                ps.setString(4, message);
+                ps.addBatch();
+            }
+            ps.executeBatch();
         }
     }
 
@@ -501,6 +566,7 @@ public class CheckinDAO {
         Object lngObj = rs.getObject("checkin_lng");
         d.setCheckinLat(latObj != null ? ((Number) latObj).doubleValue() : null);
         d.setCheckinLng(lngObj != null ? ((Number) lngObj).doubleValue() : null);
+        d.setEarlyCheckinReason(rs.getString("early_checkin_reason"));
         d.setContractType(rs.getString("contract_type"));
         return d;
     }

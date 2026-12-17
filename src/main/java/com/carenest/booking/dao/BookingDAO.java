@@ -511,7 +511,10 @@ public class BookingDAO {
         String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, b.payment_method, b.payment_status, "
                 + "(b.payment_deadline_at IS NULL OR b.payment_deadline_at > NOW()) AS within_deadline, "
                 + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.total_amount, b.cancel_reason, b.payer_user_id, b.creator_user_id, "
-                + "b.evv_otp, b.checkin_method, b.checkin_time, b.checkout_time, "
+                + "b.evv_otp, b.checkin_method, b.checkin_time, b.early_checkin_reason, b.checkout_time, "
+                + "(SELECT st.status FROM SupportTickets st WHERE st.booking_id = b.booking_id AND st.ticket_type IN ('EVV_MISMATCH','SHIFT_INCIDENT') ORDER BY st.ticket_id DESC LIMIT 1) AS incident_status, "
+                + "(SELECT st.description FROM SupportTickets st WHERE st.booking_id = b.booking_id AND st.ticket_type IN ('EVV_MISMATCH','SHIFT_INCIDENT') ORDER BY st.ticket_id DESC LIMIT 1) AS incident_desc, "
+                + "(SELECT st.staff_reply FROM SupportTickets st WHERE st.booking_id = b.booking_id AND st.ticket_type IN ('EVV_MISMATCH','SHIFT_INCIDENT') ORDER BY st.ticket_id DESC LIMIT 1) AS incident_reply, "
                 + "EXISTS (SELECT 1 FROM PostShiftReports pr WHERE pr.booking_id = b.booking_id) AS has_report, "
                 + "s.service_name, b.caregiver_id, u.full_name AS caregiver_name, u.phone AS caregiver_phone, "
                 + "c.rating_avg AS caregiver_rating, c.gender AS caregiver_gender, c.age AS caregiver_age, "
@@ -558,6 +561,10 @@ public class BookingDAO {
                     Timestamp co = rs.getTimestamp("checkout_time");
                     row.put("checkinMethod", checkinMethod);
                     row.put("checkinMethodDisplay", ShiftTimeUtil.formatCheckinMethod(checkinMethod));
+                    row.put("earlyCheckinReason", rs.getString("early_checkin_reason"));
+                    row.put("incidentStatus", rs.getString("incident_status"));
+                    row.put("incidentDesc", rs.getString("incident_desc"));
+                    row.put("incidentReply", rs.getString("incident_reply"));
                     row.put("checkinTime", ci != null ? ci.toLocalDateTime().toString().replace('T', ' ') : null);
                     row.put("checkoutTime", co != null ? co.toLocalDateTime().toString().replace('T', ' ') : null);
                     row.put("checkinTimeTs", ci);

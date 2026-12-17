@@ -27,6 +27,7 @@ public class CheckinDetailDTO {
     private Timestamp checkinTime;
     private Double checkinLat;
     private Double checkinLng;
+    private String earlyCheckinReason;
     private String contractType;
 
     private int evvRadiusMeters;
@@ -190,6 +191,14 @@ public class CheckinDetailDTO {
         this.checkinLng = checkinLng;
     }
 
+    public String getEarlyCheckinReason() {
+        return earlyCheckinReason;
+    }
+
+    public void setEarlyCheckinReason(String earlyCheckinReason) {
+        this.earlyCheckinReason = earlyCheckinReason;
+    }
+
     public int getEvvRadiusMeters() {
         return evvRadiusMeters;
     }
@@ -277,13 +286,11 @@ public class CheckinDetailDTO {
     public boolean isGpsCheckinReady() {
         return isActivePreCheckinStatus()
                 && !busyWithOtherShift
-                && !tooEarlyToCheckin;
+                && !earlyScheduleConflict;
     }
 
     public boolean isCustomerVerifiedCheckinReady() {
-        return isActivePreCheckinStatus()
-                && !busyWithOtherShift
-                && !earlyScheduleConflict;
+        return isGpsCheckinReady();
     }
 
     public boolean isCheckinWindowReady() {

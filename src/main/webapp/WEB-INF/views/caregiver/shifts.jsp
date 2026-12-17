@@ -270,7 +270,7 @@
                     </span>
                     <c:if test="${s.earlyCheckedInMinutes > 30}">
                       <span class="px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-xs font-bold">
-                        <i class="fa-solid fa-clock-rotate-left mr-1"></i>Check-in sớm ${s.earlyCheckedInMinutes} phút (Khách xác nhận)
+                        <i class="fa-solid fa-clock-rotate-left mr-1"></i>Check-in sớm ${s.earlyCheckedInMinutes} phút
                       </span>
                     </c:if>
                   </div>
@@ -326,6 +326,13 @@
                     </div>
                   </c:if>
 
+                  <c:if test="${not empty s.earlyCheckinReason}">
+                    <div class="rounded-xl bg-sky-50 border border-sky-200 px-3 py-1.5 text-xs text-sky-900">
+                      <i class="fa-solid fa-comment-dots text-sky-600 mr-1"></i>
+                      <strong>Lý do Check-in sớm:</strong> <c:out value="${s.earlyCheckinReason}" />
+                    </div>
+                  </c:if>
+
                   <c:if test="${not empty s.cancelReason}">
                     <div class="rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs text-rose-700">
                       <i class="fa-solid fa-circle-info mr-1"></i> <strong>Lý do hủy:</strong> <c:out value="${s.cancelReason}" />
@@ -377,8 +384,7 @@
                     <c:when test="${s.bookingStatus == 'CONFIRMED' || s.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">
                       <a href="${pageContext.request.contextPath}/caregiver/checkin?bookingId=${s.bookingId}"
                          class="w-full px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-location-crosshairs"></i>
-                        ${s.bookingStatus == 'CHECKIN_PENDING_OVERRIDE' ? 'Check-in (Chờ khách duyệt)' : 'Check-in GPS / OTP'}
+                        <i class="fa-solid fa-location-crosshairs"></i> Check-in GPS / OTP
                       </a>
                       <button type="button" onclick="openCaregiverCancelModal('${s.bookingId}', '${s.bookingCode}')"
                               class="w-full px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-500 text-sm font-bold transition flex items-center justify-center gap-2">
@@ -405,7 +411,7 @@
                     <c:when test="${(s.bookingStatus == 'READY_TO_CHECKOUT' || (s.bookingStatus == 'WAIT_REPORT' && s.hasReport)) && s.paymentStatus == 'PAID'}">
                       <a href="${pageContext.request.contextPath}/caregiver/checkout?bookingId=${s.bookingId}"
                          class="w-full px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-flag-checkered"></i> Check-out GPS / OTP
+                        <i class="fa-solid fa-flag-checkered"></i> Xác nhận Check-out
                       </a>
                     </c:when>
                   </c:choose>
