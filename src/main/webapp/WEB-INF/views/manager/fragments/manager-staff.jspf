@@ -33,7 +33,7 @@
       <label for="staffSearch" class="sr-only">Tìm theo mã tài khoản, tên, số điện thoại hoặc email</label>
       <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
       <input id="staffSearch" name="q" type="search" value="<c:out value='${staffSearch}'/>"
-             placeholder="Tìm theo tên, số điện thoại hoặc email..." />
+      placeholder="Tìm theo tên, số điện thoại hoặc email..." />
     </div>
     <label for="staffStatusFilter" class="sr-only">Trạng thái tài khoản</label>
     <select id="staffStatusFilter" name="status" class="staff-select">
@@ -99,51 +99,51 @@
 <c:if test="${staffCreating or (not empty selectedStaff and (staffEditing or param.mode == 'status'))}">
   <c:set var="staffStatusChanging" value="${not staffCreating and param.mode == 'status'}" />
   <c:set var="staffModalTitle"><c:choose><c:when test="${staffCreating}">Thêm nhân sự Staff</c:when><c:otherwise>${staffStatusChanging ? 'Trạng thái' : 'Cập nhật'} Staff #${selectedStaff.userId}</c:otherwise></c:choose></c:set>
-  <c:url var="staffPostUrl" value="/manager/staff" />
-  <employee:employee-modal id="staffModal" title="${staffModalTitle}" closeUrl="${staffListUrl}"
-                           formAction="${staffPostUrl}"
-                           submitLabel="${staffCreating ? 'Thêm nhân sự' : 'Lưu cập nhật'}"
-                           confirmMessage="${staffStatusChanging ? 'Bạn có chắc muốn thay đổi trạng thái tài khoản Staff này?' : ''}">
+    <c:url var="staffPostUrl" value="/manager/staff" />
+    <employee:employee-modal id="staffModal" title="${staffModalTitle}" closeUrl="${staffListUrl}"
+    formAction="${staffPostUrl}"
+    submitLabel="${staffCreating ? 'Thêm nhân sự' : 'Lưu cập nhật'}"
+    confirmMessage="${staffStatusChanging ? 'Bạn có chắc muốn thay đổi trạng thái tài khoản Staff này?' : ''}">
     <c:if test="${not empty staffError}"><p role="alert" class="text-sm text-red-700"><c:out value="${staffError}" /></p></c:if>
-    <input type="hidden" name="page" value="${pagination.currentPage}" />
-    <c:choose>
-      <c:when test="${staffStatusChanging}">
-        <input type="hidden" name="action" value="status" />
-        <input type="hidden" name="staffId" value="${selectedStaff.userId}" />
-        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.staffCsrfToken}'/>" />
-        <input type="hidden" name="q" value="<c:out value='${staffSearch}'/>" />
-        <input type="hidden" name="status" value="<c:out value='${staffStatusFilter}'/>" />
-        <p class="text-sm font-semibold text-slate-900"><c:out value="${selectedStaff.fullName}" /></p>
-        <div>
-          <label for="staffAccountStatus" class="block text-sm font-semibold text-slate-600 mb-1">Trạng thái tài khoản</label>
-          <select id="staffAccountStatus" name="accountStatus" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
-            <option value="ACTIVE" ${not selectedStaff.blocked and selectedStaff.status == 'ACTIVE' ? 'selected' : ''}>Hoạt động / Mở khóa</option>
-            <option value="INACTIVE" ${not selectedStaff.blocked and selectedStaff.status == 'INACTIVE' ? 'selected' : ''}>Vô hiệu hóa</option>
-            <option value="BLOCKED" ${selectedStaff.blocked or selectedStaff.status == 'BLOCKED' ? 'selected' : ''}>Khóa</option>
-          </select>
-        </div>
-      </c:when>
-      <c:when test="${staffCreating or staffEditing}">
-        <input type="hidden" name="action" value="${staffCreating ? 'create' : 'update'}" />
-        <c:if test="${not staffCreating}"><input type="hidden" name="staffId" value="${selectedStaff.userId}" /></c:if>
-        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.staffCsrfToken}'/>" />
-        <input type="hidden" name="q" value="<c:out value='${staffSearch}'/>" />
-        <input type="hidden" name="status" value="<c:out value='${staffStatusFilter}'/>" />
-        <c:set var="staffFormPrefix" value="${staffCreating ? 'staffCreate' : 'staffEdit'}" />
-        <c:set var="staffFormValues" value="${(staffCreating and staffEntered.action == 'create') or (not staffCreating and staffEntered.action == 'update') ? staffEntered : (staffCreating ? null : selectedStaff)}" />
-        <employee:employee-fields prefix="${staffFormPrefix}" creating="${staffCreating}" staffPolicy="true"
-                                  fullName="${staffFormValues.fullName}" phone="${staffFormValues.phone}" email="${staffFormValues.email}" />
-        <c:if test="${staffCreating}">
-          <div class="sm:w-1/2">
-            <label for="staffCreateStatus" class="block text-sm font-semibold text-slate-600 mb-1">Trạng thái tài khoản</label>
-            <select id="staffCreateStatus" name="accountStatus" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
-              <option value="ACTIVE">Hoạt động</option>
-              <option value="INACTIVE" ${staffFormValues.accountStatus == 'INACTIVE' ? 'selected' : ''}>Vô hiệu hóa</option>
-              <option value="BLOCKED" ${staffFormValues.accountStatus == 'BLOCKED' ? 'selected' : ''}>Đã khóa</option>
+      <input type="hidden" name="page" value="${pagination.currentPage}" />
+      <c:choose>
+        <c:when test="${staffStatusChanging}">
+          <input type="hidden" name="action" value="status" />
+          <input type="hidden" name="staffId" value="${selectedStaff.userId}" />
+          <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.staffCsrfToken}'/>" />
+          <input type="hidden" name="q" value="<c:out value='${staffSearch}'/>" />
+          <input type="hidden" name="status" value="<c:out value='${staffStatusFilter}'/>" />
+          <p class="text-sm font-semibold text-slate-900"><c:out value="${selectedStaff.fullName}" /></p>
+          <div>
+            <label for="staffAccountStatus" class="block text-sm font-semibold text-slate-600 mb-1">Trạng thái tài khoản</label>
+            <select id="staffAccountStatus" name="accountStatus" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
+              <option value="ACTIVE" ${not selectedStaff.blocked and selectedStaff.status == 'ACTIVE' ? 'selected' : ''}>Hoạt động / Mở khóa</option>
+              <option value="INACTIVE" ${not selectedStaff.blocked and selectedStaff.status == 'INACTIVE' ? 'selected' : ''}>Vô hiệu hóa</option>
+              <option value="BLOCKED" ${selectedStaff.blocked or selectedStaff.status == 'BLOCKED' ? 'selected' : ''}>Khóa</option>
             </select>
           </div>
-        </c:if>
-      </c:when>
-    </c:choose>
-  </employee:employee-modal>
-</c:if>
+        </c:when>
+        <c:when test="${staffCreating or staffEditing}">
+          <input type="hidden" name="action" value="${staffCreating ? 'create' : 'update'}" />
+          <c:if test="${not staffCreating}"><input type="hidden" name="staffId" value="${selectedStaff.userId}" /></c:if>
+            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.staffCsrfToken}'/>" />
+            <input type="hidden" name="q" value="<c:out value='${staffSearch}'/>" />
+            <input type="hidden" name="status" value="<c:out value='${staffStatusFilter}'/>" />
+            <c:set var="staffFormPrefix" value="${staffCreating ? 'staffCreate' : 'staffEdit'}" />
+            <c:set var="staffFormValues" value="${(staffCreating and staffEntered.action == 'create') or (not staffCreating and staffEntered.action == 'update') ? staffEntered : (staffCreating ? null : selectedStaff)}" />
+            <employee:employee-fields prefix="${staffFormPrefix}" creating="${staffCreating}" staffPolicy="true"
+            fullName="${staffFormValues.fullName}" phone="${staffFormValues.phone}" email="${staffFormValues.email}" />
+            <c:if test="${staffCreating}">
+              <div class="sm:w-1/2">
+                <label for="staffCreateStatus" class="block text-sm font-semibold text-slate-600 mb-1">Trạng thái tài khoản</label>
+                <select id="staffCreateStatus" name="accountStatus" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
+                  <option value="ACTIVE">Hoạt động</option>
+                  <option value="INACTIVE" ${staffFormValues.accountStatus == 'INACTIVE' ? 'selected' : ''}>Vô hiệu hóa</option>
+                  <option value="BLOCKED" ${staffFormValues.accountStatus == 'BLOCKED' ? 'selected' : ''}>Đã khóa</option>
+                </select>
+              </div>
+            </c:if>
+          </c:when>
+        </c:choose>
+      </employee:employee-modal>
+    </c:if>
