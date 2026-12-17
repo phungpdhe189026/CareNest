@@ -24,7 +24,7 @@ public final class OtpDeliveryService {
         SMS
     }
 
-    private static final Pattern VN_PHONE_PATTERN = Pattern.compile("^0[0-9]{9,10}$");
+    private static final Pattern VN_PHONE_PATTERN = Pattern.compile("^0[1-9][0-9]{8,9}$");
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
     private OtpDeliveryService() {

@@ -2,8 +2,8 @@ package com.carenest.booking.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.common.util.AuthUtil;
-import com.carenest.management.dao.ShiftIncidentTicketDAO;
-import com.carenest.management.dao.ShiftIncidentTicketDAO.SubmitOutcome;
+import com.carenest.management.service.IncidentService;
+import com.carenest.management.service.IncidentService.CustomerIncidentResult;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -19,7 +19,7 @@ import java.sql.SQLException;
 @WebServlet(name = "CustomerIncidentController", urlPatterns = {"/customer/report-incident"})
 public class CustomerIncidentController extends HttpServlet {
 
-    private final ShiftIncidentTicketDAO ticketDAO = new ShiftIncidentTicketDAO();
+    private final IncidentService incidentService = new IncidentService();
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
@@ -30,44 +30,16 @@ public class CustomerIncidentController extends HttpServlet {
         }
         String redirectBase = request.getContextPath() + "/customer/appointments";
         Integer bookingId = parsePositiveInt(request.getParameter("bookingId"));
-        if (bookingId == null) {
-            response.sendRedirect(redirectBase + "?incidentError=invalid");
-            return;
-        }
-
         String category = request.getParameter("issueCategory");
         String details = request.getParameter("details");
-        String cleanDetails = details != null ? details.trim() : "";
-
-        String ticketType;
-        String baseSummary;
-        if ("NOT_ARRIVED_CHECKIN".equals(category)) {
-            ticketType = "EVV_MISMATCH";
-            baseSummary = "Điều dưỡng đã ấn Check-in nhưng chưa thấy đến nơi";
-        } else if ("NOT_ARRIVED_CHECKOUT".equals(category)) {
-            ticketType = "EVV_MISMATCH";
-            baseSummary = "Điều dưỡng đã ấn Check-out nhưng không thấy đến / chưa hoàn thành ca";
-        } else if ("OTHER".equals(category)) {
-            ticketType = "SHIFT_INCIDENT";
-            baseSummary = "Sự cố dịch vụ trong ca chăm sóc";
-        } else {
-            response.sendRedirect(redirectBase + "?incidentError=invalid");
-            return;
-        }
-
-        if ("OTHER".equals(category) && cleanDetails.length() < 5) {
-            response.sendRedirect(redirectBase + "?incidentError=missing_details");
-            return;
-        }
-        String description = cleanDetails.isEmpty() ? baseSummary : (baseSummary + " — " + cleanDetails);
 
         try {
-            SubmitOutcome outcome = ticketDAO.submitCustomerIncident(
-                    bookingId, user.getUserId(), ticketType, description);
-            switch (outcome) {
-                case CREATED -> response.sendRedirect(redirectBase + "?incidentReported=1");
-                case ALREADY_OPEN -> response.sendRedirect(redirectBase + "?incidentError=already_open");
-                case NOT_ELIGIBLE -> response.sendRedirect(redirectBase + "?incidentError=not_eligible");
+            CustomerIncidentResult result = incidentService.submitCustomerIncident(
+                    bookingId, user.getUserId(), category, details);
+            if (result.created()) {
+                response.sendRedirect(redirectBase + "?incidentReported=1");
+            } else {
+                response.sendRedirect(redirectBase + "?incidentError=" + result.errorCode());
             }
         } catch (SQLException e) {
             throw new ServletException("Unable to submit incident report", e);

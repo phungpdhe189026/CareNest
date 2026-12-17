@@ -3,12 +3,14 @@ package com.carenest.health.service;
 import com.carenest.common.entity.CareRecipient;
 import com.carenest.common.entity.Notification;
 import com.carenest.health.dao.TelemetrySosDAO;
+import com.carenest.health.dto.NotificationFeedItem;
 import com.carenest.health.dto.SmartwatchOverviewDTO;
 import com.carenest.health.dto.SosAlertViewDTO;
 import com.carenest.health.dto.TelemetryIngestResultDTO;
 import com.carenest.management.dto.HealthMonitoringConfigDTO;
 import com.carenest.management.service.SystemRuleService;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -212,6 +214,11 @@ public class TelemetrySosService {
 
     public int countPendingStaffSosAlerts() throws SQLException {
         return dao.countPendingStaffSosAlerts();
+    }
+
+    public List<NotificationFeedItem> loadCustomerNotificationFeed(int customerId, LocalDateTime lastReadAt)
+            throws SQLException {
+        return dao.loadCustomerNotificationFeed(customerId, lastReadAt);
     }
 
     public boolean markNotificationRead(int notificationId, int userId) throws SQLException {

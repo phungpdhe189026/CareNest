@@ -1,6 +1,7 @@
 package com.carenest.shift.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
+import com.carenest.common.util.AuthUtil;
 import com.carenest.common.util.GeoUtil;
 import com.carenest.shift.dto.CheckinDetailDTO;
 import com.carenest.shift.service.CheckinService;
@@ -27,9 +28,8 @@ public class CaregiverCheckinController extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        UserSessionDTO user = getCurrentUser(request);
+        UserSessionDTO user = AuthUtil.requireRole(request, response, "CAREGIVER");
         if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
         Integer bookingId = parsePositiveInt(request.getParameter("bookingId"));
@@ -47,9 +47,8 @@ public class CaregiverCheckinController extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        UserSessionDTO user = getCurrentUser(request);
+        UserSessionDTO user = AuthUtil.requireRole(request, response, "CAREGIVER");
         if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
         Integer bookingId = parsePositiveInt(request.getParameter("bookingId"));
@@ -74,11 +73,6 @@ public class CaregiverCheckinController extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + "/caregiver/shifts?started=1");
                 return;
             }
-            if (result.outcome() == CheckinResult.Outcome.PENDING_OVERRIDE) {
-                response.sendRedirect(request.getContextPath()
-                        + "/caregiver/checkin?bookingId=" + bookingId + "&pending=1");
-                return;
-            }
 
             request.setAttribute("earlyReasonValue", earlyReason);
             request.setAttribute("checkinError", result.message());
@@ -100,11 +94,6 @@ public class CaregiverCheckinController extends HttpServlet {
         detail.setEvvOtp(null);
         request.setAttribute("detail", detail);
         request.getRequestDispatcher(VIEW).forward(request, response);
-    }
-
-    private UserSessionDTO getCurrentUser(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        return session != null ? (UserSessionDTO) session.getAttribute("currentUser") : null;
     }
 
     private Integer parsePositiveInt(String raw) {

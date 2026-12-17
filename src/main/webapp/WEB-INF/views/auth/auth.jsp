@@ -122,7 +122,7 @@
             <form action="${pageContext.request.contextPath}/login" method="POST" class="space-y-4">
               <div>
                 <label for="loginIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại hoặc Email</label>
-                <input id="loginIdentifier" name="identifier" type="text" required autofocus
+                <input id="loginIdentifier" name="identifier" type="text" required autofocus maxlength="100"
                        value="<c:out value='${requestScope.prefillIdentifier}' />"
                        placeholder="VD: 0904112233 hoặc minhanh@gmail.com"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-brand-600" />
@@ -176,7 +176,7 @@
               <input type="hidden" name="action" value="send" />
               <div>
                 <label for="otpIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại (SMS) hoặc Email (Gmail)</label>
-                <input id="otpIdentifier" name="identifier" type="text" required autofocus
+                <input id="otpIdentifier" name="identifier" type="text" required autofocus maxlength="100"
                        value="<c:out value='${requestScope.prefillIdentifier}' />"
                        placeholder="VD: 09xxxxxxxx hoặc email@gmail.com"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-brand-600" />
@@ -249,7 +249,7 @@
               </div>
               <div>
                 <label for="regName" class="block text-sm font-semibold text-slate-700 mb-1">Họ và tên</label>
-                <input id="regName" name="fullName" type="text" required
+                <input id="regName" name="fullName" type="text" required minlength="2" maxlength="100"
                        value="<c:out value='${requestScope.prefillFullName}' />"
                        placeholder="VD: Nguyễn Văn Hùng"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />
@@ -257,14 +257,14 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label for="regPhone" class="block text-sm font-semibold text-slate-700 mb-1">Số điện thoại</label>
-                  <input id="regPhone" name="phone" type="tel" required
+                  <input id="regPhone" name="phone" type="tel" required maxlength="20"
                          value="<c:out value='${requestScope.prefillPhone}' />"
                          placeholder="09xxxxxxxx"
                          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />
                 </div>
                 <div>
                   <label for="regEmail" class="block text-sm font-semibold text-slate-700 mb-1">Email</label>
-                  <input id="regEmail" name="email" type="email" required
+                  <input id="regEmail" name="email" type="email" required maxlength="100"
                          value="<c:out value='${requestScope.prefillEmail}' />"
                          placeholder="email@gmail.com"
                          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />
@@ -309,7 +309,7 @@
             <form action="${pageContext.request.contextPath}/forgot-password" method="POST" class="space-y-4">
               <div>
                 <label for="forgotIdentifier" class="block text-sm font-semibold text-slate-700 mb-1.5">Số điện thoại (SMS) hoặc Email (Gmail)</label>
-                <input id="forgotIdentifier" name="identifier" type="text" required autofocus
+                <input id="forgotIdentifier" name="identifier" type="text" required autofocus maxlength="100"
                        value="<c:out value='${requestScope.prefillIdentifier}' />"
                        placeholder="VD: 09xxxxxxxx hoặc email@gmail.com"
                        class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:border-brand-600" />

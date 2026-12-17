@@ -133,6 +133,18 @@
         </c:choose>
       </div>
     </c:if>
+    <c:if test="${param.reported == '0'}">
+      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
+        <i class="fa-solid fa-triangle-exclamation mr-2"></i>
+        <c:choose>
+          <c:when test="${not empty sessionScope.shiftActionError}">
+            <c:out value="${sessionScope.shiftActionError}" />
+            <c:remove var="shiftActionError" scope="session" />
+          </c:when>
+          <c:otherwise>Không thể nộp Báo cáo sau ca. Vui lòng kiểm tra lại chỉ số hoặc trạng thái ca.</c:otherwise>
+        </c:choose>
+      </div>
+    </c:if>
     <c:if test="${param.checkout == '1'}">
       <div class="shift-toast pointer-events-auto shadow-lg rounded-2xl bg-teal-50 border border-teal-200 px-4 py-3 text-sm font-medium text-teal-800">
         <i class="fa-solid fa-check-double mr-2"></i>
