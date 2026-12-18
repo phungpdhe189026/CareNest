@@ -110,9 +110,6 @@
             </details>
           </section>
           <c:if test="${editing}"><input type="hidden" name="recipientId" value="${profile.recipientId}"></c:if>
-          <input type="hidden" name="lat" value="${profile.lat}">
-          <input type="hidden" name="lng" value="${profile.lng}">
-
           <input type="hidden" name="nearestHospitalName" value="<c:out value='${profile.nearestHospitalName}'/>">
           <input type="hidden" name="nearestHospitalPhone" value="<c:out value='${profile.nearestHospitalPhone}'/>">
           <input type="hidden" name="exam.identityIssuePlace" value="<c:out value='${profile.examination.identityIssuePlace}'/>">
@@ -158,13 +155,13 @@
               </select>
             </label>
             <label class="text-sm font-semibold text-slate-700">Số điện thoại
-              <input type="tel" name="homePhone" maxlength="20" value="<c:out value='${profile.homePhone}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal" placeholder="09xxxxxxxx">
+              <input type="tel" name="homePhone" maxlength="11" pattern="0[0-9]{9,10}" title="Nhập số điện thoại gồm 10 hoặc 11 chữ số, bắt đầu bằng 0." value="<c:out value='${profile.homePhone}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal" placeholder="09xxxxxxxx">
             </label>
             <label class="text-sm font-semibold text-slate-700">Người liên hệ khẩn cấp
               <input name="exam.emergencyContactName" maxlength="100" value="<c:out value='${profile.examination.emergencyContactName}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
             </label>
             <label class="text-sm font-semibold text-slate-700">Số liên hệ khẩn cấp
-              <input type="tel" name="exam.emergencyContactPhone" maxlength="20" value="<c:out value='${profile.examination.emergencyContactPhone}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
+              <input type="tel" name="exam.emergencyContactPhone" maxlength="11" pattern="0[0-9]{9,10}" title="Nhập số điện thoại gồm 10 hoặc 11 chữ số, bắt đầu bằng 0." value="<c:out value='${profile.examination.emergencyContactPhone}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
             </label>
           </div>
           <label class="block text-sm font-semibold text-slate-700">Địa chỉ hiện tại / địa chỉ chăm sóc *
@@ -212,10 +209,10 @@
                 <textarea name="exam.currentMedications" rows="3" maxlength="4000" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal"><c:out value="${profile.examination.currentMedications}" /></textarea>
               </label>
               <label class="text-sm font-semibold text-slate-700">Liều dùng
-                <textarea name="exam.medicationDosage" rows="3" maxlength="4000" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal" placeholder="Liều lượng và cách dùng"><c:out value="${profile.examination.medicationDosage}" /></textarea>
+                <textarea name="exam.medicationDosage" rows="3" maxlength="500" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal" placeholder="Liều lượng và cách dùng"><c:out value="${profile.examination.medicationDosage}" /></textarea>
               </label>
               <label class="text-sm font-semibold text-slate-700">Thời điểm sử dụng thuốc
-                <textarea name="exam.medicationTiming" rows="3" maxlength="4000" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal" placeholder="Ví dụ: trước bữa ăn 1 giờ, lúc 5 giờ"><c:out value="${profile.examination.medicationTiming}" /></textarea>
+                <textarea name="exam.medicationTiming" rows="3" maxlength="255" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal" placeholder="Ví dụ: trước bữa ăn 1 giờ, lúc 5 giờ"><c:out value="${profile.examination.medicationTiming}" /></textarea>
               </label>
             </div>
           </section>
@@ -230,7 +227,7 @@
                 <input type="number" min="1" max="400" step="0.1" name="exam.weightKg" value="<c:out value='${profile.examination.weightKg}'/>" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
               </label>
               <label class="text-sm font-semibold text-slate-700">Huyết áp (mmHg)
-                <input name="exam.bloodPressure" maxlength="30" value="<c:out value='${profile.examination.bloodPressure}'/>" placeholder="Ví dụ: 120/80" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
+                <input name="exam.bloodPressure" maxlength="7" pattern="[0-9]{2,3}/[0-9]{2,3}" title="Nhập theo dạng 120/80." value="<c:out value='${profile.examination.bloodPressure}'/>" placeholder="Ví dụ: 120/80" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
               </label>
             </div>
           </section>
@@ -334,10 +331,18 @@
         const scanPdfUrl = '${pageContext.request.contextPath}/customer/health/scan-pdf';
         const MAX_PDF_BYTES = 5 * 1024 * 1024;
         const MAX_PDF_PAGES = 10;
+        let lastScannedPdfFingerprint = null;
+
+        async function pdfFingerprint(file) {
+          const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+          return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+        }
 
         async function readPdfTextOnServer(file) {
           const formData = new FormData();
           formData.append('file', file, file.name);
+          const recipientId = healthForm.querySelector('[name="recipientId"]');
+          if (recipientId) formData.append('recipientId', recipientId.value);
           const response = await fetch(scanPdfUrl, {
             method: 'POST',
             credentials: 'same-origin',
@@ -617,12 +622,18 @@
           if (!validatePdfSize(file)) {
             return;
           }
+          const fingerprint = await pdfFingerprint(file);
+          if (fingerprint === lastScannedPdfFingerprint) {
+            status.textContent = 'Phiếu PDF này vừa được quét rồi; không thể quét trùng lần nữa.';
+            return;
+          }
           scanButton.disabled = true;
           scanButton.textContent = 'Đang quét…';
           preview.classList.add('hidden');
           try {
             status.textContent = 'Đang đọc nội dung PDF…';
             const extraction = await readPdfTextOnServer(file);
+            lastScannedPdfFingerprint = fingerprint;
             let fullText = extraction.text;
             if (fullText.replace(/\s/g, '').length >= 20) {
               finishScan(fullText, extraction.fields);
@@ -705,7 +716,7 @@
             status.textContent = error.message || 'Không thể quét PDF. Hãy thử tệp PDF khác.';
           } finally {
             scanButton.disabled = false;
-            scanButton.textContent = 'Quét và điền vào hồ sơ';
+            scanButton.textContent = 'Quét';
           }
         });
       })();

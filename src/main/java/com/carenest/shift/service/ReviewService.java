@@ -2,7 +2,6 @@ package com.carenest.shift.service;
 
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.entity.Booking;
-import com.carenest.common.entity.PostShiftReport;
 import com.carenest.common.entity.Review;
 import com.carenest.shift.dao.ShiftDAO;
 import java.sql.SQLException;
@@ -14,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Service layer for customer Post-Shift Report viewing and Caregiver Review creation/editing.
+ * Service layer for customer Caregiver Review creation/editing.
  */
 public class ReviewService {
 
@@ -36,7 +35,6 @@ public class ReviewService {
             return result;
         }
 
-        PostShiftReport report = shiftDAO.getReportByBookingId(bookingId);
         Review existingReview = shiftDAO.getReviewByBookingId(bookingId);
 
         Set<String> selectedTags = Collections.emptySet();
@@ -65,7 +63,6 @@ public class ReviewService {
 
         result.put("status", "OK");
         result.put("booking", booking);
-        result.put("report", report);
         result.put("existingReview", existingReview);
         result.put("selectedTags", selectedTags);
         result.put("freeComment", freeComment);

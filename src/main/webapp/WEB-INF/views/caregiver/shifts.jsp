@@ -116,10 +116,14 @@
     <c:if test="${param.reported == '1'}">
       <div class="rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3 text-sm font-medium text-brand-800">
         <i class="fa-solid fa-file-medical mr-2"></i>Đã nộp Báo cáo sau ca!
+<<<<<<< Updated upstream
         <c:choose>
           <c:when test="${param.nextStatus == 'PENDING_FINAL_PAYMENT'}">Khách chọn trả sau — vui lòng chờ khách hoàn tất thanh toán để mở khóa nút Check-out.</c:when>
           <c:otherwise>Khách đã thanh toán — bạn có thể bấm Check-out để kết thúc ca và nhận đơn mới!</c:otherwise>
         </c:choose>
+=======
+        Khách hàng có thể xem báo cáo ngay. Nút Check-out sẽ mở sau khi đơn được thanh toán.
+>>>>>>> Stashed changes
       </div>
     </c:if>
     <c:if test="${param.checkout == '1'}">
@@ -330,7 +334,11 @@
                       </form>
                     </c:when>
 
+<<<<<<< Updated upstream
                     <c:when test="${s.bookingStatus == 'IN_PROGRESS'}">
+=======
+                    <c:when test="${s.bookingStatus == 'IN_PROGRESS' || ((s.bookingStatus == 'WAIT_REPORT' || s.bookingStatus == 'PENDING_FINAL_PAYMENT') && !s.hasReport)}">
+>>>>>>> Stashed changes
                       <button type="button"
                               class="open-report-modal w-full px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2"
                               data-booking-id="${s.bookingId}"
@@ -340,7 +348,7 @@
                       </button>
                     </c:when>
 
-                    <c:when test="${s.bookingStatus == 'PENDING_FINAL_PAYMENT'}">
+                    <c:when test="${s.bookingStatus == 'PENDING_FINAL_PAYMENT' && s.hasReport}">
                       <div class="rounded-xl bg-orange-50 border border-orange-200 px-3 py-2 text-xs text-orange-800 font-semibold text-center">
                         <i class="fa-solid fa-hourglass-half mr-1"></i> Chờ khách thanh toán xong mới mở Check-out
                       </div>
@@ -438,8 +446,11 @@
           <div id="reportServiceName" class="font-bold text-slate-900"></div>
         </div>
 
+<<<<<<< Updated upstream
         <div id="serviceReportFields" class="grid sm:grid-cols-2 gap-3"></div>
 
+=======
+>>>>>>> Stashed changes
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Sự cố nhỏ (nếu có)</label>
           <textarea name="minorIncidents" maxlength="500" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
@@ -450,11 +461,6 @@
           <textarea id="reportExtraNotes" rows="3" maxlength="1000" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="Thông tin khác cần bàn giao cho người nhà"></textarea>
           <input type="hidden" name="healthSummary" id="reportHealthSummary" />
         </div>
-
-        <label class="inline-flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" name="hasAbnormalTrend" value="true" class="rounded border-slate-300 text-rose-600" />
-          Có dấu hiệu bất thường cần lưu ý
-        </label>
 
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeReportModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold">

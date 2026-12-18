@@ -453,8 +453,17 @@ public class BookingDAO {
 
     public List<Map<String, Object>> getBookingsByUser(int userId) throws SQLException {
         String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, b.payment_method, b.payment_status, "
+<<<<<<< Updated upstream
                 + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.total_amount, b.cancel_reason, "
                 + "b.evv_otp, b.checkin_method, b.checkin_time, "
+=======
+                + "(b.payment_deadline_at IS NULL OR b.payment_deadline_at > NOW()) AS within_deadline, "
+                + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.total_amount, b.cancel_reason, b.payer_user_id, b.creator_user_id, "
+                + "b.evv_otp, b.checkin_method, b.checkin_time, b.early_checkin_reason, b.checkout_time, "
+                + "(SELECT st.status FROM SupportTickets st WHERE st.booking_id = b.booking_id AND st.ticket_type IN ('EVV_MISMATCH','SHIFT_INCIDENT') ORDER BY st.ticket_id DESC LIMIT 1) AS incident_status, "
+                + "(SELECT st.description FROM SupportTickets st WHERE st.booking_id = b.booking_id AND st.ticket_type IN ('EVV_MISMATCH','SHIFT_INCIDENT') ORDER BY st.ticket_id DESC LIMIT 1) AS incident_desc, "
+                + "(SELECT st.staff_reply FROM SupportTickets st WHERE st.booking_id = b.booking_id AND st.ticket_type IN ('EVV_MISMATCH','SHIFT_INCIDENT') ORDER BY st.ticket_id DESC LIMIT 1) AS incident_reply, "
+>>>>>>> Stashed changes
                 + "s.service_name, b.caregiver_id, u.full_name AS caregiver_name, u.phone AS caregiver_phone, "
                 + "c.rating_avg AS caregiver_rating, c.gender AS caregiver_gender, c.age AS caregiver_age, "
                 + "c.experience_years AS caregiver_exp, c.license_number AS caregiver_license, c.base_address AS caregiver_address "
@@ -491,6 +500,25 @@ public class BookingDAO {
                     row.put("checkinMethod", rs.getString("checkin_method"));
                     Timestamp ci = rs.getTimestamp("checkin_time");
                     row.put("checkinTime", ci != null ? ci.toLocalDateTime().toString().replace('T', ' ') : null);
+<<<<<<< Updated upstream
+=======
+                    row.put("checkoutTime", co != null ? co.toLocalDateTime().toString().replace('T', ' ') : null);
+                    row.put("checkinTimeTs", ci);
+                    row.put("checkoutTimeTs", co);
+                    row.put("actualDurationDisplay", ShiftTimeUtil.formatDuration(ci, co));
+
+                    LocalDateTime now = LocalDateTime.now();
+                    boolean earlyReq = "CHECKIN_PENDING_OVERRIDE".equals(rs.getString("booking_status"))
+                            && now.isBefore(startLdt.minusMinutes(ShiftTimeUtil.DEFAULT_EARLY_LEAD_MINUTES));
+                    long earlyMin = earlyReq ? Math.max(1L, Duration.between(now, startLdt).toMinutes()) : 0L;
+                    boolean crossDayEarly = earlyReq && startLdt.toLocalDate().isAfter(now.toLocalDate());
+                    long earlyCheckedInMin = ShiftTimeUtil.computeEarlyMinutes(
+                            startTs, ci, ShiftTimeUtil.DEFAULT_EARLY_LEAD_MINUTES);
+                    row.put("earlyCheckinRequest", earlyReq);
+                    row.put("earlyMinutes", earlyMin);
+                    row.put("crossDayEarlyRequest", crossDayEarly);
+                    row.put("earlyCheckedInMinutes", earlyCheckedInMin);
+>>>>>>> Stashed changes
                     row.put("serviceName", rs.getString("service_name"));
                     row.put("caregiverId", rs.getObject("caregiver_id"));
                     row.put("caregiverName", rs.getString("caregiver_name"));

@@ -114,7 +114,7 @@
             <option value="COMPLETED" ${shiftFilter == 'COMPLETED' ? 'selected' : ''}>Đã hoàn thành</option>
             <option value="IN_PROGRESS" ${shiftFilter == 'IN_PROGRESS' ? 'selected' : ''}>Đang thực hiện / Chờ xử lý</option>
             <option value="CANCELLED" ${shiftFilter == 'CANCELLED' ? 'selected' : ''}>Đã hủy</option>
-            <option value="ABNORMAL_HEALTH" ${shiftFilter == 'ABNORMAL_HEALTH' ? 'selected' : ''}>Có cảnh báo sức khỏe bất thường</option>
+
             <option value="LOW_RATING" ${shiftFilter == 'LOW_RATING' ? 'selected' : ''}>Phản ánh / Đánh giá thấp (&le; 3&#9733;)</option>
           </select>
         </div>
@@ -151,8 +151,8 @@
       <input type="hidden" name="pageSize" id="hiddenPageSize" value="${pageSize}" />
     </form>
 
-    <!-- ==================== 2. KPI SUMMARY CARDS (5 THẺ) ==================== -->
-    <div class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+    <!-- ==================== 2. KPI SUMMARY CARDS (4 THẺ) ==================== -->
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
       <!-- KPI 1: Tổng ca chăm sóc -->
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
         <div class="flex items-start justify-between gap-2">
@@ -200,30 +200,7 @@
         </div>
       </div>
 
-      <!-- KPI 4: Cảnh báo sức khỏe bất thường -->
-      <div class="bg-white rounded-2xl border ${summary.abnormalCount > 0 ? 'border-rose-200' : 'border-slate-200'} p-5 shadow-sm flex flex-col justify-between">
-        <div class="flex items-start justify-between gap-2">
-          <div class="text-xs font-bold text-slate-500">Cảnh báo sinh hiệu</div>
-          <%-- Đảo chiều màu: tăng ca bất thường là cảnh báo đỏ --%>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${summary.popAbnormalDiff > 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">
-            ${summary.popAbnormalDiff > 0 ? '+' : ''}${summary.popAbnormalDiff} so với kỳ trước
-          </span>
-        </div>
-        <div class="flex items-baseline justify-between mt-2">
-          <div class="text-2xl font-extrabold ${summary.abnormalCount > 0 ? 'text-rose-600' : 'text-slate-900'}">
-            ${summary.abnormalCount} ca
-          </div>
-          <button type="button" onclick="quickShiftFilter('ABNORMAL_HEALTH')"
-                  class="no-print text-[11px] font-bold text-rose-600 hover:underline">
-            Lọc xem &rarr;
-          </button>
-        </div>
-        <div class="text-xs text-slate-500 mt-1.5">
-          Elderly bất thường lặp lại (&ge;2 ca): <strong class="text-rose-600">${summary.repeatAbnormalElderlyCount} người</strong>
-        </div>
-      </div>
-
-      <!-- KPI 5: Điểm đánh giá & Phản ánh -->
+      <!-- KPI 4: Điểm đánh giá & Phản ánh -->
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
         <div class="flex items-start justify-between gap-2">
           <div class="text-xs font-bold text-slate-500">Chất lượng &amp; Đánh giá</div>
@@ -303,7 +280,7 @@
         <div class="no-print flex flex-wrap items-center gap-2">
           <div class="relative">
             <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 text-xs"></i>
-            <input type="text" id="tableSearchInput" value="<c:out value='${q}' />"
+            <input type="text" id="tableSearchInput" maxlength="100" value="<c:out value='${q}' />"
                    onkeydown="if(event.key==='Enter'){applyTableControls();}"
                    placeholder="Mã ca, Elderly, Giám hộ, ĐD..."
                    class="rounded-xl border border-slate-300 pl-8 pr-3 py-1.5 text-xs w-56" />
@@ -489,11 +466,6 @@
                           data-chronic="<c:out value='${not empty r.chronicConditions ? r.chronicConditions : "Không ghi nhận"}' />"
                           data-guardian="<c:out value='${r.guardianName}' /> (<c:out value='${r.guardianPhone}' />)"
                           data-caregiver="<c:out value='${r.caregiverName}' />"
-                          data-has-report="${r.hasReport}"
-                          data-abnormal="${r.abnormal}"
-                          data-bp="${not empty r.systolicBp ? r.systolicBp : '--'}/${not empty r.diastolicBp ? r.diastolicBp : '--'} mmHg"
-                          data-hr="${not empty r.heartRate ? r.heartRate : '--'} bpm"
-                          data-temp="${not empty r.temperature ? r.temperature : '--'} °C"
                           data-incidents="<c:out value='${not empty r.minorIncidents ? r.minorIncidents : "Không có"}' />"
                           data-summary="<c:out value='${not empty r.healthSummary ? r.healthSummary : "Chưa có báo cáo sau ca"}' />"
                           data-rating="${not empty r.reviewRating ? r.reviewRating : ''}"
@@ -573,35 +545,11 @@
           <div class="flex justify-between"><span class="text-slate-500">Caregiver:</span><span id="drwCaregiver" class="text-brand-700 font-bold"></span></div>
         </div>
 
-        <!-- Chỉ số sinh hiệu sau ca -->
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <h4 class="text-sm font-extrabold text-slate-900">
-              <i class="fa-solid fa-heart-pulse text-rose-500 mr-1.5"></i> Chỉ số sinh hiệu sau ca
-            </h4>
-            <span id="drwHealthBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
-          </div>
-          <div class="grid grid-cols-3 gap-2.5 text-center">
-            <div class="rounded-2xl border border-slate-200 p-3">
-              <div class="text-[11px] text-slate-500">Huyết áp</div>
-              <div id="drwBp" class="text-sm font-extrabold text-slate-900 mt-0.5"></div>
-            </div>
-            <div class="rounded-2xl border border-slate-200 p-3">
-              <div class="text-[11px] text-slate-500">Nhịp tim</div>
-              <div id="drwHr" class="text-sm font-extrabold text-slate-900 mt-0.5"></div>
-            </div>
-            <div class="rounded-2xl border border-slate-200 p-3">
-              <div class="text-[11px] text-slate-500">Nhiệt độ</div>
-              <div id="drwTemp" class="text-sm font-extrabold text-slate-900 mt-0.5"></div>
-            </div>
-          </div>
-          <div class="rounded-2xl bg-amber-50/60 border border-amber-200/80 p-3.5 text-xs space-y-1.5">
-            <div><strong class="text-slate-700">Sự cố nhỏ:</strong> <span id="drwIncidents" class="text-slate-700"></span></div>
-            <div><strong class="text-slate-700">Tóm tắt điều dưỡng:</strong> <span id="drwSummary" class="text-slate-800"></span></div>
-          </div>
+        <div class="rounded-2xl bg-amber-50/60 border border-amber-200/80 p-3.5 text-xs space-y-1.5">
+          <div><strong class="text-slate-700">S&#7921; c&#7889; nh&#7887;:</strong> <span id="drwIncidents" class="text-slate-700"></span></div>
+          <div><strong class="text-slate-700">T&#243;m t&#7855;t sau ca:</strong> <span id="drwSummary" class="text-slate-800"></span></div>
         </div>
 
-        <!-- Đánh giá của khách hàng -->
         <div id="drwReviewBox" class="space-y-2 hidden">
           <h4 class="text-sm font-extrabold text-slate-900">
             <i class="fa-solid fa-star text-amber-500 mr-1.5"></i> Đánh giá từ gia đình (<span id="drwRating"></span>&#9733;)
@@ -671,23 +619,8 @@
       document.getElementById('drwChronic').textContent = d.chronic;
       document.getElementById('drwGuardian').textContent = d.guardian;
       document.getElementById('drwCaregiver').textContent = d.caregiver;
-      document.getElementById('drwBp').textContent = d.bp;
-      document.getElementById('drwHr').textContent = d.hr;
-      document.getElementById('drwTemp').textContent = d.temp;
       document.getElementById('drwIncidents').textContent = d.incidents;
       document.getElementById('drwSummary').textContent = d.summary;
-
-      const badge = document.getElementById('drwHealthBadge');
-      if (d.abnormal === 'true') {
-        badge.textContent = 'Cảnh báo bất thường';
-        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
-      } else if (d.hasReport === 'true') {
-        badge.textContent = 'Sinh hiệu ổn định';
-        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
-      } else {
-        badge.textContent = 'Chưa nộp báo cáo';
-        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600';
-      }
 
       const revBox = document.getElementById('drwReviewBox');
       if (d.rating) {

@@ -45,7 +45,6 @@ public class ReviewController extends HttpServlet {
             }
 
             request.setAttribute("booking", model.get("booking"));
-            request.setAttribute("report", model.get("report"));
             request.setAttribute("existingReview", model.get("existingReview"));
             request.setAttribute("selectedTags", model.get("selectedTags"));
             request.setAttribute("freeComment", model.get("freeComment"));

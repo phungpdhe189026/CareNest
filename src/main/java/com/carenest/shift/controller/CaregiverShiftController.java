@@ -70,6 +70,7 @@ public class CaregiverShiftController extends HttpServlet {
                 boolean ok = shiftDAO.cancelShiftByCaregiver(bookingId, user.getUserId(), reason);
                 response.sendRedirect(baseRedirect + "?cancelled=" + (ok ? "1" : "0"));
             } else if ("submit_report".equals(action)) {
+<<<<<<< Updated upstream
                 PostShiftReport report = new PostShiftReport();
                 report.setBookingId(bookingId);
                 report.setCaregiverId(user.getUserId());
@@ -79,6 +80,18 @@ public class CaregiverShiftController extends HttpServlet {
                 String temp = request.getParameter("temperature");
                 if (temp != null && !temp.isBlank()) {
                     report.setTemperature(new BigDecimal(temp.trim()));
+=======
+                ReportSubmitResult res = shiftService.submitPostShiftReport(
+                        bookingId,
+                        user.getUserId(),
+                        request.getParameter("minorIncidents"),
+                        request.getParameter("healthSummary"));
+                if (res.ok()) {
+                    response.sendRedirect(baseRedirect + "?reported=1&nextStatus=" + res.nextStatus());
+                } else {
+                    request.getSession(true).setAttribute("shiftActionError", res.errorMessage());
+                    response.sendRedirect(baseRedirect + "?reported=0");
+>>>>>>> Stashed changes
                 }
                 report.setMinorIncidents(request.getParameter("minorIncidents"));
                 report.setHealthSummary(request.getParameter("healthSummary"));

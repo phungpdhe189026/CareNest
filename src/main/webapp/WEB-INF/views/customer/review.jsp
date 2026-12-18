@@ -42,60 +42,6 @@
       </div>
     </c:if>
 
-    <!-- Báo cáo sau ca -->
-    <c:choose>
-      <c:when test="${not empty report}">
-        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h2 class="text-lg font-bold text-slate-900">
-              <i class="fa-solid fa-file-medical text-brand-600 mr-1.5"></i>
-              Báo cáo tình trạng sau ca (Post-Shift Status Report)
-            </h2>
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${report.abnormalTrend ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">
-              ${report.abnormalTrend ? 'Có dấu hiệu bất thường' : 'Chỉ số ổn định'}
-            </span>
-          </div>
-
-          <div class="grid sm:grid-cols-3 gap-3 text-sm bg-slate-50 p-4 rounded-2xl border border-slate-200/70">
-            <div>
-              <span class="text-xs text-slate-500 block">Huyết áp</span>
-              <strong class="text-slate-900">
-                <c:out value="${not empty report.systolicBp ? report.systolicBp : '--'}" />/<c:out value="${not empty report.diastolicBp ? report.diastolicBp : '--'}" /> mmHg
-              </strong>
-            </div>
-            <div>
-              <span class="text-xs text-slate-500 block">Nhịp tim</span>
-              <strong class="text-slate-900">
-                <c:out value="${not empty report.heartRate ? report.heartRate : '--'}" /> bpm
-              </strong>
-            </div>
-            <div>
-              <span class="text-xs text-slate-500 block">Nhiệt độ</span>
-              <strong class="text-slate-900">
-                <c:out value="${not empty report.temperature ? report.temperature : '--'}" /> °C
-              </strong>
-            </div>
-          </div>
-
-          <div class="space-y-2 text-sm text-slate-700 whitespace-pre-line">
-            <p>
-              <strong>Sự cố nhỏ:</strong>
-              <c:out value="${not empty report.minorIncidents ? report.minorIncidents : 'Không ghi nhận sự cố'}" />
-            </p>
-            <p>
-              <strong>Tóm tắt sức khỏe:</strong>
-              <c:out value="${not empty report.healthSummary ? report.healthSummary : 'Không có ghi chú thêm'}" />
-            </p>
-          </div>
-        </div>
-      </c:when>
-      <c:otherwise>
-        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm text-sm text-slate-500">
-          <i class="fa-regular fa-file-lines mr-1.5"></i> Chưa có báo cáo sau ca cho đơn đặt lịch này.
-        </div>
-      </c:otherwise>
-    </c:choose>
-
     <!-- Phản hồi từ CSKH nếu đã có -->
     <c:if test="${not empty existingReview && not empty existingReview.staffReply}">
       <div class="rounded-3xl bg-brand-50/80 border border-brand-200 p-5 shadow-sm space-y-1">

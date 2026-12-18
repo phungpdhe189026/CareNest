@@ -23,6 +23,7 @@
     <section class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-sm">
       <h2 class="text-lg font-bold text-slate-900">Mời người cao tuổi chia sẻ hồ sơ</h2>
       <form method="post" action="${pageContext.request.contextPath}/family/links" class="mt-4 flex flex-wrap items-end gap-3">
+        <input type="hidden" name="action" value="invite">
         <label class="flex-1 min-w-60 text-sm font-semibold text-slate-700">Số điện thoại tài khoản người cao tuổi
           <input type="tel" name="phone" required pattern="0[0-9]{9,10}" maxlength="11" placeholder="09xxxxxxxx" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal">
         </label>

@@ -48,6 +48,13 @@
     <c:set var="e" value="${profile.examination}"/>
     <section class="health-record-groups bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm">
       <h2 class="col-span-full text-lg font-bold text-slate-900">Biểu mẫu khám sức khỏe chi tiết</h2>
+      <div class="health-record-group"><h3 class="font-bold mb-3">Thông tin hành chính trên phiếu khám</h3><div class="grid sm:grid-cols-2 gap-3">
+        <p>Số CCCD / giấy tờ tùy thân: <c:out value="${e.identityNumber}" default="Chưa cập nhật"/></p>
+        <p>Ngày cấp: <c:out value="${e.identityIssueDate}" default="Chưa cập nhật"/></p>
+        <p>Nơi cấp: <c:out value="${e.identityIssuePlace}" default="Chưa cập nhật"/></p>
+        <p>Nghề nghiệp: <c:out value="${e.occupation}" default="Chưa cập nhật"/></p>
+        <p>Ngày lập phiếu: <c:out value="${e.examinationDate}" default="Chưa cập nhật"/></p>
+      </div></div>
       <div class="health-record-group"><h3 class="font-bold mb-3">Tiền sử sức khỏe</h3><div class="grid sm:grid-cols-2 gap-3">
         <div class="whitespace-pre-line">Tiền sử gia đình: <c:out value="${e.familyHistory}" default="Chưa cập nhật"/></div><div class="whitespace-pre-line">Tiền sử bản thân: <c:out value="${e.personalHistory}" default="Chưa cập nhật"/></div>
         <div class="whitespace-pre-line">Bệnh đang mắc / tiền sử bệnh: <c:out value="${e.currentIllness}" default="Chưa cập nhật"/></div>
@@ -55,10 +62,20 @@
         <div class="whitespace-pre-line">Liều dùng: <c:out value="${e.medicationDosage}" default="Chưa cập nhật"/></div>
         <div class="whitespace-pre-line">Thời điểm sử dụng: <c:out value="${e.medicationTiming}" default="Chưa cập nhật"/></div>
       </div></div>
+<<<<<<< Updated upstream
       <div class="health-record-group"><h3 class="font-bold mb-3">Tình trạng tiêm chủng</h3><div class="grid sm:grid-cols-2 gap-3">
         <p>BCG: <c:out value="${e.vaccineBcg}" default="Chưa cập nhật"/></p><p>Bạch hầu, ho gà, uốn ván: <c:out value="${e.vaccineDpt}" default="Chưa cập nhật"/></p>
         <p>Sởi: <c:out value="${e.vaccineMeasles}" default="Chưa cập nhật"/></p><p>Viêm não Nhật Bản: <c:out value="${e.vaccineJapaneseEncephalitis}" default="Chưa cập nhật"/></p>
         <p>Viêm gan B: <c:out value="${e.vaccineHepatitisB}" default="Chưa cập nhật"/></p><p>Loại khác: <c:out value="${e.vaccineOther}" default="Chưa cập nhật"/></p>
+=======
+      <div class="health-record-group"><h3 class="font-bold mb-3">Tiêm chủng</h3><div class="grid sm:grid-cols-2 gap-3">
+        <p>BCG: <c:out value="${e.vaccineBcg}" default="Chưa cập nhật"/></p>
+        <p>Bạch hầu, ho gà, uốn ván: <c:out value="${e.vaccineDpt}" default="Chưa cập nhật"/></p>
+        <p>Sởi: <c:out value="${e.vaccineMeasles}" default="Chưa cập nhật"/></p>
+        <p>Viêm não Nhật Bản: <c:out value="${e.vaccineJapaneseEncephalitis}" default="Chưa cập nhật"/></p>
+        <p>Viêm gan B: <c:out value="${e.vaccineHepatitisB}" default="Chưa cập nhật"/></p>
+        <p>Vắc-xin khác: <c:out value="${e.vaccineOther}" default="Chưa cập nhật"/></p>
+>>>>>>> Stashed changes
       </div></div>
       <div class="health-record-group"><h3 class="font-bold mb-3">Khám thể lực</h3><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         <p>Chiều cao: <c:out value="${e.heightCm}" default="Chưa cập nhật"/> cm</p><p>Cân nặng: <c:out value="${e.weightKg}" default="Chưa cập nhật"/> kg</p>

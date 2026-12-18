@@ -225,6 +225,7 @@
                     </form>
                   </c:if>
 
+<<<<<<< Updated upstream
                   <c:if test="${b.bookingStatus == 'SEARCHING_CAREGIVER' || b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT' || b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'PENDING_PAYMENT'}">
                     <form action="${pageContext.request.contextPath}/customer/booking" method="POST"
                           onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn ${b.bookingCode}?');">
@@ -242,6 +243,12 @@
                     <a href="${pageContext.request.contextPath}/customer/review?bookingId=${b.bookingId}"
                        class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition">
                       <i class="fa-solid fa-file-medical mr-1"></i> Đánh giá
+=======
+                  <c:if test="${b.bookingStatus == 'COMPLETED'}">
+                    <a href="${pageContext.request.contextPath}/customer/review?bookingId=${b.bookingId}"
+                       class="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition">
+                      <i class="fa-solid fa-star mr-1"></i> Đánh giá
+>>>>>>> Stashed changes
                     </a>
                   </c:if>
                 </div>
