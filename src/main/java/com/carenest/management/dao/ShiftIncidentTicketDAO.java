@@ -47,6 +47,7 @@ public class ShiftIncidentTicketDAO {
                 + "WHERE b.booking_id = ? "
                 + "  AND (b.creator_user_id = ? OR b.payer_user_id = ? OR r.elderly_user_id = ? OR r.guardian_user_id = ?) "
                 + "  AND (b.booking_status IN (" + REPORTABLE_BOOKING_STATUSES_SQL + ") OR b.checkin_time IS NOT NULL) "
+                + "  AND NOT (b.booking_status = 'COMPLETED' AND COALESCE(b.checkout_time, b.end_time) < DATE_SUB(NOW(), INTERVAL 24 HOUR)) "
                 + "FOR UPDATE";
         try (PreparedStatement ps = conn.prepareStatement(verifySql)) {
             ps.setInt(1, bookingId);

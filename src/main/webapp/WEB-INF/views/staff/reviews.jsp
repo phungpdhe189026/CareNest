@@ -58,8 +58,9 @@
     </div>
 
     <!-- Thanh tìm kiếm & lọc -->
-    <form action="${pageContext.request.contextPath}/staff/reviews" method="GET"
+    <form id="reviewFilterForm" action="${pageContext.request.contextPath}/staff/reviews" method="GET"
           class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+      <input type="hidden" name="page" id="pageInput" value="1" />
       <div class="lg:col-span-2">
         <label class="block text-xs font-semibold text-slate-600 mb-1">Tìm kiếm Đánh giá</label>
         <input type="text" name="rq" value="${rq}" placeholder="Tên khách hàng, điều dưỡng, mã đơn, nhận xét..."
@@ -98,6 +99,12 @@
 
     <!-- Danh sách đánh giá -->
     <div class="space-y-4">
+      <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+        <span>Hiển thị <strong class="text-slate-800">${startItem}&ndash;${endItem}</strong> / <strong class="text-slate-800">${totalRows}</strong> đánh giá (20 đánh giá/trang)</span>
+        <c:if test="${totalPages > 1}">
+          <span>Trang <strong class="text-slate-800">${page}</strong>/${totalPages}</span>
+        </c:if>
+      </div>
       <c:choose>
         <c:when test="${empty reviews}">
           <div class="bg-white rounded-3xl border border-slate-200 p-12 text-center shadow-sm text-slate-500">
@@ -150,6 +157,30 @@
           </c:forEach>
         </c:otherwise>
       </c:choose>
+
+      <c:if test="${totalPages > 1}">
+        <div class="bg-white rounded-2xl border border-slate-200 px-5 py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-slate-500">
+            Hiển thị <strong>${startItem}&ndash;${endItem}</strong> / <strong>${totalRows}</strong> đánh giá &bull; Trang <strong>${page}</strong>/${totalPages}
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <c:if test="${page > 1}">
+              <button type="button" onclick="goToPage(${page - 1})"
+                      class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">&laquo; Trước</button>
+            </c:if>
+            <c:forEach var="p" begin="1" end="${totalPages}">
+              <c:if test="${p == 1 || p == totalPages || (p >= page - 2 && p <= page + 2)}">
+                <button type="button" onclick="goToPage(${p})"
+                        class="px-3 py-1.5 rounded-xl border text-xs font-bold transition ${p == page ? 'bg-brand-600 text-white border-brand-600' : 'border-slate-200 text-slate-700 hover:bg-slate-100'}">${p}</button>
+              </c:if>
+            </c:forEach>
+            <c:if test="${page < totalPages}">
+              <button type="button" onclick="goToPage(${page + 1})"
+                      class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">Sau &raquo;</button>
+            </c:if>
+          </div>
+        </div>
+      </c:if>
     </div>
   </main>
 
@@ -177,6 +208,10 @@
   </div>
 
   <script>
+    function goToPage(p) {
+      document.getElementById('pageInput').value = p;
+      document.getElementById('reviewFilterForm').submit();
+    }
     function openReplyReviewModal(reviewId, bookingCode) {
       document.getElementById('replyReviewId').value = reviewId;
       document.getElementById('replyBookingLabel').textContent = '#' + bookingCode;

@@ -594,7 +594,7 @@
             </button>
             <button type="button" onclick="setDispatchReason('Điều dưỡng hỏng xe / báo ốm đột xuất')"
                     class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-brand-400 text-[11px] font-semibold text-slate-700">
-              Báo ốm / hỏng xe
+              Lí do cá nhân
             </button>
           </div>
           <input type="text" id="dispatchReasonInput" maxlength="240"
@@ -606,12 +606,12 @@
               <input type="checkbox" id="dispatchRecordViolation" value="1"
                      onchange="document.getElementById('dispatchViolationType').classList.toggle('hidden', !this.checked)"
                      class="rounded text-rose-600" />
-              <span>Ghi nhận vi phạm cho điều dưỡng cũ (áp dụng xử phạt bậc thang)</span>
+              <span>Ghi nhận vi phạm cho điều dưỡng cũ </span>
             </label>
             <select id="dispatchViolationType" class="hidden w-full rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
-              <option value="NO_SHOW">Bỏ ca / Trễ quá giờ không đến (NO_SHOW)</option>
-              <option value="FAKE_EVV">Gian lận Check-in / Check-out (FAKE_EVV)</option>
-              <option value="LATE_CANCEL">Hủy ca sát giờ (LATE_CANCEL)</option>
+              <option value="NO_SHOW">Bỏ ca / Trễ quá giờ không đến </option>
+              <option value="FAKE_EVV">Gian lận Check-in / Check-out </option>
+              <option value="LATE_CANCEL">Hủy ca sát giờ </option>
               <option value="CUSTOMER_COMPLAINT">Phản ánh thái độ / quy trình</option>
             </select>
           </div>
@@ -896,13 +896,6 @@
     }
 
     function renderCandidates(data) {
-      const vWrap = document.getElementById('dispatchViolationWrap');
-      const vChk = document.getElementById('dispatchRecordViolation');
-      const vSel = document.getElementById('dispatchViolationType');
-      if (vChk) vChk.checked = false;
-      if (vSel) vSel.classList.add('hidden');
-      if (vWrap) vWrap.classList.toggle('hidden', !(hasCg && !cgCancelled));
-
       const container = document.getElementById('candidatesContainer');
       container.innerHTML = '';
 

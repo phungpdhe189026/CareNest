@@ -14,6 +14,8 @@ import java.util.Map;
  */
 public class ManagerLiveShiftService {
 
+    public static final int DEFAULT_PAGE_SIZE = 20;
+
     private final ManagerLiveShiftDAO liveShiftDAO = new ManagerLiveShiftDAO();
 
     public Map<String, Object> loadLiveShiftDashboard(
@@ -22,7 +24,8 @@ public class ManagerLiveShiftService {
             String rawServiceType,
             String rawAvailability,
             String rawDate,
-            String rawSort) throws SQLException {
+            String rawSort,
+            String rawPage) throws SQLException {
 
         String keyword = trimOrNull(rawKeyword);
         String status = normalizeStatus(rawStatus);
@@ -30,11 +33,23 @@ public class ManagerLiveShiftService {
         String availability = normalizeAvailability(rawAvailability);
         LocalDate dateFilter = parseDateOrNull(rawDate);
         String sortBy = normalizeSort(rawSort);
+        int page = Math.max(1, parseIntOrDefault(rawPage, 1));
 
         Map<String, Integer> kpis = liveShiftDAO.getLiveShiftKpis(LocalDate.now());
         List<String> serviceTypes = liveShiftDAO.getDistinctServiceTypes();
+        int totalRows = liveShiftDAO.countLiveShifts(keyword, status, serviceType, availability, dateFilter);
+        int totalPages = Math.max(1, (int) Math.ceil((double) totalRows / DEFAULT_PAGE_SIZE));
+        if (page > totalPages) {
+            page = totalPages;
+        }
         List<Map<String, Object>> shifts = liveShiftDAO.searchLiveShifts(
-                keyword, status, serviceType, availability, dateFilter, sortBy);
+                keyword, status, serviceType, availability, dateFilter, sortBy, page, DEFAULT_PAGE_SIZE);
+        for (Map<String, Object> row : shifts) {
+            enrichAlertBadge(row);
+        }
+
+        int startItem = totalRows == 0 ? 0 : (page - 1) * DEFAULT_PAGE_SIZE + 1;
+        int endItem = Math.min(totalRows, page * DEFAULT_PAGE_SIZE);
 
         Map<String, Object> model = new HashMap<>();
         model.put("kpis", kpis);
@@ -46,11 +61,54 @@ public class ManagerLiveShiftService {
         model.put("availability", availability);
         model.put("date", dateFilter != null ? dateFilter.toString() : "");
         model.put("sort", sortBy);
+        model.put("page", page);
+        model.put("pageSize", DEFAULT_PAGE_SIZE);
+        model.put("totalRows", totalRows);
+        model.put("totalPages", totalPages);
+        model.put("startItem", startItem);
+        model.put("endItem", endItem);
         return model;
     }
 
     public boolean toggleCaregiverAvailability(int caregiverId) throws SQLException {
         return liveShiftDAO.toggleCaregiverAvailability(caregiverId);
+    }
+
+    private void enrichAlertBadge(Map<String, Object> row) {
+        String st = (String) row.get("bookingStatus");
+        int minsSinceStart = ((Number) row.getOrDefault("minsSinceStart", 0)).intValue();
+        int minsSinceEnd = ((Number) row.getOrDefault("minsSinceEnd", 0)).intValue();
+        Integer checkinLateMins = (Integer) row.get("checkinLateMins");
+
+        String alertTone = null;
+        String alertLabel = null;
+        if (("CONFIRMED".equals(st) || "CHECKIN_PENDING_OVERRIDE".equals(st)) && minsSinceStart > 0) {
+            alertTone = minsSinceStart >= 15 ? "DANGER" : "WARN";
+            alertLabel = "Trễ Check-in " + formatDuration(minsSinceStart);
+        } else if ("IN_PROGRESS".equals(st) && minsSinceEnd > 0) {
+            alertTone = "DANGER";
+            alertLabel = "Treo Check-out quá " + formatDuration(minsSinceEnd);
+        } else if ("IN_PROGRESS".equals(st) && checkinLateMins != null && checkinLateMins > 10) {
+            alertTone = "WARN";
+            alertLabel = "Vào trễ " + formatDuration(checkinLateMins);
+        }
+        row.put("alertTone", alertTone);
+        row.put("alertLabel", alertLabel);
+    }
+
+    private String formatDuration(int totalMinutes) {
+        int mins = Math.max(1, totalMinutes);
+        if (mins < 60) {
+            return mins + "p";
+        }
+        int hours = mins / 60;
+        int rem = mins % 60;
+        if (hours < 24) {
+            return rem > 0 ? (hours + "h " + rem + "p") : (hours + " giờ");
+        }
+        int days = hours / 24;
+        int remHours = hours % 24;
+        return remHours > 0 ? (days + " ngày " + remHours + "h") : (days + " ngày");
     }
 
     private String normalizeStatus(String raw) {
@@ -89,6 +147,17 @@ public class ManagerLiveShiftService {
 
     private String trimOrDefault(String val, String fallback) {
         return (val != null && !val.isBlank()) ? val.trim() : fallback;
+    }
+
+    private int parseIntOrDefault(String raw, int fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     private LocalDate parseDateOrNull(String raw) {

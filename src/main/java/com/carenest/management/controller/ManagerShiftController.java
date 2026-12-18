@@ -30,7 +30,8 @@ public class ManagerShiftController extends HttpServlet {
                     request.getParameter("serviceType"),
                     request.getParameter("availability"),
                     request.getParameter("date"),
-                    request.getParameter("sort"));
+                    request.getParameter("sort"),
+                    request.getParameter("page"));
             model.forEach(request::setAttribute);
         } catch (SQLException e) {
             throw new ServletException("Failed to load live shift monitoring data", e);

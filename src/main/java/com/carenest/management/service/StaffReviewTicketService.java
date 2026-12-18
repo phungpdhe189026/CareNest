@@ -10,24 +10,53 @@ import java.util.Map;
  */
 public class StaffReviewTicketService {
 
+    public static final int DEFAULT_PAGE_SIZE = 20;
+
     private final StaffReviewTicketDAO dao = new StaffReviewTicketDAO();
 
     public Map<String, Object> loadDashboard(
             String rawRatingFilter,
             String rawReplyFilter,
-            String rawReviewKeyword) throws SQLException {
+            String rawReviewKeyword,
+            String rawPage) throws SQLException {
 
         String ratingFilter = normalizeRatingFilter(rawRatingFilter);
         String replyFilter = normalizeReplyFilter(rawReplyFilter);
         String reviewKeyword = rawReviewKeyword != null ? rawReviewKeyword.trim() : "";
+        int page = Math.max(1, parseIntOrDefault(rawPage, 1));
+
+        int totalRows = dao.countReviews(ratingFilter, replyFilter, reviewKeyword);
+        int totalPages = Math.max(1, (int) Math.ceil((double) totalRows / DEFAULT_PAGE_SIZE));
+        if (page > totalPages) {
+            page = totalPages;
+        }
+        int startItem = totalRows == 0 ? 0 : (page - 1) * DEFAULT_PAGE_SIZE + 1;
+        int endItem = Math.min(totalRows, page * DEFAULT_PAGE_SIZE);
 
         Map<String, Object> model = new HashMap<>();
         model.put("kpis", dao.getKpis());
-        model.put("reviews", dao.searchReviews(ratingFilter, replyFilter, reviewKeyword));
+        model.put("reviews", dao.searchReviews(ratingFilter, replyFilter, reviewKeyword, page, DEFAULT_PAGE_SIZE));
         model.put("ratingFilter", ratingFilter);
         model.put("replyFilter", replyFilter);
         model.put("rq", reviewKeyword);
+        model.put("page", page);
+        model.put("pageSize", DEFAULT_PAGE_SIZE);
+        model.put("totalRows", totalRows);
+        model.put("totalPages", totalPages);
+        model.put("startItem", startItem);
+        model.put("endItem", endItem);
         return model;
+    }
+
+    private int parseIntOrDefault(String raw, int fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     public boolean replyReview(int reviewId, int staffId, String staffReply) throws SQLException {
