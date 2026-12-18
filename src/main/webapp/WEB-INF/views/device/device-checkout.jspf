@@ -81,8 +81,6 @@
         <label><input type="radio" name="paymentMethod" value="BANK_TRANSFER" ${cash ? '' : 'checked'}> Online qua VNPAY</label>
         <label><input type="radio" name="paymentMethod" value="COD" ${cash ? 'checked' : ''}> Tiền mặt</label>
       </div>
-      <p id="method-text" data-paid="Đã đủ điểm thanh toán toàn bộ đơn."
-         data-cash="Người nhận trả tiền mặt cho nhân viên giao hàng khi nhận thiết bị.">Bạn sẽ được chuyển đến VNPAY để thanh toán online sau khi đặt hàng. Hạn thanh toán 15 phút.</p>
       <small class="error" id="paymentMethodError" role="alert"><c:out value="${errors.paymentMethod}"/></small>
       <%@ include file="/WEB-INF/views/common/loyalty-checkout.jspf" %>
       <div class="row total" aria-live="polite">

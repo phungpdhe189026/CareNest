@@ -27,8 +27,6 @@
   const price = Math.round(Number(byId('unit').dataset.unit) * 100);
   const format = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
   const submit = byId('place');
-  const description = byId('method-text');
-  const transferText = description.textContent;
   const buttonLabel = submit.querySelector('span');
   const transferLabel = buttonLabel.textContent;
   let sending = false;
@@ -51,7 +49,6 @@
     const net = window.updateLoyalty?.(gross) ?? gross;
     byId('amount').textContent = valid ? format.format(net) : '\u2014';
     byId('currency').hidden = !valid;
-    description.textContent = valid && !net ? description.dataset.paid : cash ? description.dataset.cash : transferText;
     buttonLabel.textContent = sending ? submit.dataset.sending
       : cash || !net ? submit.dataset.cash : transferLabel;
     submit.disabled = sending || !valid || submit.dataset.ready !== 'true';
