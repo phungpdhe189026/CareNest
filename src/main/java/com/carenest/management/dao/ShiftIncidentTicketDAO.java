@@ -148,7 +148,9 @@ public class ShiftIncidentTicketDAO {
                 row.put("createdAt", rs.getTimestamp("created_at"));
                 row.put("resolvedAt", rs.getTimestamp("resolved_at"));
                 row.put("bookingCode", rs.getString("booking_code"));
-                row.put("bookingStatus", rs.getString("booking_status"));
+                String bookingStatus = rs.getString("booking_status");
+                row.put("bookingStatus", bookingStatus);
+                row.put("bookingStatusDisplay", ShiftTimeUtil.formatBookingStatus(bookingStatus));
                 row.put("startTime", rs.getTimestamp("start_time"));
                 row.put("endTime", rs.getTimestamp("end_time"));
                 Timestamp ci = rs.getTimestamp("checkin_time");

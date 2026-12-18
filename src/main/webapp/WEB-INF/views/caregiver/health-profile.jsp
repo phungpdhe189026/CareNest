@@ -72,7 +72,7 @@
       <div class="health-info-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         <div><span class="text-sm text-slate-500">Họ và tên</span><p class="font-semibold"><c:out value="${profile.fullName}" default="Chưa cập nhật"/></p></div>
         <div><span class="text-sm text-slate-500">Ngày sinh</span><p><c:out value="${profile.dob}" default="Chưa cập nhật"/></p></div>
-        <div><span class="text-sm text-slate-500">Giới tính</span><p><c:out value="${profile.gender}" default="Chưa cập nhật"/></p></div>
+        <div><span class="text-sm text-slate-500">Giới tính</span><p><c:choose><c:when test="${profile.gender == 'MALE'}">Nam</c:when><c:when test="${profile.gender == 'FEMALE'}">Nữ</c:when><c:when test="${profile.gender == 'OTHER'}">Khác</c:when><c:otherwise>Chưa cập nhật</c:otherwise></c:choose></p></div>
         <div><span class="text-sm text-slate-500">Số điện thoại</span><p><c:out value="${profile.homePhone}" default="Chưa cập nhật"/></p></div>
         <div><span class="text-sm text-slate-500">Liên hệ khẩn cấp</span><p><c:out value="${profile.examination.emergencyContactName}" default="Chưa cập nhật"/> · <c:out value="${profile.examination.emergencyContactPhone}" default="Chưa cập nhật"/></p></div>
         <div class="sm:col-span-2"><span class="text-sm text-slate-500">Địa chỉ</span><p><c:out value="${profile.address}" default="Chưa cập nhật"/></p></div>

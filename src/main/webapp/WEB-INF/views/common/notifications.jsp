@@ -59,7 +59,7 @@
                     <h3 class="text-sm font-bold text-slate-900"><c:out value="${n.title}" /></h3>
                   </div>
                   <p class="text-sm text-slate-600"><c:out value="${n.message}" /></p>
-                  <div class="text-xs text-slate-400"><c:out value="${n.createdAt}" /></div>
+                  <div class="text-xs text-slate-400"><c:out value="${n.createdAtDisplay}" /></div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <c:if test="${not empty n.actionUrl}">
