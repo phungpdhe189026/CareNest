@@ -27,14 +27,18 @@
       </div>
     </div>
     <c:if test="${available}">
+      <c:set var="quantityLimit" value="${product.stock lt maxOrderQuantity ? product.stock : maxOrderQuantity}"/>
       <div class="row pricing">
         <div><strong class="price" id="unit" data-unit="${product.sale_price}"><fmt:formatNumber value="${product.sale_price}"/> ₫</strong> / chiếc</div>
         <div>
           <label for="quantity">Số lượng</label>
           <div class="stepper">
             <button type="button" id="minus" aria-label="Giảm số lượng" disabled>−</button>
-            <input id="quantity" name="quantity" inputmode="numeric" type="number" min="1" max="${product.stock}" step="1" required
-                   data-range="Chọn số nguyên từ 1 đến ${product.stock}."
+            <input id="quantity" name="quantity" inputmode="numeric" type="number" min="1" max="${quantityLimit}" step="1" required
+                   data-order-limit="${maxOrderQuantity}"
+                   data-invalid="Số lượng phải là số nguyên dương."
+                   data-over-limit="Mỗi đơn hàng chỉ được mua tối đa ${maxOrderQuantity} thiết bị."
+                   data-over-stock="Số lượng thiết bị vượt quá tồn kho hiện có."
                    aria-describedby="quantityError" value="<c:out value="${retry ? param.quantity : 1}"/>">
             <button type="button" id="plus" aria-label="Tăng số lượng">+</button>
           </div>

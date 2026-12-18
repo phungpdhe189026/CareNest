@@ -55,6 +55,7 @@ public class DeviceOrderController extends HttpServlet {
                 LoyaltyView.load(req, user.getUserId(), null);
                 var product = service.getProduct();
                 req.setAttribute("product", product);
+                req.setAttribute("maxOrderQuantity", DeviceOrderService.MAX_ORDER_QUANTITY);
                 if (product != null && "AVAILABLE".equals(product.get("status"))) {
                     req.setAttribute("checkoutCode", quote(session, user, product));
                 }

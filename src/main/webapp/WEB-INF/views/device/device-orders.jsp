@@ -7,7 +7,7 @@
 <head>
   <%@ include file="/WEB-INF/jspf/head.jspf" %>
   <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/device-orders.css?v=20261216-2">
-  <script defer charset="UTF-8" src="${pageContext.request.contextPath}/assets/js/device-orders.js?v=20261218-2"></script>
+  <script defer charset="UTF-8" src="${pageContext.request.contextPath}/assets/js/device-orders.js?v=20261218-3"></script>
 </head>
 <body class="device-page ${sessionScope.easyMode ? 'easy-mode' : ''}">
 <%@ include file="/WEB-INF/jspf/navbar.jspf" %>
