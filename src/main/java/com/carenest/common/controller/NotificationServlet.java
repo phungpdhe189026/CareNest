@@ -1,8 +1,9 @@
 package com.carenest.common.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
+import com.carenest.common.dto.NotificationFeedItem;
+import com.carenest.common.service.NotificationService;
 import com.carenest.common.util.JsonUtil;
-import com.carenest.health.dto.NotificationFeedItem;
 import com.carenest.health.service.TelemetrySosService;
 import com.carenest.management.service.IncidentService;
 import jakarta.servlet.annotation.WebServlet;
@@ -23,6 +24,7 @@ import java.util.Map;
 @WebServlet(name = "NotificationServlet", urlPatterns = {"/api/notifications", "/api/notifications/mark-read"})
 public class NotificationServlet extends HttpServlet {
 
+    private final NotificationService notificationService = new NotificationService();
     private final TelemetrySosService telemetrySosService = new TelemetrySosService();
     private final IncidentService incidentService = new IncidentService();
 
@@ -48,8 +50,8 @@ public class NotificationServlet extends HttpServlet {
             }
 
             if ("FAMILY".equals(role) || "ELDERLY".equals(role)) {
-                int unreadCount = telemetrySosService.countUnreadNotifications(user.getUserId());
-                List<NotificationFeedItem> items = telemetrySosService.loadCustomerNotificationFeed(user.getUserId());
+                int unreadCount = notificationService.countUnreadNotifications(user.getUserId());
+                List<NotificationFeedItem> items = notificationService.loadCustomerNotificationFeed(user.getUserId());
                 Map<String, Object> payload = new HashMap<>();
                 payload.put("unreadCount", unreadCount);
                 payload.put("items", items);
@@ -79,7 +81,7 @@ public class NotificationServlet extends HttpServlet {
             return;
         }
         try {
-            telemetrySosService.markAllNotificationsRead(user.getUserId());
+            notificationService.markAllNotificationsRead(user.getUserId());
             response.getWriter().write("{\"ok\":true}");
         } catch (SQLException e) {
             System.err.println("[NotificationServlet] Failed to mark notifications read: " + e.getMessage());

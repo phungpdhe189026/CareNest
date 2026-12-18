@@ -1,37 +1,39 @@
 package com.carenest.shift.dao;
 
-import com.carenest.common.DbContext;
-import com.carenest.common.util.ShiftTimeUtil;
-import com.carenest.loyalty.service.LoyaltyService;
+import com.carenest.common.util.JdbcHelper;
 import com.carenest.shift.dto.CheckoutDetailDTO;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.sql.Types;
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * JDBC data access for caregiver EVV Check-out ({@code /caregiver/checkout}).
- * Preserves the rule that Post-Shift Report submission and {@code PAID} settlement
- * must both be satisfied before check-out can transition a shift to {@code COMPLETED}.
+ * Pure JDBC data access for caregiver EVV Check-out ({@code /caregiver/checkout}).
+ * Business validation, payout calculation, notifications, and loyalty settlement live in {@link com.carenest.shift.service.CheckoutService}.
  */
 public class CheckoutDAO {
 
-    public static final int DEFAULT_MIN_SHIFT_MINUTES = 15;
-    public static final int DEFAULT_COMMISSION_PCT = 20;
+    /**
+     * Locked booking snapshot returned within a check-out transaction.
+     */
+    public record CheckoutLockSnapshot(
+            String bookingCode,
+            BigDecimal totalAmount,
+            String bookingStatus,
+            String paymentStatus,
+            Timestamp checkinTime,
+            boolean hasReport,
+            Set<Integer> recipientUserIds) {
+    }
 
     /**
-     * Loads check-out context for {@code caregiverId}, ensuring a 6-digit EVV OTP exists when ready.
+     * Reads raw check-out display data for {@code bookingId} assigned to {@code caregiverId}.
      */
-    public CheckoutDetailDTO findCheckoutDetail(int bookingId, int caregiverId) throws SQLException {
+    public CheckoutDetailDTO findCheckoutDetail(Connection conn, int bookingId, int caregiverId) throws SQLException {
         String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, "
                 + "b.payment_method, b.payment_status, (b.total_amount + COALESCE(b.points_discount, 0)) AS total_amount, "
                 + "b.start_time, b.end_time, b.checkin_time, b.checkin_method, b.early_checkin_reason, b.checkout_time, "
@@ -46,44 +48,57 @@ public class CheckoutDAO {
                 + "LEFT JOIN PostShiftReports pr ON pr.booking_id = b.booking_id "
                 + "WHERE b.booking_id = ? AND b.caregiver_id = ?";
 
-        try (Connection conn = DbContext.getConnection()) {
-            CheckoutDetailDTO dto = null;
-            try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setInt(1, bookingId);
-                ps.setInt(2, caregiverId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        dto = mapDetail(rs);
-                    }
-                }
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            ps.setInt(2, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapDetail(rs) : null;
             }
-            if (dto == null) {
-                return null;
-            }
-            dto.setEvvRadiusMeters(CheckinDAO.readRuleInt(conn, "EVV_RADIUS_METERS", CheckinDAO.DEFAULT_EVV_RADIUS_METERS));
-            dto.setMinShiftMinutes(CheckinDAO.readRuleInt(conn, "MIN_SHIFT_CHECKOUT_MIN", DEFAULT_MIN_SHIFT_MINUTES));
-            int commissionPct = CheckinDAO.readRuleInt(conn, "CAREGIVER_COMMISSION_PCT", DEFAULT_COMMISSION_PCT);
-            dto.setCommissionPct(commissionPct);
-            if (dto.getTotalAmount() != null) {
-                dto.setEstimatedPayout(computePayout(dto.getTotalAmount(), commissionPct));
-            }
-            return dto;
         }
     }
 
     /**
-     * Completes EVV Check-out inside a transaction, recording {@code checkout_time}, {@code checkout_lat},
-     * {@code checkout_lng}, {@code caregiver_payout}, clearing {@code evv_otp}, and notifying the customer/guardian.
+     * Acquires a row lock on the booking for check-out and loads its current settlement/report state.
      */
-    public boolean completeEvvCheckout(int bookingId, int caregiverId, Double lat, Double lng,
-                                       int minShiftMinutes, boolean otpVerified) throws SQLException {
-        String lockSql = "SELECT b.booking_code, (b.total_amount + COALESCE(b.points_discount, 0)) AS total_amount, b.booking_status, b.payment_status, "
-                + "b.checkin_time, b.creator_user_id, b.payer_user_id, "
+    public CheckoutLockSnapshot lockForCheckout(Connection conn, int bookingId, int caregiverId) throws SQLException {
+        String lockSql = "SELECT b.booking_code, (b.total_amount + COALESCE(b.points_discount, 0)) AS total_amount, "
+                + "b.booking_status, b.payment_status, b.checkin_time, b.creator_user_id, b.payer_user_id, "
                 + "r.elderly_user_id, r.guardian_user_id, "
                 + "EXISTS (SELECT 1 FROM PostShiftReports pr WHERE pr.booking_id = b.booking_id) AS has_report "
                 + "FROM Bookings b "
                 + "LEFT JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
                 + "WHERE b.booking_id = ? AND b.caregiver_id = ? FOR UPDATE";
+
+        try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
+            ps.setInt(1, bookingId);
+            ps.setInt(2, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                Set<Integer> recipientUsers = new LinkedHashSet<>();
+                addOptionalUser(recipientUsers, rs, "creator_user_id");
+                addOptionalUser(recipientUsers, rs, "payer_user_id");
+                addOptionalUser(recipientUsers, rs, "elderly_user_id");
+                addOptionalUser(recipientUsers, rs, "guardian_user_id");
+                return new CheckoutLockSnapshot(
+                        rs.getString("booking_code"),
+                        rs.getBigDecimal("total_amount"),
+                        rs.getString("booking_status"),
+                        rs.getString("payment_status"),
+                        rs.getTimestamp("checkin_time"),
+                        rs.getBoolean("has_report"),
+                        recipientUsers);
+            }
+        }
+    }
+
+    /**
+     * Transitions the locked booking to {@code COMPLETED}, storing departure coordinates,
+     * calculated caregiver payout, and clearing {@code evv_otp}.
+     */
+    public boolean markBookingCompleted(Connection conn, int bookingId, Double lat, Double lng, BigDecimal payout)
+            throws SQLException {
         String updateSql = "UPDATE Bookings "
                 + "SET booking_status = 'COMPLETED', "
                 + "    checkout_time = NOW(), "
@@ -92,110 +107,19 @@ public class CheckoutDAO {
                 + "    caregiver_payout = ?, "
                 + "    evv_otp = NULL "
                 + "WHERE booking_id = ?";
-
-        try (Connection conn = DbContext.getConnection()) {
-            conn.setAutoCommit(false);
-            try {
-                String bookingCode = null;
-                BigDecimal totalAmount = null;
-                String status = null;
-                String paymentStatus = null;
-                Timestamp checkinTs = null;
-                Set<Integer> recipientUsers = new LinkedHashSet<>();
-                boolean hasReport = false;
-
-                try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
-                    ps.setInt(1, bookingId);
-                    ps.setInt(2, caregiverId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            bookingCode = rs.getString("booking_code");
-                            totalAmount = rs.getBigDecimal("total_amount");
-                            status = rs.getString("booking_status");
-                            paymentStatus = rs.getString("payment_status");
-                            checkinTs = rs.getTimestamp("checkin_time");
-                            hasReport = rs.getBoolean("has_report");
-                            addOptionalUser(recipientUsers, rs, "creator_user_id");
-                            addOptionalUser(recipientUsers, rs, "payer_user_id");
-                            addOptionalUser(recipientUsers, rs, "elderly_user_id");
-                            addOptionalUser(recipientUsers, rs, "guardian_user_id");
-                        }
-                    }
-                }
-
-                boolean validStatus = "READY_TO_CHECKOUT".equals(status) || "WAIT_REPORT".equals(status);
-                if (totalAmount == null || !validStatus || !"PAID".equals(paymentStatus) || !hasReport) {
-                    conn.rollback();
-                    return false;
-                }
-
-                LocalDateTime now = LocalDateTime.now();
-
-                int commissionPct = CheckinDAO.readRuleInt(conn, "CAREGIVER_COMMISSION_PCT", DEFAULT_COMMISSION_PCT);
-                BigDecimal payout = computePayout(totalAmount, commissionPct);
-
-                try (PreparedStatement psUp = conn.prepareStatement(updateSql)) {
-                    CheckinDAO.setOptionalCoord(psUp, 1, lat);
-                    CheckinDAO.setOptionalCoord(psUp, 2, lng);
-                    psUp.setBigDecimal(3, payout);
-                    psUp.setInt(4, bookingId);
-                    if (psUp.executeUpdate() <= 0) {
-                        conn.rollback();
-                        return false;
-                    }
-                }
-
-                String durationText = checkinTs != null
-                        ? ShiftTimeUtil.formatDuration(checkinTs, Timestamp.valueOf(now))
-                        : null;
-                String title = "Hoàn tất ca #" + bookingCode;
-                String message = "Điều dưỡng đã hoàn tất Check-out lúc "
-                        + now.format(DateTimeFormatter.ofPattern("HH:mm"))
-                        + (durationText != null ? " (thời lượng " + durationText + ")" : "")
-                        + ". Bạn có thể xem chi tiết và đánh giá dịch vụ.";
-                insertCompletionNotifications(conn, recipientUsers, bookingId, title, message);
-                LoyaltyService.settle(conn, LoyaltyService.Source.BOOKING, bookingId);
-
-                conn.commit();
-                return true;
-            } catch (SQLException ex) {
-                conn.rollback();
-                throw ex;
-            } finally {
-                conn.setAutoCommit(true);
-            }
+        try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
+            JdbcHelper.setNullableDouble(ps, 1, lat);
+            JdbcHelper.setNullableDouble(ps, 2, lng);
+            ps.setBigDecimal(3, payout);
+            ps.setInt(4, bookingId);
+            return ps.executeUpdate() > 0;
         }
-    }
-
-    private BigDecimal computePayout(BigDecimal totalAmount, int commissionPct) {
-        return totalAmount
-                .multiply(BigDecimal.valueOf(100 - commissionPct))
-                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
     }
 
     private void addOptionalUser(Set<Integer> target, ResultSet rs, String col) throws SQLException {
-        int id = rs.getInt(col);
-        if (!rs.wasNull() && id > 0) {
+        Integer id = JdbcHelper.getNullableInt(rs, col);
+        if (id != null && id > 0) {
             target.add(id);
-        }
-    }
-
-    private void insertCompletionNotifications(Connection conn, Set<Integer> userIds, int bookingId,
-                                               String title, String message) throws SQLException {
-        if (userIds.isEmpty()) {
-            return;
-        }
-        String sql = "INSERT INTO Notifications (user_id, booking_id, noti_type, title, message, action_url) "
-                + "VALUES (?, ?, 'SHIFT_COMPLETED', ?, ?, '/customer/appointments')";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            for (int uid : userIds) {
-                ps.setInt(1, uid);
-                ps.setInt(2, bookingId);
-                ps.setString(3, title);
-                ps.setString(4, message);
-                ps.addBatch();
-            }
-            ps.executeBatch();
         }
     }
 
@@ -223,8 +147,8 @@ public class CheckoutDAO {
         d.setRecipientPhone(rs.getString("recipient_phone"));
         d.setCustomerName(rs.getString("customer_name"));
         d.setCustomerPhone(rs.getString("customer_phone"));
-        int reportId = rs.getInt("report_id");
-        d.setHasReport(!rs.wasNull() && reportId > 0);
+        Integer reportId = JdbcHelper.getNullableInt(rs, "report_id");
+        d.setHasReport(reportId != null && reportId > 0);
         d.setReportSummary(rs.getString("health_summary"));
         d.setReportIncidents(rs.getString("minor_incidents"));
         d.setReportAbnormalTrend(rs.getBoolean("has_abnormal_trend"));
