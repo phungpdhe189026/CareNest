@@ -76,8 +76,6 @@ public class FamilyLinkInvitationController extends HttpServlet {
         String path = request.getServletPath();
         try {
             if ("FAMILY".equals(user.getRole()) && "/family/links".equals(path)) {
-<<<<<<< Updated upstream
-=======
                 // Giá trị thao tác đến từ ô ẩn của biểu mẫu; chỉ cho phép đúng các lựa chọn giao diện cung cấp.
                 String action = request.getParameter("action");
                 if ("cancel".equals(action)) {
@@ -92,7 +90,6 @@ public class FamilyLinkInvitationController extends HttpServlet {
                     response.sendError(HttpServletResponse.SC_BAD_REQUEST);
                     return;
                 }
->>>>>>> Stashed changes
                 // Người thân gửi lời mời bằng số điện thoại tài khoản người cao tuổi.
                 // Tầng nghiệp vụ chuẩn hóa/kiểm tra số điện thoại; tầng dữ liệu tìm tài khoản đích và tạo lời mời.
                 String result = service.invite(user.getUserId(), request.getParameter("phone"));

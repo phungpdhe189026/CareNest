@@ -1,6 +1,7 @@
 package com.carenest.health.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
+import com.carenest.common.entity.Caregiver;
 import com.carenest.health.dto.HealthExaminationDTO;
 import com.carenest.health.dto.HealthProfileDTO;
 import com.carenest.health.service.MedicationReminderService;
@@ -257,8 +258,6 @@ public class HealthProfileController extends HttpServlet {
                     bookingId, user.getUserId(), user.getRole());
             // Không có profile có thể là ca không hợp lệ hoặc loại hợp đồng không được cấp quyền xem.
             if (profile == null) {
-<<<<<<< Updated upstream
-=======
                 String contractType = profileService.findAssignedCaregiverContractType(
                         bookingId, user.getUserId(), user.getRole());
                 // Có ca hợp lệ nhưng hợp đồng không phải hợp đồng lao động chính thức: trả 403, không trả bệnh án.
@@ -271,14 +270,13 @@ public class HealthProfileController extends HttpServlet {
                             .forward(request, response);
                     return;
                 }
->>>>>>> Stashed changes
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
             }
             // Chỉ đưa DTO bệnh án sang JSP đọc; route này không có form sửa hay nút lưu.
             request.setAttribute("profile", profile);
             request.setAttribute("bookingId", bookingId);
-request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forward(request, response);
+            request.getRequestDispatcher("/WEB-INF/views/caregiver/health-profile.jsp").forward(request, response);
         } catch (NumberFormatException e) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
         } catch (SQLException e) {

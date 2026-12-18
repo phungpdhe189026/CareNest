@@ -125,9 +125,6 @@ public class FamilyLinkInvitationDAO {
         return rows;
     }
 
-<<<<<<< Updated upstream
-    /** Tao loi moi neu so dien thoai thuoc mot tai khoan ELDERLY va chua co lien ket. */
-=======
     /** Hủy lời mời đang chờ do chính tài khoản FAMILY đã gửi. */
     public String cancelPendingByFamily(int invitationId, int familyUserId) throws SQLException {
         String sql = "DELETE FROM FamilyLinkInvitations "
@@ -140,7 +137,6 @@ public class FamilyLinkInvitationDAO {
     }
 
     /** Tạo lời mời nếu số điện thoại thuộc tài khoản người cao tuổi và hai bên chưa liên kết. */
->>>>>>> Stashed changes
     public String create(int familyUserId, String elderlyPhone) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
             // Các bước tìm tài khoản, kiểm tra trùng và tạo lời mời phải cùng thành công.

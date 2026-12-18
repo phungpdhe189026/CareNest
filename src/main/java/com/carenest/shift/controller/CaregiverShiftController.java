@@ -1,16 +1,16 @@
 package com.carenest.shift.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
-import com.carenest.common.entity.PostShiftReport;
+import com.carenest.common.util.AuthUtil;
 import com.carenest.common.util.GeoUtil;
-import com.carenest.shift.dao.ShiftDAO;
+import com.carenest.shift.service.CaregiverShiftService;
+import com.carenest.shift.service.CaregiverShiftService.ReportSubmitResult;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.sql.SQLException;
 
 /**
@@ -20,15 +20,14 @@ import java.sql.SQLException;
 @WebServlet(name = "CaregiverShiftController", urlPatterns = {"/caregiver/shift"})
 public class CaregiverShiftController extends HttpServlet {
 
-    private final ShiftDAO shiftDAO = new ShiftDAO();
+    private final CaregiverShiftService shiftService = new CaregiverShiftService();
 
+    // Nhận POST /caregiver/shift -> gọi CaregiverShiftService xử lý bật/tắt Online, cập nhật GPS, nhận đơn, hủy ca, nộp báo cáo -> redirect về /caregiver/shifts
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        UserSessionDTO user = request.getSession(false) != null
-                ? (UserSessionDTO) request.getSession(false).getAttribute("currentUser") : null;
+        UserSessionDTO user = AuthUtil.requireRole(request, response, "CAREGIVER");
         if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
         String action = request.getParameter("action");
@@ -39,7 +38,7 @@ public class CaregiverShiftController extends HttpServlet {
                         || "1".equals(request.getParameter("online"));
                 Double lat = GeoUtil.parseCoordinate(request.getParameter("lat"));
                 Double lng = GeoUtil.parseCoordinate(request.getParameter("lng"));
-                shiftDAO.setCaregiverOnline(user.getUserId(), online, lat, lng);
+                shiftService.setCaregiverOnline(user.getUserId(), online, lat, lng);
                 String gpsFlag = (online && GeoUtil.isValidCoordinates(lat, lng)) ? "&gpsUpdated=1" : "";
                 response.sendRedirect(baseRedirect + "?online=" + (online ? "1" : "0") + gpsFlag);
                 return;
@@ -47,40 +46,31 @@ public class CaregiverShiftController extends HttpServlet {
             if ("update_location".equals(action)) {
                 Double lat = GeoUtil.parseCoordinate(request.getParameter("lat"));
                 Double lng = GeoUtil.parseCoordinate(request.getParameter("lng"));
-                boolean updated = GeoUtil.isValidCoordinates(lat, lng)
-                        && shiftDAO.updateCaregiverLocation(user.getUserId(), lat, lng);
+                boolean updated = shiftService.updateCaregiverLocation(user.getUserId(), lat, lng);
                 response.sendRedirect(baseRedirect + "?gpsUpdated=" + (updated ? "1" : "0"));
                 return;
             }
 
-            int bookingId = Integer.parseInt(request.getParameter("bookingId"));
+            Integer bookingId = parsePositiveInt(request.getParameter("bookingId"));
+            if (bookingId == null) {
+                response.sendRedirect(baseRedirect + "?acceptError=not_found");
+                return;
+            }
             if ("accept".equals(action) || "claim".equals(action)) {
-                String result = shiftDAO.acceptMarketBooking(bookingId, user.getUserId());
+                String result = shiftService.acceptMarketBooking(bookingId, user.getUserId());
                 if ("OK".equals(result)) {
-                    response.sendRedirect(request.getContextPath() + "/caregiver/health-profile?bookingId="
-                            + bookingId + "&claimed=1");
+                    response.sendRedirect(baseRedirect + "?tab=open&claimed=1");
                 } else {
-                    response.sendRedirect(baseRedirect + "?acceptError=" + result);
+                    response.sendRedirect(baseRedirect + "?tab=open&acceptError=" + result);
                 }
             } else if ("start".equals(action)) {
                 // Route all check-in requests through EVV GPS/OTP verification.
                 response.sendRedirect(request.getContextPath() + "/caregiver/checkin?bookingId=" + bookingId);
             } else if ("cancel".equals(action)) {
                 String reason = request.getParameter("cancelReason");
-                boolean ok = shiftDAO.cancelShiftByCaregiver(bookingId, user.getUserId(), reason);
+                boolean ok = shiftService.cancelShiftByCaregiver(bookingId, user.getUserId(), reason);
                 response.sendRedirect(baseRedirect + "?cancelled=" + (ok ? "1" : "0"));
             } else if ("submit_report".equals(action)) {
-<<<<<<< Updated upstream
-                PostShiftReport report = new PostShiftReport();
-                report.setBookingId(bookingId);
-                report.setCaregiverId(user.getUserId());
-                report.setSystolicBp(parseOptionalInt(request.getParameter("systolicBp")));
-                report.setDiastolicBp(parseOptionalInt(request.getParameter("diastolicBp")));
-                report.setHeartRate(parseOptionalInt(request.getParameter("heartRate")));
-                String temp = request.getParameter("temperature");
-                if (temp != null && !temp.isBlank()) {
-                    report.setTemperature(new BigDecimal(temp.trim()));
-=======
                 ReportSubmitResult res = shiftService.submitPostShiftReport(
                         bookingId,
                         user.getUserId(),
@@ -91,27 +81,27 @@ public class CaregiverShiftController extends HttpServlet {
                 } else {
                     request.getSession(true).setAttribute("shiftActionError", res.errorMessage());
                     response.sendRedirect(baseRedirect + "?reported=0");
->>>>>>> Stashed changes
                 }
-                report.setMinorIncidents(request.getParameter("minorIncidents"));
-                report.setHealthSummary(request.getParameter("healthSummary"));
-                report.setAbnormalTrend("true".equals(request.getParameter("hasAbnormalTrend")));
-                String nextStatus = shiftDAO.submitPostShiftReport(report);
-                response.sendRedirect(baseRedirect + (nextStatus != null
-                        ? "?reported=1&nextStatus=" + nextStatus
-                        : "?reported=0"));
             } else if ("checkout".equals(action) || "complete".equals(action)) {
-                boolean ok = shiftDAO.checkoutService(bookingId, user.getUserId());
-                response.sendRedirect(baseRedirect + (ok ? "?checkout=1" : "?checkoutError=1"));
+                // Route all check-out requests through EVV verification.
+                response.sendRedirect(request.getContextPath() + "/caregiver/checkout?bookingId=" + bookingId);
             } else {
                 response.sendRedirect(baseRedirect);
             }
-        } catch (SQLException | NumberFormatException e) {
+        } catch (SQLException e) {
             throw new ServletException("Failed to process shift action: " + action, e);
         }
     }
 
-    private Integer parseOptionalInt(String val) {
-        return (val != null && !val.isBlank()) ? Integer.parseInt(val.trim()) : null;
+    private Integer parsePositiveInt(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            int val = Integer.parseInt(raw.trim());
+            return val > 0 ? val : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 }

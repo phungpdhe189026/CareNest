@@ -1,20 +1,20 @@
 package com.carenest.shift.service;
 
 import com.carenest.booking.dao.BookingDAO;
+import com.carenest.common.entity.Caregiver;
+import com.carenest.common.entity.PostShiftReport;
+import com.carenest.common.util.GeoUtil;
 import com.carenest.shift.dao.ShiftDAO;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Service layer for Caregiver Shifts and Pre-booked Minitab (/caregiver/shifts).
+ * Service layer for Caregiver shifts dashboard, availability/GPS, marketplace claim/cancel,
+ * and post-shift report submission ({@code /caregiver/shifts}, {@code /caregiver/shift}).
  */
 public class CaregiverShiftService {
 
-<<<<<<< Updated upstream
-    private final ShiftDAO shiftDAO = new ShiftDAO();
-    private final BookingDAO bookingDAO = new BookingDAO();
-=======
     private static final int MAX_MINOR_INCIDENTS_LEN = 500;
     private static final int MAX_HEALTH_SUMMARY_LEN = 1000;
 
@@ -29,11 +29,13 @@ public class CaregiverShiftService {
         this.shiftDAO = shiftDAO;
         this.bookingDAO = bookingDAO;
     }
->>>>>>> Stashed changes
 
     public Map<String, Object> loadDashboardData(int caregiverId) throws SQLException {
         bookingDAO.processPlatformDispatchTick();
         Map<String, Object> data = new HashMap<>();
+        String contractType = shiftDAO.getCaregiverContractType(caregiverId);
+        data.put("contractType", contractType);
+        data.put("canViewHealthProfile", Caregiver.isLaborContract(contractType));
         data.put("isOnline", shiftDAO.isCaregiverOnline(caregiverId));
         data.put("caregiverLoc", shiftDAO.getCaregiverLocationInfo(caregiverId));
         data.put("isBusyWithShift", shiftDAO.isCaregiverBusyWithShift(caregiverId));
@@ -43,8 +45,6 @@ public class CaregiverShiftService {
         data.put("nowMillis", System.currentTimeMillis());
         return data;
     }
-<<<<<<< Updated upstream
-=======
 
     public boolean setCaregiverOnline(int caregiverId, boolean online, Double lat, Double lng) throws SQLException {
         return shiftDAO.setCaregiverOnline(caregiverId, online, lat, lng);
@@ -117,5 +117,4 @@ public class CaregiverShiftService {
             return new ReportSubmitResult(false, null, message);
         }
     }
->>>>>>> Stashed changes
 }

@@ -2,6 +2,7 @@ package com.carenest.shift.dao;
 
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.DbContext;
+import com.carenest.common.entity.Caregiver;
 import com.carenest.common.entity.PostShiftReport;
 import com.carenest.common.entity.Review;
 import com.carenest.common.util.GeoUtil;
@@ -9,7 +10,6 @@ import com.carenest.common.util.OtpUtil;
 import com.carenest.shift.dto.CaregiverLocationDTO;
 import com.carenest.shift.dto.CaregiverShiftDTO;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -28,7 +28,6 @@ public class ShiftDAO {
 
     private static final String ONGOING_UNCHECKED_OUT_STATUSES =
             "'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS', 'WAIT_REPORT', 'PENDING_FINAL_PAYMENT', 'READY_TO_CHECKOUT'";
-    private static final int DEFAULT_COMMISSION_PCT = 20;
 
     private final BookingDAO bookingDAO = new BookingDAO();
 
@@ -39,6 +38,17 @@ public class ShiftDAO {
             ps.setInt(1, caregiverId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() && rs.getBoolean("is_online");
+            }
+        }
+    }
+
+    public String getCaregiverContractType(int caregiverId) throws SQLException {
+        String sql = "SELECT contract_type FROM Caregivers WHERE caregiver_id = ?";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString("contract_type") : null;
             }
         }
     }
@@ -130,8 +140,12 @@ public class ShiftDAO {
     }
 
     public List<CaregiverShiftDTO> getShiftsByCaregiverId(int caregiverId) throws SQLException {
-        String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, b.payment_method, b.payment_status, "
-                + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.pickup_lat, b.pickup_lng, "
+        String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, "
+                + "CASE WHEN bec.caregiver_id IS NOT NULL THEN 'CANCELLED' ELSE b.booking_status END AS booking_status, "
+                + "COALESCE(bec.cancel_reason, b.cancel_reason) AS cancel_reason, "
+                + "b.payment_method, b.payment_status, "
+                + "b.start_time, b.end_time, b.checkin_time, b.checkin_method, b.early_checkin_reason, b.checkout_time, "
+                + "b.search_expires_at, b.pickup_address, b.pickup_lat, b.pickup_lng, "
                 + "b.total_amount, b.caregiver_payout, "
                 + "s.service_name, r.full_name AS recipient_name, r.gender AS recipient_gender, "
                 + "TIMESTAMPDIFF(YEAR, r.dob, CURDATE()) AS recipient_age, "
@@ -140,16 +154,27 @@ public class ShiftDAO {
                 + "FROM Bookings b "
                 + "JOIN CareRecipients r ON b.recipient_id = r.recipient_id "
                 + "JOIN Services s ON b.service_id = s.service_id "
-                + "WHERE b.caregiver_id = ? "
-                + "ORDER BY b.start_time ASC";
+                + "LEFT JOIN BookingExcludedCaregivers bec ON b.booking_id = bec.booking_id AND bec.caregiver_id = ? "
+                + "WHERE (b.caregiver_id = ? OR bec.caregiver_id IS NOT NULL) "
+                + "ORDER BY b.start_time ASC, COALESCE(b.checkin_time, b.start_time) ASC, b.booking_id ASC";
+        boolean canViewHealthProfile = Caregiver.isLaborContract(getCaregiverContractType(caregiverId));
         List<CaregiverShiftDTO> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, caregiverId);
+            ps.setInt(2, caregiverId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     CaregiverShiftDTO dto = mapShiftDto(rs);
+                    dto.setCheckinTime(rs.getTimestamp("checkin_time"));
+                    dto.setCheckinMethod(rs.getString("checkin_method"));
+                    dto.setEarlyCheckinReason(rs.getString("early_checkin_reason"));
+                    dto.setCheckoutTime(rs.getTimestamp("checkout_time"));
                     dto.setHasReport(rs.getBoolean("has_report"));
+                    if (!canViewHealthProfile) {
+                        dto.setChronicConditions(null);
+                        dto.setHealthNotes(null);
+                    }
                     list.add(dto);
                 }
             }
@@ -168,7 +193,7 @@ public class ShiftDAO {
             if (cgLoc == null || !cgLoc.online || !cgLoc.available || hasOngoingUncheckedOutShift(conn, caregiverId, null)) {
                 return List.of();
             }
-            int bufferMin = getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", BookingDAO.DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN);
+            int bufferMin = 0;
             int radiusKm = getRuleInt(conn, "CAREGIVER_SEARCH_RADIUS_KM", BookingDAO.DEFAULT_SEARCH_RADIUS_KM);
 
             String sql = openMarketBaseSelect()
@@ -222,7 +247,7 @@ public class ShiftDAO {
             if (cgLoc == null || !cgLoc.available) {
                 return List.of();
             }
-            int bufferMin = getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", BookingDAO.DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN);
+            int bufferMin = 0;
 
             String sql = openMarketBaseSelect()
                     + "JOIN CaregiverServices cgs ON b.service_id = cgs.service_id AND cgs.caregiver_id = ? "
@@ -331,7 +356,7 @@ public class ShiftDAO {
                     return "not_eligible";
                 }
 
-                int bufferMin = getRuleInt(conn, "BUFFER_BETWEEN_SHIFTS_MIN", BookingDAO.DEFAULT_BUFFER_BETWEEN_SHIFTS_MIN);
+                int bufferMin = 0;
                 if (hasScheduleOverlap(conn, caregiverId, bookingId, startTs, endTs, bufferMin)) {
                     conn.rollback();
                     return "schedule_conflict";
@@ -355,7 +380,7 @@ public class ShiftDAO {
                 }
                 conn.commit();
                 return "OK";
-            } catch (SQLException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -463,66 +488,7 @@ public class ShiftDAO {
                 }
                 conn.commit();
                 return nextStatus;
-            } catch (SQLException ex) {
-                conn.rollback();
-                throw ex;
-            } finally {
-                conn.setAutoCommit(true);
-            }
-        }
-    }
-
-    /**
-     * Completes final Check-out ONLY after Post-Shift Report is submitted AND payment is {@code PAID}.
-     * Sets {@code checkout_time = NOW()}, computes {@code caregiver_payout}, transitions to {@code COMPLETED},
-     * and releases the caregiver back to the free pool.
-     */
-    public boolean checkoutService(int bookingId, int caregiverId) throws SQLException {
-        String checkSql = "SELECT b.total_amount, b.booking_status, b.payment_status, "
-                + "EXISTS (SELECT 1 FROM PostShiftReports pr WHERE pr.booking_id = b.booking_id) AS has_report "
-                + "FROM Bookings b WHERE b.booking_id = ? AND b.caregiver_id = ? FOR UPDATE";
-        String updateSql = "UPDATE Bookings SET booking_status = 'COMPLETED', checkout_time = NOW(), "
-                + "caregiver_payout = ? WHERE booking_id = ?";
-
-        try (Connection conn = DbContext.getConnection()) {
-            conn.setAutoCommit(false);
-            try {
-                BigDecimal totalAmount = null;
-                String status = null;
-                String paymentStatus = null;
-                boolean hasReport = false;
-                try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
-                    ps.setInt(1, bookingId);
-                    ps.setInt(2, caregiverId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            totalAmount = rs.getBigDecimal("total_amount");
-                            status = rs.getString("booking_status");
-                            paymentStatus = rs.getString("payment_status");
-                            hasReport = rs.getBoolean("has_report");
-                        }
-                    }
-                }
-
-                boolean validStatus = "READY_TO_CHECKOUT".equals(status) || "WAIT_REPORT".equals(status);
-                if (totalAmount == null || !validStatus || !"PAID".equals(paymentStatus) || !hasReport) {
-                    conn.rollback();
-                    return false;
-                }
-
-                int commissionPct = getRuleInt(conn, "CAREGIVER_COMMISSION_PCT", DEFAULT_COMMISSION_PCT);
-                BigDecimal payout = totalAmount
-                        .multiply(BigDecimal.valueOf(100 - commissionPct))
-                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-
-                try (PreparedStatement psUp = conn.prepareStatement(updateSql)) {
-                    psUp.setBigDecimal(1, payout);
-                    psUp.setInt(2, bookingId);
-                    psUp.executeUpdate();
-                }
-                conn.commit();
-                return true;
-            } catch (SQLException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -635,7 +601,7 @@ public class ShiftDAO {
                 }
                 conn.commit();
                 return updated > 0;
-            } catch (SQLException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -670,7 +636,7 @@ public class ShiftDAO {
                 }
                 conn.commit();
                 return true;
-            } catch (SQLException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -696,6 +662,10 @@ public class ShiftDAO {
         dto.setBookingCode(rs.getString("booking_code"));
         dto.setBookingMode(rs.getString("booking_mode"));
         dto.setBookingStatus(rs.getString("booking_status"));
+        try {
+            dto.setCancelReason(rs.getString("cancel_reason"));
+        } catch (SQLException ignored) {
+        }
         dto.setPaymentMethod(rs.getString("payment_method"));
         dto.setPaymentStatus(rs.getString("payment_status"));
         dto.setServiceName(rs.getString("service_name"));

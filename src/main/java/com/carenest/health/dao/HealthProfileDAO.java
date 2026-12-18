@@ -2,6 +2,7 @@ package com.carenest.health.dao;
 
 import com.carenest.common.DbContext;
 import com.carenest.common.entity.CareRecipient;
+import com.carenest.common.entity.Caregiver;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -18,8 +19,6 @@ import java.util.List;
  */
 public class HealthProfileDAO {
 
-<<<<<<< Updated upstream
-=======
     private static final String ACTIVE_CAREGIVER_BOOKING_STATUSES =
             "'CONFIRMED', 'PENDING_PAYMENT', 'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS'";
 
@@ -38,7 +37,6 @@ public class HealthProfileDAO {
         }
     }
 
->>>>>>> Stashed changes
     // Lấy mọi hồ sơ của chủ tài khoản; cột sở hữu được chọn theo vai trò.
     // Truy vấn hồ sơ theo đúng cột chủ sở hữu và đổi mỗi dòng kết quả thành entity CareRecipient.
     public List<CareRecipient> findAllForOwner(int userId, String role) throws SQLException {
@@ -83,15 +81,14 @@ public class HealthProfileDAO {
         }
     }
 
-<<<<<<< Updated upstream
-    /** Caregiver chỉ đọc hồ sơ của ca còn trong giai đoạn được chăm sóc. */
-=======
     /** Điều dưỡng chỉ đọc hồ sơ của ca còn trong thời gian chăm sóc và có hợp đồng lao động chính thức. */
->>>>>>> Stashed changes
     public CareRecipient findForAssignedCaregiver(int bookingId, int caregiverUserId) throws SQLException {
-        String sql = "SELECT r.* FROM Bookings b JOIN CareRecipients r ON r.recipient_id = b.recipient_id "
+        String sql = "SELECT r.* FROM Bookings b "
+                + "JOIN CareRecipients r ON r.recipient_id = b.recipient_id "
+                + "JOIN Caregivers c ON c.caregiver_id = b.caregiver_id "
                 + "WHERE b.booking_id = ? AND b.caregiver_id = ? "
-                + "AND b.booking_status IN ('CONFIRMED', 'PENDING_PAYMENT', 'CHECKIN_PENDING_OVERRIDE', 'IN_PROGRESS')";
+                + "AND c.contract_type = '" + Caregiver.CONTRACT_LABOR + "' "
+                + "AND b.booking_status IN (" + ACTIVE_CAREGIVER_BOOKING_STATUSES + ")";
         try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, bookingId);
             ps.setInt(2, caregiverUserId);
@@ -101,8 +98,6 @@ public class HealthProfileDAO {
         }
     }
 
-<<<<<<< Updated upstream
-=======
     /** Trả loại hợp đồng của điều dưỡng phụ trách ca còn hiệu lực; trả null nếu ca không tồn tại hoặc không thuộc điều dưỡng này. */
     public String findAssignedCaregiverContractType(int bookingId, int caregiverUserId) throws SQLException {
         String sql = "SELECT c.contract_type FROM Bookings b "
@@ -118,7 +113,6 @@ public class HealthProfileDAO {
         }
     }
 
->>>>>>> Stashed changes
     public boolean updateFamilyDependent(CareRecipient r, int familyUserId) throws SQLException {
         // Chỉ cập nhật hồ sơ phụ thuộc thuộc FAMILY đang đăng nhập.
         String sql = "UPDATE CareRecipients SET full_name = ?, dob = ?, gender = ?, chronic_conditions = ?, "

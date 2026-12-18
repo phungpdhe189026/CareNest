@@ -339,15 +339,26 @@
                 <!-- 2. Thời gian ca -->
                 <td class="px-5 py-3.5 whitespace-nowrap">
                   <div class="text-xs font-bold text-slate-800">
-                    <fmt:formatDate value="${r.startTime}" pattern="HH:mm dd/MM/yyyy" />
+                    <span class="font-normal text-slate-500">Dự kiến:</span>
+                    <fmt:formatDate value="${r.startTime}" pattern="HH:mm" /> &ndash; <fmt:formatDate value="${r.endTime}" pattern="HH:mm" />
+                    <span class="font-normal text-slate-500">(<fmt:formatDate value="${r.startTime}" pattern="dd/MM/yyyy" />)</span>
                   </div>
                   <c:choose>
                     <c:when test="${not empty r.checkinTime}">
-                      <div class="text-[11px] text-slate-500 mt-0.5">
+                      <div class="text-[11px] text-emerald-700 font-semibold mt-0.5">
                         In: <fmt:formatDate value="${r.checkinTime}" pattern="HH:mm" />
-                        <c:if test="${not empty r.lateMinutes && r.lateMinutes > 10}">
-                          <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">Trễ ${r.lateMinutes}p</span>
+                        <c:if test="${not empty r.checkoutTime}">
+                          &bull; Out: <fmt:formatDate value="${r.checkoutTime}" pattern="HH:mm" />
+                          <c:if test="${not empty r.actualDurationDisplay}">(${r.actualDurationDisplay})</c:if>
                         </c:if>
+                        <c:choose>
+                          <c:when test="${not empty r.lateMinutes && r.lateMinutes > 10}">
+                            <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">Trễ ${r.lateMinutes}p</span>
+                          </c:when>
+                          <c:when test="${r.earlyCheckedInMinutes > 30}">
+                            <span class="ml-1 px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold">Sớm ${r.earlyCheckedInMinutes}p</span>
+                          </c:when>
+                        </c:choose>
                       </div>
                     </c:when>
                     <c:otherwise>
@@ -457,10 +468,35 @@
 
                 <!-- 9. Thao tác (Drill-down Drawer & Điều phối) -->
                 <td class="no-print px-5 py-3.5 text-right whitespace-nowrap">
+                  <fmt:formatDate value="${r.startTime}" pattern="HH:mm" var="fmtStartHm"/>
+                  <fmt:formatDate value="${r.endTime}" pattern="HH:mm" var="fmtEndHm"/>
+                  <fmt:formatDate value="${r.startTime}" pattern="dd/MM/yyyy" var="fmtStartDate"/>
+                  <c:set var="drwScheduledStr" value="${fmtStartHm} - ${fmtEndHm} (${fmtStartDate})"/>
+                  <c:choose>
+                    <c:when test="${not empty r.checkinTime}">
+                      <fmt:formatDate value="${r.checkinTime}" pattern="HH:mm dd/MM" var="fmtInHm"/>
+                      <c:set var="drwActualStr" value="In ${fmtInHm}"/>
+                      <c:if test="${not empty r.checkoutTime}">
+                        <fmt:formatDate value="${r.checkoutTime}" pattern="HH:mm dd/MM" var="fmtOutHm"/>
+                        <c:set var="drwActualStr" value="${drwActualStr} - Out ${fmtOutHm}"/>
+                        <c:if test="${not empty r.actualDurationDisplay}">
+                          <c:set var="drwActualStr" value="${drwActualStr} (${r.actualDurationDisplay})"/>
+                        </c:if>
+                      </c:if>
+                      <c:if test="${not empty r.checkinMethodDisplay}">
+                        <c:set var="drwActualStr" value="${drwActualStr} • ${r.checkinMethodDisplay}"/>
+                      </c:if>
+                    </c:when>
+                    <c:otherwise>
+                      <c:set var="drwActualStr" value="Chưa Check-in"/>
+                    </c:otherwise>
+                  </c:choose>
                   <button type="button"
                           onclick="openDetailDrawer(this)"
                           data-code="<c:out value='${r.bookingCode}' />"
                           data-service="<c:out value='${r.serviceName}' />"
+                          data-scheduled="<c:out value='${drwScheduledStr}' />"
+                          data-actual="<c:out value='${drwActualStr}' />"
                           data-status="<c:out value='${r.bookingStatus}' />"
                           data-elderly="<c:out value='${r.recipientName}' />"
                           data-chronic="<c:out value='${not empty r.chronicConditions ? r.chronicConditions : "Không ghi nhận"}' />"
@@ -539,6 +575,8 @@
         <!-- Thông tin hành chính -->
         <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-2 text-sm">
           <div class="flex justify-between"><span class="text-slate-500">Gói dịch vụ:</span><strong id="drwService" class="text-slate-900 text-right"></strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Lịch đặt (dự kiến):</span><span id="drwScheduled" class="text-slate-800 font-semibold text-right"></span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Thực tế EVV:</span><span id="drwActual" class="text-emerald-700 font-bold text-right"></span></div>
           <div class="flex justify-between"><span class="text-slate-500">Người cao tuổi:</span><strong id="drwElderly" class="text-slate-900"></strong></div>
           <div class="flex justify-between"><span class="text-slate-500">Bệnh nền:</span><span id="drwChronic" class="text-slate-700 text-right"></span></div>
           <div class="flex justify-between"><span class="text-slate-500">Người giám hộ:</span><span id="drwGuardian" class="text-slate-800 font-semibold"></span></div>
@@ -615,6 +653,8 @@
       const d = btn.dataset;
       document.getElementById('drwCode').textContent = '#' + d.code + ' (' + d.status + ')';
       document.getElementById('drwService').textContent = d.service;
+      document.getElementById('drwScheduled').textContent = d.scheduled || '--';
+      document.getElementById('drwActual').textContent = d.actual || '--';
       document.getElementById('drwElderly').textContent = d.elderly;
       document.getElementById('drwChronic').textContent = d.chronic;
       document.getElementById('drwGuardian').textContent = d.guardian;

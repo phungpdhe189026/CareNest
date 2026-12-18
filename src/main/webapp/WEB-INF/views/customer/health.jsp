@@ -47,7 +47,7 @@
     </div>
 
     <c:if test="${param.saved == '1'}">
-      <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Hồ sơ sức khỏe đã được lưu.</div>
+      <div data-auto-dismiss="5000" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Hồ sơ sức khỏe đã được lưu.</div>
     </c:if>
     <c:if test="${param.medicationImport == 'synced'}">
       <div data-auto-dismiss="5000" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Thuốc, liều dùng và giờ uống từ hồ sơ đã được đồng bộ sang Lịch nhắc uống thuốc.</div>
@@ -68,10 +68,10 @@
       <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Hồ sơ đã lưu nhưng chưa đồng bộ được lịch thuốc. Hãy mở Lịch nhắc uống thuốc để kiểm tra.</div>
     </c:if>
     <c:if test="${param.error == 'alreadyExists'}">
-      <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Tài khoản người cao tuổi đã có hồ sơ cá nhân. Hãy chọn Sửa hồ sơ để cập nhật.</div>
+      <div data-auto-dismiss="5000" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Tài khoản người cao tuổi đã có hồ sơ cá nhân. Hãy chọn Sửa hồ sơ để cập nhật.</div>
     </c:if>
     <c:if test="${param.error == 'notFound' or param.error == 'invalidData'}">
-      <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Không tìm thấy hồ sơ hoặc dữ liệu gửi lên không hợp lệ.</div>
+      <div data-auto-dismiss="5000" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Không tìm thấy hồ sơ hoặc dữ liệu gửi lên không hợp lệ.</div>
     </c:if>
     <c:if test="${param.error == 'pdfTooLarge'}">
       <div data-auto-dismiss="5000" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Tệp PDF vượt quá giới hạn tối đa 5 MB. Vui lòng chọn tệp nhỏ hơn.</div>
@@ -87,7 +87,7 @@
           <a href="${pageContext.request.contextPath}/customer/health" class="text-sm font-semibold text-slate-500 hover:text-slate-800">Đóng</a>
         </div>
         <c:if test="${not empty formError}">
-          <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"><c:out value="${formError}" /></div>
+          <div data-auto-dismiss="5000" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"><c:out value="${formError}" /></div>
         </c:if>
         <%-- Form gửi dữ liệu về Controller; Controller tạo HealthProfileDTO rồi gọi Service. --%>
         <form method="post" action="${pageContext.request.contextPath}/customer/health" class="health-form" enctype="multipart/form-data">
