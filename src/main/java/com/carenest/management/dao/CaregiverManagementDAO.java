@@ -9,7 +9,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -285,7 +287,7 @@ public class CaregiverManagementDAO {
         StringBuilder sql = new StringBuilder(
                 "SELECT u.user_id, u.full_name, u.phone, u.email, u.status AS account_status, c.gender, c.age, c.bio, "
                 + "c.experience_years, c.license_number, c.license_file_url, c.license_expiry_date, c.contract_type, c.base_address, "
-                + "c.is_available, c.rating_avg, c.total_reviews, "
+                + "c.is_available, c.rating_avg, c.total_reviews, c.violation_count, c.suspended_until, "
                 + "GROUP_CONCAT(s.service_name SEPARATOR ', ') AS services, "
                 + "GROUP_CONCAT(cs.service_id SEPARATOR ',') AS service_ids "
                 + "FROM Users u "
@@ -317,7 +319,7 @@ public class CaregiverManagementDAO {
 
         sql.append("GROUP BY u.user_id, u.full_name, u.phone, u.email, u.status, c.gender, c.age, c.bio, "
                 + "c.experience_years, c.license_number, c.license_file_url, c.license_expiry_date, c.contract_type, c.base_address, "
-                + "c.is_available, c.rating_avg, c.total_reviews "
+                + "c.is_available, c.rating_avg, c.total_reviews, c.violation_count, c.suspended_until "
                 + "ORDER BY u.user_id DESC");
 
         List<Map<String, Object>> list = new ArrayList<>();
@@ -349,6 +351,13 @@ public class CaregiverManagementDAO {
                         row.put("available", rs.getBoolean("is_available"));
                         row.put("ratingAvg", rs.getBigDecimal("rating_avg"));
                         row.put("totalReviews", rs.getInt("total_reviews"));
+                        row.put("violationCount", rs.getInt("violation_count"));
+                        Timestamp suspTs = rs.getTimestamp("suspended_until");
+                        boolean isSusp = suspTs != null && suspTs.getTime() > System.currentTimeMillis();
+                        row.put("suspended", isSusp);
+                        row.put("suspendedUntilStr", isSusp
+                                ? suspTs.toLocalDateTime().format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"))
+                                : "");
                         row.put("services", rs.getString("services"));
                         row.put("serviceIds", rs.getString("service_ids"));
                         row.put("certificateEntries", "");
@@ -381,12 +390,36 @@ public class CaregiverManagementDAO {
     }
 
     public void toggleCaregiverStatus(int caregiverId, String status) throws SQLException {
-        String sql = "UPDATE Users SET status = ? WHERE user_id = ? AND role = 'CAREGIVER'";
-        try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, status);
-            ps.setInt(2, caregiverId);
-            ps.executeUpdate();
+        boolean isBlock = "BLOCKED".equalsIgnoreCase(status);
+        String userSql = "UPDATE Users SET status = ?, is_blocked = ? WHERE user_id = ? AND role = 'CAREGIVER'";
+        String cgSql = isBlock
+                ? "UPDATE Caregivers SET is_available = 0, is_online = 0 WHERE caregiver_id = ?"
+                : "UPDATE Caregivers SET is_available = 1 WHERE caregiver_id = ?";
+
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement psUser = conn.prepareStatement(userSql)) {
+                    psUser.setString(1, isBlock ? "BLOCKED" : "ACTIVE");
+                    psUser.setInt(2, isBlock ? 1 : 0);
+                    psUser.setInt(3, caregiverId);
+                    psUser.executeUpdate();
+                }
+                try (PreparedStatement psCg = conn.prepareStatement(cgSql)) {
+                    psCg.setInt(1, caregiverId);
+                    psCg.executeUpdate();
+                }
+                if (isBlock) {
+                    new CaregiverViolationDAO().releaseUpcomingConfirmedShifts(
+                            conn, caregiverId, "Tài khoản điều dưỡng đã bị Quản lý khóa");
+                }
+                conn.commit();
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
         }
     }
 }

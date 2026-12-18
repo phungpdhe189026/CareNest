@@ -12,8 +12,8 @@
 
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
     <div>
-      <h1 class="text-2xl font-extrabold text-slate-900">Xử lý sự cố thanh toán, hủy lịch &amp; Check-in/Check-out</h1>
-      <p class="text-sm text-slate-500">Quản lý hoàn tiền đơn hủy và tiếp nhận báo cáo sự cố Check-in / Check-out từ khách hàng.</p>
+      <h1 class="text-2xl font-extrabold text-slate-900">Xử lý khiếu nại &amp; sự cố hoàn tiền</h1>
+      <p class="text-sm text-slate-500">Quản lý hoàn tiền đơn hủy và tiếp nhận, xử lý khiếu nại Check-in / Check-out hoặc sự cố trong ca từ khách hàng.</p>
     </div>
 
     <c:if test="${param.resolved == '1'}">
@@ -23,7 +23,15 @@
     </c:if>
     <c:if test="${param.ticketResolved == '1'}">
       <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
-        <i class="fa-solid fa-circle-check mr-1.5"></i> Đã phản hồi và đóng sự cố Check-in / Check-out cho khách hàng!
+        <i class="fa-solid fa-circle-check mr-1.5"></i>
+        <c:choose>
+          <c:when test="${param.violationRecorded == '1'}">
+            Đã đóng khiếu nại và ghi nhận vi phạm cho điều dưỡng thành công (hệ thống đã tự động áp dụng mức phạt bậc thang &amp; gửi thông báo)!
+          </c:when>
+          <c:otherwise>
+            Đã phản hồi và đóng khiếu nại cho khách hàng!
+          </c:otherwise>
+        </c:choose>
       </div>
     </c:if>
     <c:if test="${not empty param.error}">
@@ -39,10 +47,16 @@
       </c:if>
     </c:forEach>
     <c:set var="openTicketsCount" value="0" />
+    <c:set var="resolvedTicketsCount" value="0" />
     <c:forEach var="tk" items="${evvTickets}">
-      <c:if test="${tk.status != 'RESOLVED'}">
-        <c:set var="openTicketsCount" value="${openTicketsCount + 1}" />
-      </c:if>
+      <c:choose>
+        <c:when test="${tk.status == 'RESOLVED'}">
+          <c:set var="resolvedTicketsCount" value="${resolvedTicketsCount + 1}" />
+        </c:when>
+        <c:otherwise>
+          <c:set var="openTicketsCount" value="${openTicketsCount + 1}" />
+        </c:otherwise>
+      </c:choose>
     </c:forEach>
 
     <!-- Tabs -->
@@ -54,7 +68,7 @@
         </c:if>
       </button>
       <button type="button" data-tab="tickets" onclick="switchIncidentTab('tickets', this)" class="inc-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
-        <i class="fa-solid fa-user-clock mr-1.5"></i> Sự cố Check-in / Check-out
+        <i class="fa-solid fa-gavel mr-1.5"></i> Xử lý khiếu nại
         <c:if test="${openTicketsCount > 0}">
           <span class="ml-1.5 px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs">${openTicketsCount}</span>
         </c:if>
@@ -114,23 +128,57 @@
               </div>
             </c:forEach>
           </div>
+          <div id="ticketFilterEmpty" class="hidden text-center py-10 text-slate-400 text-sm font-medium">
+            Không có khiếu nại nào khớp với trạng thái đã chọn.
+          </div>
         </c:otherwise>
       </c:choose>
     </div>
 
-    <!-- Khu 2: Sự cố Check-in / Check-out & Khiếu nại từ Khách hàng -->
-    <div id="evvTicketsPanel" class="hidden bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+    <!-- Khu 2: Xử lý khiếu nại từ Khách hàng -->
+    <div id="evvTicketsPanel" class="hidden bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-500 mr-1">Trạng thái:</span>
+          <button type="button" data-filter="ALL" onclick="setTicketStatusFilter('ALL', this)"
+                  class="tk-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold border transition bg-slate-900 text-white border-slate-900">
+            Tất cả (${openTicketsCount + resolvedTicketsCount})
+          </button>
+          <button type="button" data-filter="PENDING" onclick="setTicketStatusFilter('PENDING', this)"
+                  class="tk-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold border transition bg-slate-50 text-slate-700 border-slate-200 hover:bg-rose-50 hover:text-rose-700">
+            Chưa xử lý (${openTicketsCount})
+          </button>
+          <button type="button" data-filter="RESOLVED" onclick="setTicketStatusFilter('RESOLVED', this)"
+                  class="tk-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold border transition bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700">
+            Đã xử lý (${resolvedTicketsCount})
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label for="ticketSortSelect" class="text-xs font-bold text-slate-500">Sắp xếp:</label>
+          <select id="ticketSortSelect" onchange="applyTicketFilterAndSort()"
+                  class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
+            <option value="PENDING_FIRST">Chưa xử lý lên đầu</option>
+            <option value="RESOLVED_FIRST">Đã xử lý lên đầu</option>
+            <option value="NEWEST">Mới nhất trước</option>
+            <option value="OLDEST">Cũ nhất trước</option>
+          </select>
+        </div>
+      </div>
+
       <c:choose>
         <c:when test="${empty evvTickets}">
           <div class="text-center py-12 text-slate-500">
             <i class="fa-regular fa-circle-check text-4xl text-slate-300 mb-3"></i>
-            <p class="font-semibold text-slate-700">Chưa có báo cáo sự cố Check-in / Check-out nào</p>
+            <p class="font-semibold text-slate-700">Chưa có khiếu nại nào từ khách hàng</p>
           </div>
         </c:when>
         <c:otherwise>
-          <div class="space-y-4">
+          <div id="ticketListContainer" class="space-y-4">
             <c:forEach var="t" items="${evvTickets}">
-              <div class="rounded-2xl border ${t.status == 'RESOLVED' ? 'border-slate-200 bg-slate-50/60' : 'border-rose-200 bg-white'} p-5 space-y-3">
+              <div data-ticket-status="${t.status == 'RESOLVED' ? 'RESOLVED' : 'PENDING'}"
+                   data-created-ms="${not empty t.createdAt ? t.createdAt.time : 0}"
+                   class="ticket-card rounded-2xl border ${t.status == 'RESOLVED' ? 'border-slate-200 bg-slate-50/60' : 'border-rose-200 bg-white'} p-5 space-y-3">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div class="space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
@@ -195,27 +243,90 @@
 
                 <c:choose>
                   <c:when test="${t.status == 'RESOLVED'}">
-                    <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900">
-                      <strong>Phản hồi đã gửi khách (${not empty t.staffName ? t.staffName : 'CSKH'}):</strong>
-                      <c:out value="${t.staffReply}" />
+                    <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-900 space-y-1">
+                      <div>
+                        <strong>Phản hồi đã gửi khách (${not empty t.staffName ? t.staffName : 'CSKH'}):</strong>
+                        <c:out value="${t.staffReply}" />
+                      </div>
+                      <c:if test="${not empty t.violationActionLabel}">
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[11px]">
+                          <i class="fa-solid fa-gavel"></i> Đã xử phạt điều dưỡng: <c:out value="${t.violationActionLabel}" />
+                        </div>
+                      </c:if>
                     </div>
                   </c:when>
                   <c:otherwise>
-                    <form action="${pageContext.request.contextPath}/staff/incidents" method="POST" class="flex flex-col sm:flex-row gap-2.5 pt-1">
+                    <form action="${pageContext.request.contextPath}/staff/incidents" method="POST" class="space-y-3 pt-2 border-t border-slate-100">
                       <input type="hidden" name="action" value="resolve_ticket" />
                       <input type="hidden" name="ticketId" value="${t.ticketId}" />
-                      <input type="text" name="staffReply" maxlength="500"
-                             placeholder="Nhập ghi chú xử lý / phản hồi gửi cho khách hàng..."
-                             class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
-                      <button type="submit"
-                              class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition shrink-0">
-                        <i class="fa-solid fa-check mr-1"></i> Đánh dấu đã xử lý
-                      </button>
+
+                      <c:if test="${not empty t.caregiverId}">
+                        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+                          <div class="text-xs font-bold text-slate-700">
+                            <i class="fa-solid fa-scale-balanced text-brand-600 mr-1"></i> Kết luận xử lý đối với điều dưỡng (<c:out value="${t.caregiverName}" />):
+                          </div>
+                          <div class="flex flex-wrap gap-4 text-xs font-semibold text-slate-700">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                              <input type="radio" name="penaltyDecision" value="NONE" checked
+                                     onchange="togglePenaltyBox(${t.ticketId}, false)" class="text-brand-600" />
+                              <span>Không xử phạt ĐD </span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-rose-700">
+                              <input type="radio" name="penaltyDecision" value="RECORD"
+                                     onchange="togglePenaltyBox(${t.ticketId}, true)" class="text-rose-600" />
+                              <span>Ghi nhận vi phạm cho điều dưỡng</span>
+                            </label>
+                          </div>
+
+                          <div id="penaltyBox-${t.ticketId}" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                            <div>
+                              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Loại vi phạm</label>
+                              <select name="violationType" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium">
+                                <option value="FAKE_EVV" ${t.ticketType == 'EVV_MISMATCH' ? 'selected' : ''}>Gian lận Check-in / Check-out </option>
+                                <option value="NO_SHOW">Bỏ ca / Không đến </option>
+                                <option value="CUSTOMER_COMPLAINT" ${t.ticketType != 'EVV_MISMATCH' ? 'selected' : ''}>Thái độ / Quy trình kém</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Mức xử lý </label>
+                              <select name="actionTaken" onchange="toggleSuspendDays(${t.ticketId}, this.value)"
+                                      class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium">
+                                <option value="WARNING">Cảnh cáo</option>
+                                <option value="TEMP_SUSPEND">Tạm đình chỉ nhận ca</option>
+                                <option value="PERMANENT_BLOCK">Khóa tài khoản vĩnh viễn</option>
+                              </select>
+                            </div>
+                            <div id="suspendDaysWrap-${t.ticketId}" class="hidden">
+                              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Số ngày đình chỉ</label>
+                              <input type="number" name="suspendDays" value="7" min="1" max="365"
+                                     class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs" />
+                            </div>
+                            <div class="sm:col-span-3">
+                              <input type="text" name="violationReason" maxlength="400"
+                                     placeholder="Ghi chú biên bản vi phạm (để trống sẽ lấy theo nội dung phản hồi bên dưới)..."
+                                     class="w-full rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs" />
+                            </div>
+                          </div>
+                        </div>
+                      </c:if>
+
+                      <div class="flex flex-col sm:flex-row gap-2.5">
+                        <input type="text" name="staffReply" maxlength="500"
+                               placeholder="Nhập ghi chú xử lý / phản hồi gửi cho khách hàng..."
+                               class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+                        <button type="submit"
+                                class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition shrink-0">
+                          <i class="fa-solid fa-check mr-1"></i> Đánh dấu đã xử lý
+                        </button>
+                      </div>
                     </form>
                   </c:otherwise>
                 </c:choose>
               </div>
             </c:forEach>
+          </div>
+          <div id="ticketFilterEmpty" class="hidden text-center py-10 text-slate-400 text-sm font-medium">
+            Không có khiếu nại nào khớp với trạng thái đã chọn.
           </div>
         </c:otherwise>
       </c:choose>
@@ -223,6 +334,69 @@
   </main>
 
   <script>
+    let currentTicketFilter = 'ALL';
+
+    function setTicketStatusFilter(status, btn) {
+      currentTicketFilter = status;
+      document.querySelectorAll('.tk-filter-btn').forEach(b => {
+        b.className = 'tk-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold border transition bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100';
+      });
+      if (btn) {
+        if (status === 'PENDING') {
+          btn.className = 'tk-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold border transition bg-rose-600 text-white border-rose-600 shadow-sm';
+        } else if (status === 'RESOLVED') {
+          btn.className = 'tk-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-600 text-white border-emerald-600 shadow-sm';
+        } else {
+          btn.className = 'tk-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold border transition bg-slate-900 text-white border-slate-900 shadow-sm';
+        }
+      }
+      applyTicketFilterAndSort();
+    }
+
+    function applyTicketFilterAndSort() {
+      const container = document.getElementById('ticketListContainer');
+      if (!container) return;
+      const cards = Array.from(container.querySelectorAll('.ticket-card'));
+      const sortMode = document.getElementById('ticketSortSelect')?.value || 'PENDING_FIRST';
+
+      cards.sort((a, b) => {
+        const stA = a.dataset.ticketStatus === 'RESOLVED' ? 1 : 0;
+        const stB = b.dataset.ticketStatus === 'RESOLVED' ? 1 : 0;
+        const tA = parseInt(a.dataset.createdMs || '0', 10);
+        const tB = parseInt(b.dataset.createdMs || '0', 10);
+        if (sortMode === 'PENDING_FIRST') {
+          return stA !== stB ? (stA - stB) : (tB - tA);
+        }
+        if (sortMode === 'RESOLVED_FIRST') {
+          return stA !== stB ? (stB - stA) : (tB - tA);
+        }
+        if (sortMode === 'OLDEST') {
+          return tA - tB;
+        }
+        return tB - tA;
+      });
+
+      let visibleCount = 0;
+      cards.forEach(card => {
+        container.appendChild(card);
+        const show = (currentTicketFilter === 'ALL') || (card.dataset.ticketStatus === currentTicketFilter);
+        card.style.display = show ? '' : 'none';
+        if (show) visibleCount++;
+      });
+
+      const emptyEl = document.getElementById('ticketFilterEmpty');
+      if (emptyEl) emptyEl.classList.toggle('hidden', visibleCount > 0);
+    }
+
+    function togglePenaltyBox(ticketId, show) {
+      const box = document.getElementById('penaltyBox-' + ticketId);
+      if (box) box.classList.toggle('hidden', !show);
+    }
+    function toggleSuspendDays(ticketId, actionVal) {
+      const wrap = document.getElementById('suspendDaysWrap-' + ticketId);
+      if (wrap) wrap.classList.toggle('hidden', actionVal !== 'TEMP_SUSPEND');
+    }
+
     function switchIncidentTab(tab, btn) {
       document.querySelectorAll('.inc-tab').forEach(b => {
         b.className = 'inc-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900';

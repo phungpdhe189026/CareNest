@@ -556,7 +556,6 @@ public class BookingDAO {
                 + "(SELECT st.status FROM SupportTickets st WHERE st.booking_id = b.booking_id AND st.ticket_type IN ('EVV_MISMATCH','SHIFT_INCIDENT') ORDER BY st.ticket_id DESC LIMIT 1) AS incident_status, "
                 + "(SELECT st.description FROM SupportTickets st WHERE st.booking_id = b.booking_id AND st.ticket_type IN ('EVV_MISMATCH','SHIFT_INCIDENT') ORDER BY st.ticket_id DESC LIMIT 1) AS incident_desc, "
                 + "(SELECT st.staff_reply FROM SupportTickets st WHERE st.booking_id = b.booking_id AND st.ticket_type IN ('EVV_MISMATCH','SHIFT_INCIDENT') ORDER BY st.ticket_id DESC LIMIT 1) AS incident_reply, "
-                + "EXISTS (SELECT 1 FROM PostShiftReports pr WHERE pr.booking_id = b.booking_id) AS has_report, "
                 + "s.service_name, b.caregiver_id, u.full_name AS caregiver_name, u.phone AS caregiver_phone, "
                 + "c.rating_avg AS caregiver_rating, c.gender AS caregiver_gender, c.age AS caregiver_age, "
                 + "c.experience_years AS caregiver_exp, c.license_number AS caregiver_license, c.base_address AS caregiver_address "
@@ -623,7 +622,6 @@ public class BookingDAO {
                     row.put("earlyMinutes", earlyMin);
                     row.put("crossDayEarlyRequest", crossDayEarly);
                     row.put("earlyCheckedInMinutes", earlyCheckedInMin);
-                    row.put("hasReport", rs.getBoolean("has_report"));
                     row.put("serviceName", rs.getString("service_name"));
                     row.put("caregiverId", rs.getObject("caregiver_id"));
                     row.put("caregiverName", rs.getString("caregiver_name"));
@@ -667,6 +665,7 @@ public class BookingDAO {
                 + "WHERE cs.service_id = ? "
                 + "  AND c.is_available = 1 "
                 + "  AND c.is_online = 1 "
+                + "  AND (c.suspended_until IS NULL OR c.suspended_until <= NOW()) "
                 + "  AND u.status = 'ACTIVE' "
                 + "  AND u.is_blocked = 0 "
                 + "  AND NOT EXISTS ( "

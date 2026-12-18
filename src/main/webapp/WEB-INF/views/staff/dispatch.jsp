@@ -62,6 +62,12 @@
         <span>Đã xóa bản ghi loại trừ — điều dưỡng có thể được gán lại vào đơn này.</span>
       </div>
     </c:if>
+    <c:if test="${param.violationRecorded == '1'}">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800 flex items-center gap-2">
+        <i class="fa-solid fa-gavel"></i>
+        <span>Đã ghi nhận vi phạm cho điều dưỡng (tự động áp dụng mức phạt bậc thang &amp; gửi thông báo)!</span>
+      </div>
+    </c:if>
     <c:if test="${not empty param.error}">
       <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800 flex items-center gap-2">
         <i class="fa-solid fa-triangle-exclamation"></i>
@@ -594,6 +600,21 @@
           <input type="text" id="dispatchReasonInput" maxlength="240"
                  placeholder="Nhập lý do điều phối hoặc sự cố..."
                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm" />
+
+          <div id="dispatchViolationWrap" class="hidden pt-2 border-t border-slate-200 space-y-2">
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-rose-700 cursor-pointer">
+              <input type="checkbox" id="dispatchRecordViolation" value="1"
+                     onchange="document.getElementById('dispatchViolationType').classList.toggle('hidden', !this.checked)"
+                     class="rounded text-rose-600" />
+              <span>Ghi nhận vi phạm cho điều dưỡng cũ (áp dụng xử phạt bậc thang)</span>
+            </label>
+            <select id="dispatchViolationType" class="hidden w-full rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
+              <option value="NO_SHOW">Bỏ ca / Trễ quá giờ không đến (NO_SHOW)</option>
+              <option value="FAKE_EVV">Gian lận Check-in / Check-out (FAKE_EVV)</option>
+              <option value="LATE_CANCEL">Hủy ca sát giờ (LATE_CANCEL)</option>
+              <option value="CUSTOMER_COMPLAINT">Phản ánh thái độ / quy trình</option>
+            </select>
+          </div>
         </div>
 
         <!-- Danh sách ứng viên đủ điều kiện -->
@@ -642,6 +663,20 @@
           <input type="checkbox" name="excludeCurrent" value="1" checked class="rounded text-rose-600" />
           <span>Khóa không cho hệ thống tự ghép lại điều dưỡng này vào đơn</span>
         </label>
+
+        <div class="pt-1 space-y-2">
+          <label class="inline-flex items-center gap-2 text-xs font-bold text-rose-700 cursor-pointer">
+            <input type="checkbox" name="recordViolation" value="1"
+                   onchange="document.getElementById('unassignViolationType').classList.toggle('hidden', !this.checked)"
+                   class="rounded text-rose-600" />
+            <span>Ghi nhận vi phạm cho điều dưỡng này</span>
+          </label>
+          <select id="unassignViolationType" name="violationType" class="hidden w-full rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
+            <option value="LATE_CANCEL">Hủy / bỏ ca sát giờ (LATE_CANCEL)</option>
+            <option value="NO_SHOW">Không đến làm (NO_SHOW)</option>
+            <option value="CUSTOMER_COMPLAINT">Phản ánh thái độ / quy trình</option>
+          </select>
+        </div>
 
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('unassignModal')"
@@ -770,6 +805,20 @@
           <span>Ghi nhận điều dưỡng vào nhật ký bỏ ca / loại trừ</span>
         </label>
 
+        <div id="cancelOverdueViolationWrap" class="space-y-2">
+          <label class="inline-flex items-center gap-2 text-xs font-bold text-rose-700 cursor-pointer">
+            <input type="checkbox" name="recordViolation" id="cancelOverdueRecordViolation" value="1"
+                   onchange="document.getElementById('cancelOverdueViolationType').classList.toggle('hidden', !this.checked)"
+                   class="rounded text-rose-600" />
+            <span>Ghi nhận vi phạm No-show cho điều dưỡng này</span>
+          </label>
+          <select id="cancelOverdueViolationType" name="violationType" class="hidden w-full rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
+            <option value="NO_SHOW">Bỏ ca / Không đến Check-in (NO_SHOW)</option>
+            <option value="FAKE_EVV">Gian lận Check-in / Check-out (FAKE_EVV)</option>
+            <option value="LATE_CANCEL">Hủy ca sát giờ (LATE_CANCEL)</option>
+          </select>
+        </div>
+
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('cancelOverdueModal')"
                   class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700">
@@ -791,6 +840,8 @@
     <input type="hidden" name="bookingId" id="formBookingId" />
     <input type="hidden" name="caregiverId" id="formCaregiverId" />
     <input type="hidden" name="reason" id="formReason" />
+    <input type="hidden" name="recordViolation" id="formRecordViolation" value="0" />
+    <input type="hidden" name="violationType" id="formViolationType" value="NO_SHOW" />
   </form>
 
   <script>
@@ -821,6 +872,13 @@
         document.getElementById('dispatchReasonInput').value = 'Điều phối viên gán thủ công đơn chờ';
       }
 
+      const vWrap = document.getElementById('dispatchViolationWrap');
+      const vChk = document.getElementById('dispatchRecordViolation');
+      const vSel = document.getElementById('dispatchViolationType');
+      if (vChk) vChk.checked = false;
+      if (vSel) vSel.classList.add('hidden');
+      if (vWrap) vWrap.classList.toggle('hidden', !(hasCg && !cgCancelled));
+
       const container = document.getElementById('candidatesContainer');
       container.innerHTML = '<div class="py-8 text-center text-xs text-slate-500">Đang tìm điều dưỡng phù hợp...</div>';
       document.getElementById('excludedBox').classList.add('hidden');
@@ -838,6 +896,13 @@
     }
 
     function renderCandidates(data) {
+      const vWrap = document.getElementById('dispatchViolationWrap');
+      const vChk = document.getElementById('dispatchRecordViolation');
+      const vSel = document.getElementById('dispatchViolationType');
+      if (vChk) vChk.checked = false;
+      if (vSel) vSel.classList.add('hidden');
+      if (vWrap) vWrap.classList.toggle('hidden', !(hasCg && !cgCancelled));
+
       const container = document.getElementById('candidatesContainer');
       container.innerHTML = '';
 
@@ -873,6 +938,13 @@
           distEl.className = 'px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[10px] font-bold';
           distEl.textContent = 'Cách ' + c.distanceKm + ' km';
           topLine.appendChild(distEl);
+
+          if (c.violationCount && c.violationCount > 0) {
+            const vEl = document.createElement('span');
+            vEl.className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold';
+            vEl.textContent = 'Vi phạm: ' + c.violationCount + ' lần';
+            topLine.appendChild(vEl);
+          }
 
           const subLine = document.createElement('div');
           subLine.className = 'text-xs text-slate-500';
@@ -916,6 +988,10 @@
       document.getElementById('formBookingId').value = activeBookingId;
       document.getElementById('formCaregiverId').value = caregiverId;
       document.getElementById('formReason').value = document.getElementById('dispatchReasonInput').value;
+      const vChk = document.getElementById('dispatchRecordViolation');
+      const vSel = document.getElementById('dispatchViolationType');
+      document.getElementById('formRecordViolation').value = (vChk && vChk.checked) ? '1' : '0';
+      document.getElementById('formViolationType').value = vSel ? vSel.value : 'NO_SHOW';
       document.getElementById('assignSubmitForm').submit();
     }
 
@@ -975,6 +1051,12 @@
         ? ('Đơn đã quá giờ kết thúc nhưng điều dưỡng ' + cgName + ' chưa từng Check-in. Hủy đơn sẽ chuyển sang Đã hủy.' + refundNote)
         : ('Đơn đã quá giờ kết thúc nhưng chưa có điều dưỡng nhận. Hủy đơn sẽ chuyển sang Đã hủy.' + refundNote);
       document.getElementById('cancelOverdueExcludeWrap').style.display = hasCg ? 'inline-flex' : 'none';
+      const ovWrap = document.getElementById('cancelOverdueViolationWrap');
+      const ovChk = document.getElementById('cancelOverdueRecordViolation');
+      const ovSel = document.getElementById('cancelOverdueViolationType');
+      if (ovWrap) ovWrap.style.display = hasCg ? 'block' : 'none';
+      if (ovChk) ovChk.checked = false;
+      if (ovSel) ovSel.classList.add('hidden');
       const m = document.getElementById('cancelOverdueModal');
       m.classList.remove('hidden');
       m.classList.add('flex');

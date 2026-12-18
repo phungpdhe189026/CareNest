@@ -115,12 +115,13 @@ public class ShiftIncidentTicketDAO {
     public List<Map<String, Object>> listShiftIncidentTickets() throws SQLException {
         String sql = "SELECT t.ticket_id, t.booking_id, t.customer_user_id, t.ticket_type, t.description, "
                 + "t.status, t.assigned_staff_id, t.staff_reply, t.created_at, t.resolved_at, "
-                + "b.booking_code, b.booking_status, b.start_time, b.end_time, b.checkin_time, "
+                + "b.booking_code, b.booking_status, b.caregiver_id, b.start_time, b.end_time, b.checkin_time, "
                 + "b.checkout_time, b.checkin_method, b.early_checkin_reason, b.pickup_address, "
                 + "s.service_name, r.full_name AS recipient_name, "
                 + "cu.full_name AS customer_name, cu.phone AS customer_phone, "
                 + "cg.full_name AS caregiver_name, cg.phone AS caregiver_phone, "
-                + "stf.full_name AS staff_name "
+                + "stf.full_name AS staff_name, "
+                + "(SELECT cv.action_taken FROM CaregiverViolations cv WHERE cv.ticket_id = t.ticket_id AND cv.status = 'ACTIVE' ORDER BY cv.violation_id DESC LIMIT 1) AS violation_action "
                 + "FROM SupportTickets t "
                 + "LEFT JOIN Bookings b ON t.booking_id = b.booking_id "
                 + "LEFT JOIN Services s ON b.service_id = s.service_id "
@@ -148,6 +149,11 @@ public class ShiftIncidentTicketDAO {
                 row.put("createdAt", rs.getTimestamp("created_at"));
                 row.put("resolvedAt", rs.getTimestamp("resolved_at"));
                 row.put("bookingCode", rs.getString("booking_code"));
+                int cgId = rs.getInt("caregiver_id");
+                row.put("caregiverId", rs.wasNull() ? null : cgId);
+                String vAction = rs.getString("violation_action");
+                row.put("violationAction", vAction);
+                row.put("violationActionLabel", vAction != null ? CaregiverViolationDAO.toActionLabel(vAction) : null);
                 String bookingStatus = rs.getString("booking_status");
                 row.put("bookingStatus", bookingStatus);
                 row.put("bookingStatusDisplay", ShiftTimeUtil.formatBookingStatus(bookingStatus));
@@ -177,6 +183,22 @@ public class ShiftIncidentTicketDAO {
      * Marks a ticket as {@code RESOLVED} with Staff response and notifies the reporting customer.
      */
     public boolean resolveTicket(int ticketId, int staffId, String staffReply) throws SQLException {
+        return resolveTicketWithOptionalPenalty(ticketId, staffId, staffReply, false, null, null, null, null);
+    }
+
+    /**
+     * Marks a ticket as {@code RESOLVED} and optionally records a verified caregiver violation
+     * in {@code CaregiverViolations} within the same database transaction.
+     */
+    public boolean resolveTicketWithOptionalPenalty(
+            int ticketId,
+            int staffId,
+            String staffReply,
+            boolean recordViolation,
+            String violationType,
+            String actionTaken,
+            Integer suspendDays,
+            String violationReason) throws SQLException {
         String cleanReply = (staffReply != null && !staffReply.isBlank())
                 ? staffReply.trim()
                 : "CSKH đã tiếp nhận, kiểm tra và xử lý sự cố với điều dưỡng.";
@@ -184,7 +206,7 @@ public class ShiftIncidentTicketDAO {
             cleanReply = cleanReply.substring(0, 1000);
         }
 
-        String lockSql = "SELECT t.customer_user_id, t.booking_id, t.status, b.booking_code "
+        String lockSql = "SELECT t.customer_user_id, t.booking_id, t.status, b.booking_code, b.caregiver_id "
                 + "FROM SupportTickets t "
                 + "LEFT JOIN Bookings b ON t.booking_id = b.booking_id "
                 + "WHERE t.ticket_id = ? AND " + ticketTypesPredicate() + " FOR UPDATE";
@@ -199,6 +221,7 @@ public class ShiftIncidentTicketDAO {
             try {
                 Integer customerId = null;
                 Integer bookingId = null;
+                Integer caregiverId = null;
                 String status = null;
                 String bookingCode = null;
                 try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
@@ -208,6 +231,8 @@ public class ShiftIncidentTicketDAO {
                             customerId = rs.getInt("customer_user_id");
                             int bid = rs.getInt("booking_id");
                             bookingId = rs.wasNull() ? null : bid;
+                            int cid = rs.getInt("caregiver_id");
+                            caregiverId = rs.wasNull() ? null : cid;
                             status = rs.getString("status");
                             bookingCode = rs.getString("booking_code");
                         }
@@ -226,6 +251,16 @@ public class ShiftIncidentTicketDAO {
                         conn.rollback();
                         return false;
                     }
+                }
+
+                if (recordViolation && caregiverId != null && caregiverId > 0) {
+                    String finalReason = (violationReason != null && !violationReason.isBlank())
+                            ? violationReason.trim()
+                            : cleanReply;
+                    CaregiverViolationDAO violationDAO = new CaregiverViolationDAO();
+                    violationDAO.recordViolationInTx(
+                            conn, caregiverId, bookingId, ticketId,
+                            violationType, actionTaken, suspendDays, finalReason, staffId);
                 }
 
                 try (PreparedStatement psNoti = conn.prepareStatement(notifySql)) {

@@ -45,12 +45,13 @@ public class ReviewController extends HttpServlet {
             }
 
             request.setAttribute("booking", model.get("booking"));
-            request.setAttribute("report", model.get("report"));
             request.setAttribute("existingReview", model.get("existingReview"));
             request.setAttribute("selectedTags", model.get("selectedTags"));
             request.setAttribute("freeComment", model.get("freeComment"));
             request.getRequestDispatcher("/WEB-INF/views/customer/review.jsp").forward(request, response);
-        } catch (SQLException | NumberFormatException e) {
+        } catch (NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/customer/appointments?error=invalid_booking");
+        } catch (SQLException e) {
             throw new ServletException("Failed to load report & review page", e);
         }
     }
@@ -77,15 +78,17 @@ public class ReviewController extends HttpServlet {
                 request.getRequestDispatcher("/WEB-INF/views/common/403.jsp").forward(request, response);
                 return;
             }
-            if ("CREATED".equals(outcome) || "UPDATED".equals(outcome)) {
+            if ("CREATED".equals(outcome)) {
                 response.sendRedirect(request.getContextPath() + "/customer/review?bookingId="
-                        + bookingId + "&saved=" + outcome.toLowerCase());
+                        + bookingId + "&saved=created");
                 return;
             }
             response.sendRedirect(request.getContextPath() + "/customer/review?bookingId="
                     + bookingId + "&error=" + outcome.toLowerCase());
-        } catch (SQLException | NumberFormatException e) {
-            throw new ServletException("Failed to submit or update review", e);
+        } catch (NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/customer/appointments?error=invalid_booking");
+        } catch (SQLException e) {
+            throw new ServletException("Failed to submit review", e);
         }
     }
 }
