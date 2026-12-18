@@ -287,7 +287,16 @@ public class DeviceOrderDAO {
                 switch (action) {
                     case "report_transfer" -> {
                         require(!staff && bank && unpaid && !reported && (pending || confirmed));
-                        update(c, "UPDATE DeviceOrders SET transfer_reported_at = NOW() WHERE device_order_id = ?", id);
+                        // Check the deadline at write time, even if the form was opened before expiry.
+                        try (PreparedStatement ps = c.prepareStatement(
+                                "UPDATE DeviceOrders SET transfer_reported_at = NOW() WHERE device_order_id = ? "
+                                + "AND (payment_deadline_at IS NULL OR payment_deadline_at > NOW())")) {
+                            ps.setInt(1, id);
+                            if (ps.executeUpdate() == 0) {
+                                throw new IllegalStateException("Đơn hàng đã hết hạn thanh toán. "
+                                        + "Nếu đã chuyển khoản, vui lòng liên hệ nhân viên để đối soát.");
+                            }
+                        }
                     }
                     case "unmatched_transfer" -> {
                         require(staff && confirmed && bank && unpaid && reported);

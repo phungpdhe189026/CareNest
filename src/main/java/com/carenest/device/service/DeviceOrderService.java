@@ -43,7 +43,10 @@ public class DeviceOrderService {
 
     public List<Map<String, Object>> getOrders(UserSessionDTO user) throws SQLException {
         require(isStaff(user) || isCustomer(user));
-        return dao.getOrders(isStaff(user) ? null : user.getUserId());
+        if (isStaff(user)) return dao.getOrders(null);
+        var orders = dao.getOrders(user.getUserId());
+        orders.forEach(order -> order.put("canPayOnline", canPayOnline(order)));
+        return orders;
     }
 
     public Map<String, Object> getCustomerOrder(UserSessionDTO user, int id) throws SQLException {
