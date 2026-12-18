@@ -1,8 +1,6 @@
 package com.carenest.auth.controller;
 
-import com.carenest.auth.dao.AuthDAO;
-import com.carenest.common.entity.User;
-import com.carenest.common.util.PasswordUtil;
+import com.carenest.auth.service.AuthService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -11,7 +9,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.sql.SQLException;
-import java.time.LocalDateTime;
 
 /**
  * Step 2 of UC-04: Verifies the 6-digit OTP code with expiry and attempt limits.
@@ -19,7 +16,7 @@ import java.time.LocalDateTime;
 @WebServlet(name = "VerifyOtpController", urlPatterns = {"/verify-otp"})
 public class VerifyOtpController extends HttpServlet {
 
-    private final AuthDAO authDAO = new AuthDAO();
+    private final AuthService authService = new AuthService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -44,21 +41,7 @@ public class VerifyOtpController extends HttpServlet {
         String inputOtp = request.getParameter("otpCode");
         Integer targetUserId = (Integer) session.getAttribute(ForgotPasswordController.RESET_TARGET_ID_ATTR);
         try {
-            if (inputOtp == null || inputOtp.isBlank() || targetUserId == null) {
-                handleFailedOtp(request, response, session, targetUserId);
-                return;
-            }
-
-            User user = authDAO.findById(targetUserId);
-            boolean valid = user != null
-                    && !user.isBlocked()
-                    && "ACTIVE".equals(user.getStatus())
-                    && user.getOtpCode() != null
-                    && user.getOtpExpiresAt() != null
-                    && LocalDateTime.now().isBefore(user.getOtpExpiresAt())
-                    && PasswordUtil.slowEquals(inputOtp.trim(), user.getOtpCode());
-
-            if (!valid) {
+            if (!authService.verifyUserOtp(targetUserId, inputOtp)) {
                 handleFailedOtp(request, response, session, targetUserId);
                 return;
             }
@@ -76,16 +59,16 @@ public class VerifyOtpController extends HttpServlet {
         int fails = AuthSessionHelper.recordFailure(session, ForgotPasswordController.RESET_OTP_FAIL_ATTR, null);
         if (fails >= AuthSessionHelper.MAX_ATTEMPTS) {
             if (targetUserId != null) {
-                authDAO.clearOtp(targetUserId);
+                authService.clearOtp(targetUserId);
             }
             session.removeAttribute(ForgotPasswordController.RESET_TARGET_ID_ATTR);
             session.removeAttribute(ForgotPasswordController.RESET_TARGET_INPUT_ATTR);
             session.removeAttribute(ForgotPasswordController.RESET_TARGET_CHANNEL_ATTR);
-            request.setAttribute("errorMessage", "Bạn đã nhập sai mã OTP quá 5 lần. Vui lòng yêu cầu gửi lại mã mới.");
+            request.setAttribute("errorMessage", "Bạn đã nhập sai mã xác nhận quá 5 lần. Vui lòng yêu cầu gửi lại mã mới.");
             AuthSessionHelper.forwardAuth(request, response, "forgot");
             return;
         }
-        request.setAttribute("errorMessage", "Mã OTP không chính xác hoặc đã hết hạn 5 phút.");
+        request.setAttribute("errorMessage", "Mã xác nhận không đúng hoặc đã hết hạn 5 phút.");
         AuthSessionHelper.forwardAuth(request, response, "verify-otp");
     }
 }

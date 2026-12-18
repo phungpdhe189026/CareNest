@@ -25,4 +25,4 @@
     font-size: 13px;
   }
 </style>
-<script src="${pageContext.request.contextPath}/assets/js/carenest-map.js"></script>
+<script src="${pageContext.request.contextPath}/assets/js/carenest-map.js?v=20261217-1"></script>

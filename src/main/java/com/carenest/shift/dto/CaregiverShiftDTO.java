@@ -1,5 +1,6 @@
 package com.carenest.shift.dto;
 
+import com.carenest.common.util.ShiftTimeUtil;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 
@@ -16,6 +17,10 @@ public class CaregiverShiftDTO {
     private String serviceName;
     private Timestamp startTime;
     private Timestamp endTime;
+    private Timestamp checkinTime;
+    private String checkinMethod;
+    private String earlyCheckinReason;
+    private Timestamp checkoutTime;
     private Timestamp searchExpiresAt;
     private String pickupAddress;
     private Double pickupLat;
@@ -100,6 +105,50 @@ public class CaregiverShiftDTO {
 
     public void setEndTime(Timestamp endTime) {
         this.endTime = endTime;
+    }
+
+    public Timestamp getCheckinTime() {
+        return checkinTime;
+    }
+
+    public void setCheckinTime(Timestamp checkinTime) {
+        this.checkinTime = checkinTime;
+    }
+
+    public String getCheckinMethod() {
+        return checkinMethod;
+    }
+
+    public void setCheckinMethod(String checkinMethod) {
+        this.checkinMethod = checkinMethod;
+    }
+
+    public String getEarlyCheckinReason() {
+        return earlyCheckinReason;
+    }
+
+    public void setEarlyCheckinReason(String earlyCheckinReason) {
+        this.earlyCheckinReason = earlyCheckinReason;
+    }
+
+    public Timestamp getCheckoutTime() {
+        return checkoutTime;
+    }
+
+    public void setCheckoutTime(Timestamp checkoutTime) {
+        this.checkoutTime = checkoutTime;
+    }
+
+    public long getEarlyCheckedInMinutes() {
+        return ShiftTimeUtil.computeEarlyMinutes(startTime, checkinTime, ShiftTimeUtil.DEFAULT_EARLY_LEAD_MINUTES);
+    }
+
+    public String getActualDurationDisplay() {
+        return ShiftTimeUtil.formatDuration(checkinTime, checkoutTime);
+    }
+
+    public String getCheckinMethodDisplay() {
+        return ShiftTimeUtil.formatCheckinMethod(checkinMethod);
     }
 
     public Timestamp getSearchExpiresAt() {
@@ -214,14 +263,22 @@ public class CaregiverShiftDTO {
      * Returns Vietnamese honorific + name + age, e.g. "Ông Nguyễn Văn Hùng (76t)".
      */
     public String getRecipientDisplay() {
+        String name = recipientName != null ? recipientName.trim() : "Người cao tuổi";
+        String lower = name.toLowerCase();
         String prefix = "";
-        if ("MALE".equalsIgnoreCase(recipientGender)) {
-            prefix = "Ông ";
-        } else if ("FEMALE".equalsIgnoreCase(recipientGender)) {
-            prefix = "Bà ";
+        if (!lower.startsWith("ông ") && !lower.startsWith("bà ")) {
+            if ("MALE".equalsIgnoreCase(recipientGender)) {
+                prefix = "Ông ";
+            } else if ("FEMALE".equalsIgnoreCase(recipientGender)) {
+                prefix = "Bà ";
+            }
         }
         String agePart = recipientAge != null ? " (" + recipientAge + "t)" : "";
-        return prefix + (recipientName != null ? recipientName : "Người cao tuổi") + agePart;
+        return prefix + name + agePart;
+    }
+
+    public String getBookingStatusDisplay() {
+        return ShiftTimeUtil.formatBookingStatus(bookingStatus);
     }
 
     /**
@@ -238,8 +295,18 @@ public class CaregiverShiftDTO {
             return "Đã hoàn tiền ngoài hệ thống";
         }
         if ("PAY_LATER".equalsIgnoreCase(paymentMethod)) {
-            return "Chưa thanh toán (Pay Later)";
+            return "Chưa thanh toán (" + ShiftTimeUtil.formatPaymentMethod(paymentMethod) + ")";
         }
         return "Chưa thanh toán";
+    }
+
+    private String cancelReason;
+
+    public String getCancelReason() {
+        return cancelReason;
+    }
+
+    public void setCancelReason(String cancelReason) {
+        this.cancelReason = cancelReason;
     }
 }

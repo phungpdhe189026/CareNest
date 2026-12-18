@@ -19,6 +19,11 @@ public class Payment implements Serializable {
     private String channel;
     private String status;
     private LocalDateTime paidAt;
+    private LocalDateTime expiresAt;
+
+    public LocalDateTime getExpiresAt() { return expiresAt; }
+
+    public void setExpiresAt(LocalDateTime expiresAt) { this.expiresAt = expiresAt; }
 
     public Payment() {
     }

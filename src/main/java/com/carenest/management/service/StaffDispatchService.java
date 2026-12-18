@@ -3,6 +3,8 @@ package com.carenest.management.service;
 import com.carenest.management.dao.StaffDispatchDAO;
 import com.google.gson.Gson;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -14,35 +16,65 @@ import java.util.Map;
  */
 public class StaffDispatchService {
 
+    public static final int DEFAULT_PAGE_SIZE = 20;
+
     private final StaffDispatchDAO dispatchDAO = new StaffDispatchDAO();
     private final Gson gson = new Gson();
 
     public Map<String, Object> loadDashboard(
-            String rawTab, String rawMode, String rawSlaFilter, String rawKeyword)
+            String rawTab, String rawMode, String rawSlaFilter,
+            String rawDate, String rawKeyword, String rawPage)
             throws SQLException {
         String tab = normalizeTab(rawTab);
         String mode = normalizeMode(rawMode);
         String slaFilter = normalizeSlaFilter(rawSlaFilter);
+        LocalDate dateFilter = parseDateOrNull(rawDate);
         String keyword = rawKeyword != null ? rawKeyword.trim() : "";
+        int page = Math.max(1, parseIntOrDefault(rawPage, 1));
 
         Map<String, Object> model = new HashMap<>();
         model.put("tab", tab);
         model.put("mode", mode);
         model.put("slaFilter", slaFilter);
+        model.put("date", dateFilter != null ? dateFilter.toString() : "");
         model.put("q", keyword);
         model.put("kpis", dispatchDAO.getDispatchKpis());
 
+        int totalRows;
+        int totalPages;
         if ("EXCLUSIONS".equals(tab)) {
+            totalRows = dispatchDAO.countExclusionLogs(dateFilter, keyword);
+            totalPages = Math.max(1, (int) Math.ceil((double) totalRows / DEFAULT_PAGE_SIZE));
+            if (page > totalPages) page = totalPages;
+            List<Map<String, Object>> exclusions = dispatchDAO.getExclusionLogs(dateFilter, keyword, page, DEFAULT_PAGE_SIZE);
+            for (Map<String, Object> row : exclusions) {
+                row.put("bookingStatusLabel", toBookingStatusLabel((String) row.get("bookingStatus")));
+            }
             model.put("bookings", Collections.emptyList());
-            model.put("exclusions", dispatchDAO.getExclusionLogs(keyword));
+            model.put("exclusions", exclusions);
         } else {
-            List<Map<String, Object>> bookings = dispatchDAO.searchDispatchBookings(tab, mode, slaFilter, keyword);
+            totalRows = dispatchDAO.countDispatchBookings(tab, mode, slaFilter, dateFilter, keyword);
+            totalPages = Math.max(1, (int) Math.ceil((double) totalRows / DEFAULT_PAGE_SIZE));
+            if (page > totalPages) page = totalPages;
+            List<Map<String, Object>> bookings = dispatchDAO.searchDispatchBookings(
+                    tab, mode, slaFilter, dateFilter, keyword, page, DEFAULT_PAGE_SIZE);
             for (Map<String, Object> row : bookings) {
+                row.put("bookingStatusLabel", toBookingStatusLabel((String) row.get("bookingStatus")));
+                row.put("paymentStatusLabel", toPaymentStatusLabel((String) row.get("paymentStatus")));
                 enrichServiceTimingBadge(row);
             }
             model.put("bookings", bookings);
             model.put("exclusions", Collections.emptyList());
         }
+
+        int startItem = totalRows == 0 ? 0 : (page - 1) * DEFAULT_PAGE_SIZE + 1;
+        int endItem = Math.min(totalRows, page * DEFAULT_PAGE_SIZE);
+        model.put("page", page);
+        model.put("pageSize", DEFAULT_PAGE_SIZE);
+        model.put("totalRows", totalRows);
+        model.put("totalPages", totalPages);
+        model.put("startItem", startItem);
+        model.put("endItem", endItem);
         return model;
     }
 
@@ -67,6 +99,33 @@ public class StaffDispatchService {
         }
         String reason = trimMax(rawReason, 240);
         return dispatchDAO.unassignBackToMarket(bookingId, reason, excludeCurrent);
+    }
+
+    public String cancelInstantOrder(int bookingId, String rawReason, boolean excludeCurrent)
+            throws SQLException {
+        if (bookingId <= 0) {
+            return "Mã đơn đặt lịch không hợp lệ.";
+        }
+        String reason = trimMax(rawReason, 240);
+        return dispatchDAO.cancelInstantOrderByStaff(bookingId, reason, excludeCurrent);
+    }
+
+    public String forceCloseOverdueShift(int bookingId, String rawReason, boolean markPaidExternal)
+            throws SQLException {
+        if (bookingId <= 0) {
+            return "Mã đơn đặt lịch không hợp lệ.";
+        }
+        String reason = trimMax(rawReason, 240);
+        return dispatchDAO.forceCloseOverdueShift(bookingId, reason, markPaidExternal);
+    }
+
+    public String cancelOverdueNoShowOrder(int bookingId, String rawReason, boolean excludeCurrent)
+            throws SQLException {
+        if (bookingId <= 0) {
+            return "Mã đơn đặt lịch không hợp lệ.";
+        }
+        String reason = trimMax(rawReason, 240);
+        return dispatchDAO.cancelOverdueNoShowOrder(bookingId, reason, excludeCurrent);
     }
 
     public boolean removeExclusion(int bookingId, int caregiverId) throws SQLException {
@@ -124,12 +183,46 @@ public class StaffDispatchService {
                 tone = "OK";
             }
         } else {
-            label = status;
+            label = toBookingStatusLabel(status);
             tone = "INFO";
         }
 
         row.put("serviceTimingLabel", label);
         row.put("serviceTimingTone", tone);
+    }
+
+    private String toBookingStatusLabel(String status) {
+        if (status == null || status.isBlank()) {
+            return "Không xác định";
+        }
+        return switch (status) {
+            case "PENDING_PAYMENT" -> "Chờ thanh toán";
+            case "SEARCHING_CAREGIVER" -> "Đang tìm điều dưỡng";
+            case "WAIT_CAREGIVER_ACCEPT" -> "Chờ điều dưỡng nhận";
+            case "CONFIRMED" -> "Đã xác nhận";
+            case "WAIT_REPLACEMENT_CONFIRM" -> "Chờ xác nhận đổi người";
+            case "CHECKIN_PENDING_OVERRIDE" -> "Chờ duyệt vào ca";
+            case "IN_PROGRESS" -> "Đang thực hiện";
+            case "WAIT_REPORT" -> "Chờ báo cáo sau ca";
+            case "PENDING_FINAL_PAYMENT" -> "Chờ thanh toán cuối";
+            case "READY_TO_CHECKOUT" -> "Sẵn sàng hoàn tất ca";
+            case "COMPLETED" -> "Đã hoàn thành";
+            case "CANCELLED" -> "Đã hủy";
+            default -> status;
+        };
+    }
+
+    private String toPaymentStatusLabel(String paymentStatus) {
+        if (paymentStatus == null || paymentStatus.isBlank()) {
+            return "Chưa thanh toán";
+        }
+        return switch (paymentStatus) {
+            case "PAID" -> "Đã thanh toán";
+            case "UNPAID" -> "Chưa thanh toán";
+            case "REFUND_REQUIRED" -> "Chờ hoàn tiền";
+            case "REFUNDED_EXTERNAL" -> "Đã hoàn tiền";
+            default -> paymentStatus;
+        };
     }
 
     private String formatDuration(int totalMinutes) {
@@ -175,6 +268,28 @@ public class StaffDispatchService {
             case "LATE", "URGENT_SOON", "CG_INCIDENT", "ALL" -> raw.trim();
             default -> "ALL";
         };
+    }
+
+    private LocalDate parseDateOrNull(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(raw.trim());
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private int parseIntOrDefault(String raw, int fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     private String trimMax(String raw, int maxLen) {

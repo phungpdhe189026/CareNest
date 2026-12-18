@@ -1,10 +1,10 @@
 package com.carenest.auth.controller;
 
-import com.carenest.auth.dao.AuthDAO;
+import com.carenest.loyalty.controller.LoyaltyView;
 import com.carenest.auth.dto.UserSessionDTO;
-import com.carenest.auth.service.OtpDeliveryService;
-import com.carenest.common.entity.User;
-import com.carenest.common.util.PasswordUtil;
+import com.carenest.auth.service.AuthService;
+import com.carenest.auth.service.AuthService.ProfileUpdateResult;
+import com.carenest.auth.service.AuthService.ServiceResult;
 import com.carenest.common.util.RememberMeUtil;
 import com.carenest.health.dto.HealthExaminationDTO;
 import com.carenest.health.dto.HealthProfileDTO;
@@ -25,7 +25,7 @@ import java.util.List;
 @WebServlet(name = "ProfileController", urlPatterns = {"/profile"})
 public class ProfileController extends HttpServlet {
 
-    private final AuthDAO authDAO = new AuthDAO();
+    private final AuthService authService = new AuthService();
     // Service hồ sơ sức khỏe được dùng tại phần thông tin hành chính của ELDERLY.
     private final HealthProfileService healthProfileService = new HealthProfileService();
 
@@ -36,15 +36,10 @@ public class ProfileController extends HttpServlet {
         // được tải thêm CCCD/ngày cấp/nơi cấp/nghề nghiệp từ hồ sơ sức khỏe.
         HttpSession session = request.getSession(false);
         UserSessionDTO user = session == null ? null : (UserSessionDTO) session.getAttribute("currentUser");
-        boolean elderly = user != null && "ELDERLY".equalsIgnoreCase(user.getRole());
-        request.setAttribute("isElderlyProfile", elderly);
-        if (elderly) {
-            try {
-                List<HealthProfileDTO> profiles = healthProfileService.findProfiles(user.getUserId(), user.getRole());
-                request.setAttribute("personalHealthProfile", profiles.isEmpty() ? null : profiles.get(0));
-            } catch (SQLException e) {
-                throw new ServletException("Unable to load personal administrative information", e);
-            }
+        try {
+            populateProfileViewModel(request, user);
+        } catch (SQLException e) {
+            throw new ServletException("Unable to load profile view context", e);
         }
         request.getRequestDispatcher("/WEB-INF/views/common/profile.jsp").forward(request, response);
     }
@@ -68,6 +63,26 @@ public class ProfileController extends HttpServlet {
             handleChangePassword(request, response, session, sessionUser);
         } else {
             handleUpdateProfile(request, response, session, sessionUser);
+        }
+    }
+
+    private void populateProfileViewModel(HttpServletRequest request, UserSessionDTO user) throws SQLException {
+        boolean elderly = user != null && "ELDERLY".equalsIgnoreCase(user.getRole());
+        request.setAttribute("isElderlyProfile", elderly);
+        if (elderly || (user != null && "FAMILY".equals(user.getRole()))) {
+            LoyaltyView.load(request, user.getUserId(), null);
+        }
+        if (elderly) {
+            List<HealthProfileDTO> profiles = healthProfileService.findProfiles(user.getUserId(), user.getRole());
+            request.setAttribute("personalHealthProfile", profiles.isEmpty() ? null : profiles.get(0));
+        }
+    }
+
+    private void populateProfileViewModelSafely(HttpServletRequest request, UserSessionDTO user) {
+        try {
+            populateProfileViewModel(request, user);
+        } catch (SQLException ignored) {
+            request.setAttribute("isElderlyProfile", user != null && "ELDERLY".equalsIgnoreCase(user.getRole()));
         }
     }
 
@@ -97,6 +112,7 @@ public class ProfileController extends HttpServlet {
             // Dùng lại Service hồ sơ để kiểm tra dữ liệu/quyền và lưu entity qua DAO.
             String error = healthProfileService.save(profile, sessionUser.getUserId(), sessionUser.getRole(), true);
             if (error != null) {
+                populateProfileViewModelSafely(request, sessionUser);
                 request.setAttribute("isElderlyProfile", true);
                 request.setAttribute("personalHealthProfile", profile);
                 request.setAttribute("healthIdentityError", error);
@@ -119,47 +135,29 @@ public class ProfileController extends HttpServlet {
                                      HttpSession session, UserSessionDTO sessionUser)
             throws ServletException, IOException {
         String fullName = request.getParameter("fullName");
-        String phone = AuthDAO.normalizePhone(request.getParameter("phone"));
+        String rawPhone = request.getParameter("phone");
+        String phone = authService.normalizePhone(rawPhone);
         String rawEmail = request.getParameter("email");
         String email = rawEmail != null ? rawEmail.trim() : "";
-        boolean easyMode = "on".equals(request.getParameter("easyMode")) || "true".equals(request.getParameter("easyMode"));
+        boolean easyMode = sessionUser.isEasyModeAllowed()
+                && ("on".equals(request.getParameter("easyMode")) || "true".equals(request.getParameter("easyMode")));
 
         request.setAttribute("prefillFullName", fullName != null ? fullName.trim() : "");
         request.setAttribute("prefillPhone", phone);
         request.setAttribute("prefillEmail", email);
         request.setAttribute("prefillEasyMode", easyMode);
 
-        if (fullName == null || fullName.trim().length() < 2) {
-            forwardProfileError(request, response, "Vui lòng nhập họ và tên hợp lệ.");
-            return;
-        }
-        if (!OtpDeliveryService.isValidVnPhone(phone)) {
-            forwardProfileError(request, response, "Số điện thoại phải bắt đầu bằng số 0 và gồm 10–11 chữ số.");
-            return;
-        }
-        if (email.isEmpty()) {
-            forwardProfileError(request, response, "Vui lòng nhập địa chỉ Email (bắt buộc để nhận mã OTP và khôi phục mật khẩu).");
-            return;
-        }
-        if (!OtpDeliveryService.isValidEmail(email)) {
-            forwardProfileError(request, response, "Định dạng email không hợp lệ (ví dụ: ten@gmail.com).");
-            return;
-        }
-
         try {
-            if (authDAO.existsByPhoneExcludingUser(phone, sessionUser.getUserId())) {
-                forwardProfileError(request, response, "Số điện thoại này đã được tài khoản khác sử dụng.");
-                return;
-            }
-            if (authDAO.existsByEmailExcludingUser(email, sessionUser.getUserId())) {
-                forwardProfileError(request, response, "Email này đã được tài khoản khác sử dụng.");
+            ProfileUpdateResult result = authService.updateProfile(
+                    sessionUser.getUserId(), fullName, rawPhone, rawEmail, easyMode);
+            if (!result.ok()) {
+                forwardProfileError(request, response, sessionUser, result.errorMessage());
                 return;
             }
 
-            authDAO.updateProfile(sessionUser.getUserId(), fullName, phone, email, easyMode);
-            User refreshed = authDAO.findById(sessionUser.getUserId());
-            session.setAttribute("currentUser", UserSessionDTO.fromEntity(refreshed));
-            session.setAttribute("easyMode", easyMode);
+            UserSessionDTO refreshedSessionUser = UserSessionDTO.fromEntity(result.refreshedUser());
+            session.setAttribute("currentUser", refreshedSessionUser);
+            session.setAttribute("easyMode", refreshedSessionUser.isEasyMode());
             session.setAttribute("flashSuccess", "Đã cập nhật hồ sơ cá nhân thành công.");
             response.sendRedirect(request.getContextPath() + "/profile");
         } catch (SQLException e) {
@@ -167,8 +165,10 @@ public class ProfileController extends HttpServlet {
         }
     }
 
-    private void forwardProfileError(HttpServletRequest request, HttpServletResponse response, String message)
+    private void forwardProfileError(HttpServletRequest request, HttpServletResponse response,
+                                     UserSessionDTO sessionUser, String message)
             throws ServletException, IOException {
+        populateProfileViewModelSafely(request, sessionUser);
         request.setAttribute("profileError", message);
         request.getRequestDispatcher("/WEB-INF/views/common/profile.jsp").forward(request, response);
     }
@@ -181,31 +181,15 @@ public class ProfileController extends HttpServlet {
         String confirmPassword = request.getParameter("confirmPassword");
 
         try {
-            User user = authDAO.findById(sessionUser.getUserId());
-            if (user == null || !PasswordUtil.verifyPassword(currentPassword, user.getPasswordHash())) {
-                request.setAttribute("passwordError", "Mật khẩu hiện tại không đúng.");
-                request.getRequestDispatcher("/WEB-INF/views/common/profile.jsp").forward(request, response);
-                return;
-            }
-            if (currentPassword.equals(newPassword)) {
-                request.setAttribute("passwordError", "Mật khẩu mới không được trùng với mật khẩu hiện tại.");
-                request.getRequestDispatcher("/WEB-INF/views/common/profile.jsp").forward(request, response);
-                return;
-            }
-
-            String pwdError = PasswordUtil.validatePasswordForRole(newPassword, user.getRole(), user.getPhone());
-            if (pwdError != null) {
-                request.setAttribute("passwordError", pwdError);
-                request.getRequestDispatcher("/WEB-INF/views/common/profile.jsp").forward(request, response);
-                return;
-            }
-            if (!newPassword.equals(confirmPassword)) {
-                request.setAttribute("passwordError", "Mật khẩu xác nhận không khớp.");
+            ServiceResult result = authService.changePassword(
+                    sessionUser.getUserId(), currentPassword, newPassword, confirmPassword);
+            if (!result.ok()) {
+                populateProfileViewModelSafely(request, sessionUser);
+                request.setAttribute("passwordError", result.message());
                 request.getRequestDispatcher("/WEB-INF/views/common/profile.jsp").forward(request, response);
                 return;
             }
 
-            authDAO.updatePassword(user.getUserId(), PasswordUtil.hashPassword(newPassword));
             RememberMeUtil.clearCookie(request, response);
             session.setAttribute("flashSuccess", "Đổi mật khẩu thành công.");
             response.sendRedirect(request.getContextPath() + "/profile");

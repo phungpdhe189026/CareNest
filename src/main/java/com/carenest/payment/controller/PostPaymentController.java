@@ -36,8 +36,8 @@ public class PostPaymentController extends HttpServlet {
             int bookingId = Integer.parseInt(request.getParameter("bookingId"));
             String channel = request.getParameter("channel");
             Booking booking = bookingDAO.getBookingById(bookingId);
-            if (booking == null
-                    || (booking.getCreatorUserId() != user.getUserId() && booking.getPayerUserId() != user.getUserId())
+            if (booking == null || !booking.isCreatorOrPayer(user.getUserId())
+                    || !"UNPAID".equals(booking.getPaymentStatus())
                     || !"PENDING_FINAL_PAYMENT".equals(booking.getBookingStatus())) {
                 response.sendRedirect(request.getContextPath() + "/customer/appointments?error=invalid_state");
                 return;
@@ -52,8 +52,11 @@ public class PostPaymentController extends HttpServlet {
                 p.setAmount(booking.getTotalAmount());
                 p.setChannel("CASH");
                 p.setStatus("PENDING");
-                paymentDAO.createPayment(p);
-                paymentDAO.markPaymentSuccess(txnRef, bookingId, booking.getTotalAmount(), "READY_TO_CHECKOUT");
+                if (paymentDAO.createPayment(p, booking.getBookingStatus()) < 1
+                        || paymentDAO.confirmPayment(p) != PaymentDAO.Outcome.PAID) {
+                    response.sendRedirect(request.getContextPath() + "/customer/appointments?payment=changed");
+                    return;
+                }
                 response.sendRedirect(request.getContextPath() + "/customer/appointments?payment=success&bookingId=" + bookingId);
             } else {
                 response.sendRedirect(request.getContextPath() + "/payment/vnpay/create?bookingId=" + bookingId);

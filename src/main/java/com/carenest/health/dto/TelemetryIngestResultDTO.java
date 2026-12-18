@@ -18,6 +18,7 @@ public class TelemetryIngestResultDTO {
     private String alertStatus;
     private int minHeartRate;
     private int maxHeartRate;
+    private int minSpo2;
 
     public boolean isOk() {
         return ok;
@@ -121,5 +122,13 @@ public class TelemetryIngestResultDTO {
 
     public void setMaxHeartRate(int maxHeartRate) {
         this.maxHeartRate = maxHeartRate;
+    }
+
+    public int getMinSpo2() {
+        return minSpo2;
+    }
+
+    public void setMinSpo2(int minSpo2) {
+        this.minSpo2 = minSpo2;
     }
 }

@@ -1,30 +1,93 @@
 package com.carenest.device.dao;
 
+import com.carenest.loyalty.service.LoyaltyService;
+import static com.carenest.loyalty.service.LoyaltyService.Source.DEVICE;
 import com.carenest.common.DbContext;
+import com.carenest.common.util.Pagination;
 import java.math.BigDecimal;
 import java.sql.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
-/** Inventory and single-device orders. All state transitions lock the order first. */
+/** Locks inventory during checkout and the order header before each transition. */
 public class DeviceOrderDAO {
-    public Map<String, Object> getProduct() throws SQLException {
+    public boolean checkoutReady() throws SQLException {
         try (Connection c = DbContext.getConnection()) {
-            return one(c, "SELECT device_name, model, sale_price FROM Devices "
-                    + "WHERE status = 'AVAILABLE' ORDER BY import_date, device_id LIMIT 1");
+            return hasItems(c);
         }
     }
 
-    public List<Map<String, Object>> getInventory() throws SQLException {
+    private boolean hasItems(Connection c) throws SQLException {
+        return one(c, "SELECT 1 AS ready FROM information_schema.tables WHERE table_schema = DATABASE() "
+                    + "AND table_name = 'DeviceOrderItems' AND (SELECT COUNT(*) FROM information_schema.columns "
+                    + "WHERE table_schema = DATABASE() AND table_name = 'DeviceOrders' "
+                    + "AND column_name IN ('quantity','transfer_reported_at')) = 2") != null;
+    }
+
+    public String defaultAddress(int userId) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
-            return rows(c, "SELECT device_id, device_code, device_name, model, sale_price, status, import_date, notes "
-                    + "FROM Devices ORDER BY import_date, device_id");
+            var row = one(c, "SELECT address FROM CareRecipients WHERE elderly_user_id = ? "
+                    + "AND is_blocked = 0 ORDER BY recipient_id LIMIT 1", userId);
+            return row == null ? "" : (String) row.get("address");
+        }
+    }
+
+    public Map<String, Object> getProduct() throws SQLException {
+        try (Connection c = DbContext.getConnection()) {
+            // Sell the oldest available price batch. Never combine different unit prices.
+            return one(c, "SELECT device_name, model, sale_price, COUNT(*) OVER "
+                    + "(PARTITION BY device_name, model, sale_price, status) AS stock, status FROM Devices "
+                    + "ORDER BY status = 'AVAILABLE' DESC, import_date, device_id LIMIT 1");
+        }
+    }
+
+    public record InventoryPage(Pagination pagination, Map<String, Object> counts,
+                                List<Map<String, Object>> rows, Map<String, Object> selected,
+                                Map<String, Object> stockProduct) {}
+
+    public InventoryPage getInventory(String search, String status, int requestedPage, Integer viewId,
+                                      boolean importing) throws SQLException {
+        String keyword = search.toLowerCase(Locale.ROOT);
+        String filter = "(? = '' OR status = ?) AND (? = '' "
+                + "OR LOCATE(?, LOWER(device_code) COLLATE utf8mb4_bin) > 0 "
+                + "OR LOCATE(?, LOWER(device_name) COLLATE utf8mb4_bin) > 0 "
+                + "OR LOCATE(?, LOWER(model) COLLATE utf8mb4_bin) > 0)";
+        String select = "SELECT device_id, device_code, device_name, model, sale_price, status, import_date, notes "
+                + "FROM Devices WHERE " + filter;
+        try (Connection c = DbContext.getConnection()) {
+            var counts = one(c, "SELECT COUNT(*) AS total, COUNT(CASE WHEN " + filter + " THEN 1 END) AS matched, "
+                    + "COUNT(CASE WHEN status = 'AVAILABLE' THEN 1 END) AS available, "
+                    + "COUNT(CASE WHEN status = 'RESERVED' THEN 1 END) AS reserved_count, "
+                    + "COUNT(CASE WHEN status = 'SOLD' THEN 1 END) AS sold FROM Devices",
+                    status, status, keyword, keyword, keyword, keyword);
+            var pagination = new Pagination(requestedPage, ((Number) counts.get("matched")).intValue());
+            var items = rows(c, select + " ORDER BY import_date, device_id LIMIT ? OFFSET ?",
+                    status, status, keyword, keyword, keyword, keyword, Pagination.PAGE_SIZE, pagination.getOffset());
+            var selected = viewId == null ? null : one(c, select + " AND device_id = ?",
+                    status, status, keyword, keyword, keyword, keyword, viewId);
+            // The import defaults come from the first product in the whole inventory, even on a filtered page.
+            var product = importing ? one(c, "SELECT device_name, model, sale_price FROM Devices "
+                    + "ORDER BY import_date, device_id LIMIT 1") : null;
+            return new InventoryPage(pagination, counts, items, selected, product);
+        }
+    }
+
+    public long getAvailableDeviceCount() throws SQLException {
+        try (Connection c = DbContext.getConnection()) {
+            return ((Number) one(c, "SELECT COUNT(*) AS available FROM Devices WHERE status = 'AVAILABLE'")
+                    .get("available")).longValue();
         }
     }
 
     public List<Map<String, Object>> getOrders(Integer customerId) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
+            if (customerId == null && hasItems(c)) {
+                return rows(c, "SELECT o.*, (SELECT GROUP_CONCAT(d.device_code ORDER BY d.device_id SEPARATOR ', ') "
+                        + "FROM DeviceOrderItems i JOIN Devices d ON d.device_id = i.device_id "
+                        + "WHERE i.device_order_id = o.device_order_id) AS device_codes "
+                        + "FROM DeviceOrders o ORDER BY o.created_at DESC, o.device_order_id DESC");
+            }
             String sql = "SELECT o.*, d.device_code FROM DeviceOrders o "
                     + "LEFT JOIN Devices d ON d.device_id = o.device_id ";
             return customerId == null ? rows(c, sql + "ORDER BY o.created_at DESC, o.device_order_id DESC")
@@ -38,7 +101,7 @@ public class DeviceOrderDAO {
         }
     }
 
-    public void importDevices(int staffId, int quantity, String name, String model,
+    public void importDevices(int managerId, int quantity, String name, String model,
                               BigDecimal price, LocalDate date, String notes) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
             // Keep the lock through commit so parallel imports cannot allocate the same device codes.
@@ -56,7 +119,7 @@ public class DeviceOrderDAO {
                 Map<String, Object> last = one(c, "SELECT COALESCE(MAX(CAST(SUBSTRING(device_code, 4) AS UNSIGNED)), 0) AS last_code "
                         + "FROM Devices WHERE device_code REGEXP '^DEV[0-9]{1,18}$'");
                 long lastCode = ((Number) last.get("last_code")).longValue();
-                insertDevices(c, lastCode, staffId, quantity, name, model, price, date, notes);
+                insertDevices(c, lastCode, managerId, quantity, name, model, price, date, notes);
                 c.commit();
             } catch (SQLException | RuntimeException ex) {
                 c.rollback();
@@ -67,14 +130,14 @@ public class DeviceOrderDAO {
         }
     }
 
-    private void insertDevices(Connection c, long lastCode, int staffId, int quantity, String name, String model,
+    private void insertDevices(Connection c, long lastCode, int managerId, int quantity, String name, String model,
                                BigDecimal price, LocalDate date, String notes) throws SQLException {
         String sql = "INSERT INTO Devices (device_code, device_name, model, sale_price, import_date, created_by, notes) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             for (int i = 1; i <= quantity; i++) {
                 String code = String.format(Locale.ROOT, "DEV%05d", lastCode + i);
-                bind(ps, code, name, model, price, java.sql.Date.valueOf(date), staffId, notes);
+                bind(ps, code, name, model, price, java.sql.Date.valueOf(date), managerId, notes);
                 ps.addBatch();
             }
             int[] results = ps.executeBatch();
@@ -85,21 +148,116 @@ public class DeviceOrderDAO {
         }
     }
 
-    public int createOrder(int customerId, String receiver, String phone, String address, String note,
-                           String method) throws SQLException {
-        // The price and product snapshot are selected by the backend; device_id remains NULL.
-        String sql = "INSERT INTO DeviceOrders (order_code, customer_id, device_name, model, total_amount, "
-                + "receiver_name, receiver_phone, delivery_address, note, payment_method) "
-                + "SELECT ?, ?, device_name, model, sale_price, ?, ?, ?, ?, ? FROM Devices "
-                + "WHERE status = 'AVAILABLE' ORDER BY import_date, device_id LIMIT 1";
-        try (Connection c = DbContext.getConnection(); PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            bind(ps, "DO-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24).toUpperCase(Locale.ROOT),
-                    customerId, receiver, phone, address, note, method);
-            if (ps.executeUpdate() != 1) throw new IllegalStateException("Thiết bị hiện đã hết hàng.");
-            try (ResultSet rs = ps.getGeneratedKeys()) {
-                if (rs.next()) return rs.getInt(1);
+    public int createOrder(int customerId, String code, Map<String, Object> quote, int quantity,
+                           String receiver, String phone, String address, String note, String method, LoyaltyService.Choice choice) throws SQLException {
+        try (Connection c = DbContext.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                // Serialize concurrent submissions by this customer before reading the order_code.
+                // The unique key also protects retries after a redirect or a lost response.
+                require(one(c, "SELECT user_id FROM Users WHERE user_id = ? FOR UPDATE", customerId) != null);
+                var existing = one(c, "SELECT device_order_id FROM DeviceOrders WHERE order_code = ? AND customer_id = ?",
+                        code, customerId);
+                if (existing != null) {
+                    c.rollback();
+                    return (int) existing.get("device_order_id");
+                }
+                var stock = rows(c, "SELECT device_id, device_name, model, sale_price FROM Devices "
+                        + "WHERE status = 'AVAILABLE' AND device_name = ? AND model = ? AND sale_price = ? "
+                        + "ORDER BY import_date, device_id LIMIT ? FOR UPDATE",
+                        quote.get("device_name"), quote.get("model"), quote.get("sale_price"), quantity);
+                if (stock.size() != quantity) {
+                    throw new IllegalStateException("Giá hoặc tồn kho đã thay đổi. Vui lòng kiểm tra lại trước khi đặt.");
+                }
+                var product = stock.get(0);
+                BigDecimal total = ((BigDecimal) product.get("sale_price")).multiply(BigDecimal.valueOf(quantity));
+                if (total.precision() > 12) throw new IllegalArgumentException("Tổng tiền quá lớn. Vui lòng giảm số lượng.");
+                String sql = "INSERT INTO DeviceOrders (order_code, customer_id, device_name, model, quantity, "
+                        + "total_amount, receiver_name, receiver_phone, delivery_address, note, payment_method) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                int id;
+                try (PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                    bind(ps, code, customerId, product.get("device_name"), product.get("model"),
+                            quantity, total, receiver, phone, address, note, method);
+                    ps.executeUpdate();
+                    try (ResultSet rs = ps.getGeneratedKeys()) {
+                        if (!rs.next()) throw new SQLException("Missing generated device order ID");
+                        id = rs.getInt(1);
+                    }
+                }
+                LoyaltyService.checkout(c, DEVICE, id, choice, true);
+                reserve(c, id, stock);
+                c.commit();
+                return id;
+            } catch (SQLException | RuntimeException ex) {
+                c.rollback();
+                throw ex;
             }
-            throw new SQLException("Missing generated device order ID");
+        }
+    }
+
+    private void reserve(Connection c, int id, List<Map<String, Object>> devices) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("INSERT INTO DeviceOrderItems (device_order_id, device_id) VALUES (?, ?)")) {
+            for (var row : devices) {
+                bind(ps, id, row.get("device_id"));
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+        moveStock(c, id, devices.size(), "AVAILABLE", "RESERVED");
+    }
+
+    private void moveStock(Connection c, int id, int quantity, String from, String to) throws SQLException {
+        String sql = "UPDATE Devices d JOIN DeviceOrderItems i ON i.device_id = d.device_id "
+                + "SET d.status = ? WHERE i.device_order_id = ? AND d.status = ?";
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            bind(ps, to, id, from);
+            if (ps.executeUpdate() != quantity) throw new IllegalStateException("Tồn kho đã thay đổi, vui lòng tải lại.");
+        }
+    }
+
+    /** Locks the order so repeated return/IPN requests cannot record payment twice. */
+    public boolean recordOnlinePayment(int id, BigDecimal amount) throws SQLException {
+        try (Connection c = DbContext.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                Map<String, Object> order = one(c, "SELECT * FROM DeviceOrders WHERE device_order_id = ? FOR UPDATE", id);
+                require(order != null && "BANK_TRANSFER".equals(order.get("payment_method"))
+                        && ((BigDecimal) order.get("total_amount")).compareTo(amount) == 0);
+                String payment = (String) order.get("payment_status");
+                String nextPayment = onlinePaymentStatus((String) order.get("order_status"), payment);
+                if (payment.equals(nextPayment)) {
+                    c.commit();
+                    return false;
+                }
+                update(c, "UPDATE DeviceOrders SET payment_status = ?, paid_at = NOW(), transfer_reported_at = NULL WHERE device_order_id = ?",
+                        nextPayment, id);
+                c.commit();
+                return true;
+            } catch (SQLException | RuntimeException ex) {
+                c.rollback();
+                throw ex;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    public static String onlinePaymentStatus(String orderStatus, String paymentStatus) {
+        if (List.of("PAID", "REFUND_REQUIRED", "REFUNDED_EXTERNAL").contains(paymentStatus)) return paymentStatus;
+        require("UNPAID".equals(paymentStatus) && List.of("PENDING", "CONFIRMED", "CANCELLED", "REJECTED").contains(orderStatus));
+        return "CANCELLED".equals(orderStatus) || "REJECTED".equals(orderStatus) ? "REFUND_REQUIRED" : "PAID";
+    }
+
+    public void expireUnpaid() throws SQLException {
+        List<Map<String,Object>> due;
+        try (Connection c = DbContext.getConnection()) {
+            due = rows(c, "SELECT device_order_id FROM DeviceOrders WHERE payment_status='UNPAID' "
+                    + "AND payment_deadline_at<=NOW() AND transfer_reported_at IS NULL "
+                    + "AND order_status IN ('PENDING','CONFIRMED') LIMIT 100");
+        }
+        for (var order : due) {
+            transition((int) order.get("device_order_id"), 0, true, "expire");
         }
     }
 
@@ -113,57 +271,84 @@ public class DeviceOrderDAO {
                 }
                 String state = (String) order.get("order_status");
                 String payment = (String) order.get("payment_status");
-                if (!staff && (!"cancel".equals(action) || !"PENDING".equals(state) || !"UNPAID".equals(payment))) {
-                    throw new IllegalStateException("Bạn chỉ được hủy đơn đang chờ xác nhận và chưa thanh toán.");
+                int quantity = (int) order.get("quantity");
+                boolean reported = order.get("transfer_reported_at") != null;
+                boolean bank = "BANK_TRANSFER".equals(order.get("payment_method"));
+                boolean pending = "PENDING".equals(state);
+                boolean confirmed = "CONFIRMED".equals(state);
+                boolean unpaid = "UNPAID".equals(payment);
+                if ("expire".equals(action) && actorId == 0 && (!(pending || confirmed) || !unpaid || reported)) {
+                    c.rollback();
+                    return;
+                }
+                if (!staff && !("report_transfer".equals(action) || "cancel".equals(action) && pending && unpaid)) {
+                    throw new SecurityException("Không có quyền cập nhật đơn.");
                 }
                 switch (action) {
-                    case "confirm" -> {
-                        require(staff && "PENDING".equals(state) && "UNPAID".equals(payment));
-                        Map<String, Object> device = one(c, "SELECT device_id FROM Devices WHERE status = 'AVAILABLE' "
-                                + "AND device_name = ? AND model = ? ORDER BY import_date, device_id LIMIT 1 FOR UPDATE",
-                                order.get("device_name"), order.get("model"));
-                        if (device == null) throw new IllegalStateException("Hết hàng: đơn vẫn chờ xác nhận, chưa tạo thanh toán.");
-                        update(c, "UPDATE Devices SET status = 'RESERVED' WHERE device_id = ? AND status = 'AVAILABLE'", device.get("device_id"));
-                        update(c, "UPDATE DeviceOrders SET device_id = ?, staff_id = ?, order_status = 'CONFIRMED' WHERE device_order_id = ?",
-                                device.get("device_id"), actorId, id);
+                    case "report_transfer" -> {
+                        require(!staff && bank && unpaid && !reported && (pending || confirmed));
+                        update(c, "UPDATE DeviceOrders SET transfer_reported_at = NOW() WHERE device_order_id = ?", id);
                     }
-                    case "receive_cod" -> {
-                        require(staff && "CONFIRMED".equals(state) && "UNPAID".equals(payment) && "COD".equals(order.get("payment_method")));
+                    case "unmatched_transfer" -> {
+                        require(staff && confirmed && bank && unpaid && reported);
+                        update(c, "UPDATE DeviceOrders SET transfer_reported_at = NULL, staff_id = ? "
+                                + "WHERE device_order_id = ?", actorId, id);
+                    }
+                    case "confirm" -> {
+                        require(staff && pending && (unpaid || "PAID".equals(payment)));
+                        var items = rows(c, "SELECT d.device_id, d.status FROM DeviceOrderItems i "
+                                + "JOIN Devices d ON d.device_id = i.device_id WHERE i.device_order_id = ? "
+                                + "ORDER BY d.device_id FOR UPDATE", id);
+                        // Legacy pending orders did not reserve inventory at checkout.
+                        if (items.isEmpty() && quantity == 1) {
+                            items = rows(c, "SELECT device_id FROM Devices WHERE status = 'AVAILABLE' "
+                                    + "AND device_name = ? AND model = ? ORDER BY import_date, device_id LIMIT 1 FOR UPDATE",
+                                    order.get("device_name"), order.get("model"));
+                            if (items.isEmpty()) throw insufficientStock();
+                            reserve(c, id, items);
+                        } else {
+                            if (items.size() != quantity || items.stream().anyMatch(i -> !"RESERVED".equals(i.get("status")))) {
+                                throw insufficientStock();
+                            }
+                        }
+                        update(c, "UPDATE DeviceOrders SET device_id = ?, staff_id = ?, order_status = 'CONFIRMED' WHERE device_order_id = ?",
+                                items.get(0).get("device_id"), actorId, id);
+                    }
+                    case "verify_transfer", "receive_cod" -> {
+                        require(staff && confirmed && unpaid && ("verify_transfer".equals(action)
+                                ? bank && reported : "COD".equals(order.get("payment_method"))));
                         update(c, "UPDATE DeviceOrders SET payment_status = 'PAID', paid_at = NOW(), staff_id = ? WHERE device_order_id = ?", actorId, id);
                     }
                     case "complete" -> {
                         require(staff && "CONFIRMED".equals(state) && "PAID".equals(payment));
-                        requireReserved(c, order);
+                        moveStock(c, id, quantity, "RESERVED", "SOLD");
                         update(c, "UPDATE DeviceOrders SET order_status = 'DELIVERED', delivered_at = NOW(), staff_id = ? WHERE device_order_id = ?", actorId, id);
-                        update(c, "UPDATE Devices SET status = 'SOLD' WHERE device_id = ?", order.get("device_id"));
                     }
-                    case "reject" -> {
-                        require(staff && "PENDING".equals(state) && "UNPAID".equals(payment));
-                        update(c, "UPDATE DeviceOrders SET order_status = 'REJECTED', staff_id = ? WHERE device_order_id = ?", actorId, id);
-                    }
-                    case "cancel", "expire" -> {
-                        require(("PENDING".equals(state) || "CONFIRMED".equals(state)) && ("UNPAID".equals(payment) || "PAID".equals(payment)));
+                    case "cancel", "reject", "expire" -> {
+                        require((pending || confirmed) && (unpaid || "PAID".equals(payment)) && !(reported && unpaid));
+                        boolean reject = "reject".equals(action);
+                        if (reject) require(staff && pending && unpaid);
                         if ("expire".equals(action)) {
-                            require(staff && "CONFIRMED".equals(state) && "UNPAID".equals(payment) && !"COD".equals(order.get("payment_method")));
-                            Map<String, Object> expired = one(c, "SELECT device_order_id FROM DeviceOrders WHERE device_order_id = ? "
-                                    + "AND updated_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)", id);
-                            if (expired == null) throw new IllegalStateException("Đơn chưa quá hạn thanh toán 24 giờ.");
+                            require(staff && unpaid && bank);
+                            require(one(c, "SELECT device_order_id FROM DeviceOrders WHERE device_order_id = ? "
+                                    + "AND COALESCE(payment_deadline_at, DATE_ADD(created_at, INTERVAL 24 HOUR))<=NOW()", id) != null);
                         }
-                        if ("CONFIRMED".equals(state)) requireReserved(c, order);
-                        update(c, "UPDATE DeviceOrders SET order_status = 'CANCELLED', "
-                                + "payment_status = CASE WHEN payment_status = 'PAID' THEN 'REFUND_REQUIRED' ELSE payment_status END "
-                                + (staff ? ", staff_id = ? " : "") + "WHERE device_order_id = ?",
-                                staff ? new Object[]{actorId, id} : new Object[]{id});
-                        if (order.get("device_id") != null) {
-                            update(c, "UPDATE Devices SET status = 'AVAILABLE' WHERE device_id = ?", order.get("device_id"));
+                        if (confirmed || one(c, "SELECT 1 FROM DeviceOrderItems WHERE device_order_id = ? LIMIT 1", id) != null) {
+                            moveStock(c, id, quantity, "RESERVED", "AVAILABLE");
                         }
+                        update(c, "UPDATE DeviceOrders SET order_status = ?, "
+                                + "paid_at=IF(total_amount=0,NULL,paid_at), "
+                                + "payment_status = IF(payment_status='PAID' AND total_amount>0,'REFUND_REQUIRED','UNPAID'), "
+                                + "staff_id = COALESCE(?, staff_id) WHERE device_order_id = ?",
+                                reject ? "REJECTED" : "CANCELLED", staff && actorId > 0 ? actorId : null, id);
                     }
                     case "refund" -> {
-                        require(staff && "CANCELLED".equals(state) && "REFUND_REQUIRED".equals(payment));
+                        require(staff && ("CANCELLED".equals(state) || "REJECTED".equals(state)) && "REFUND_REQUIRED".equals(payment));
                         update(c, "UPDATE DeviceOrders SET payment_status = 'REFUNDED_EXTERNAL', staff_id = ? WHERE device_order_id = ?", actorId, id);
                     }
                     default -> throw new IllegalArgumentException("Thao tác không hợp lệ.");
                 }
+                LoyaltyService.settle(c, DEVICE, id);
                 c.commit();
             } catch (SQLException | RuntimeException ex) {
                 c.rollback();
@@ -174,15 +359,12 @@ public class DeviceOrderDAO {
         }
     }
 
-    private void requireReserved(Connection c, Map<String, Object> order) throws SQLException {
-        Map<String, Object> device = one(c, "SELECT status FROM Devices WHERE device_id = ? FOR UPDATE", order.get("device_id"));
-        if (device == null || !"RESERVED".equals(device.get("status"))) {
-            throw new IllegalStateException("Trạng thái thiết bị không phù hợp. Vui lòng kiểm tra kho.");
-        }
-    }
-
     private static void require(boolean valid) {
         if (!valid) throw new IllegalStateException("Đơn hàng đã thay đổi hoặc không cho phép thao tác này. Vui lòng tải lại.");
+    }
+
+    private static IllegalStateException insufficientStock() {
+        return new IllegalStateException("Kho không còn đủ thiết bị khả dụng. Vui lòng liên hệ Manager để bổ sung thiết bị.");
     }
 
     private static void bind(PreparedStatement ps, Object... args) throws SQLException {

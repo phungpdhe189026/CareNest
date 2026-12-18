@@ -1,4 +1,4 @@
-﻿<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <header class="site-header no-print">
   <div class="site-bar">
@@ -22,9 +22,33 @@
             </summary>
             <div class="site-panel site-links">
               <a href="${pageContext.request.contextPath}${sessionScope.currentUser.dashboardPath}">
-                <i class="fa-solid fa-house-chimney" aria-hidden="true"></i> Bảng điều khiển
+                <i class="fa-solid fa-house-chimney" aria-hidden="true"></i>
+                ${sessionScope.currentUser.role == 'ADMIN' ? 'Quản lý tài khoản' : 'Bảng điều khiển'}
               </a>
-              <c:if test="${sessionScope.currentUser.role == 'FAMILY' or sessionScope.currentUser.role == 'ELDERLY'}">
+              <c:if test="${sessionScope.currentUser.role == 'ELDERLY'}">
+                <a href="${pageContext.request.contextPath}/customer/booking">
+                  <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Đặt lịch
+                </a>
+                <a href="${pageContext.request.contextPath}/customer/appointments">
+                  <i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Lịch hẹn
+                </a>
+                <a href="${pageContext.request.contextPath}/elderly/smartwatch">
+                  <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Đồng hồ sức khỏe
+                </a>
+                <a href="${pageContext.request.contextPath}/customer/medications">
+                  <i class="fa-solid fa-capsules" aria-hidden="true"></i> Nhắc uống thuốc
+                </a>
+                <a href="${pageContext.request.contextPath}/customer/health">
+                  <i class="fa-solid fa-notes-medical" aria-hidden="true"></i> Hồ sơ sức khỏe
+                </a>
+                <a href="${pageContext.request.contextPath}/customer/devices">
+                  <i class="fa-solid fa-box" aria-hidden="true"></i> Mua thiết bị
+                </a>
+                <a href="${pageContext.request.contextPath}/elderly/links">
+                  <i class="fa-solid fa-user-group" aria-hidden="true"></i> Lời mời chia sẻ
+                </a>
+              </c:if>
+              <c:if test="${sessionScope.currentUser.role == 'FAMILY'}">
                 <a href="${pageContext.request.contextPath}/customer/devices">
                   <i class="fa-solid fa-box" aria-hidden="true"></i> Mua thiết bị
                 </a>
@@ -34,22 +58,9 @@
                 <a href="${pageContext.request.contextPath}/customer/booking">
                   <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Đặt lịch
                 </a>
-                <a href="${pageContext.request.contextPath}/customer/health">
-                  <i class="fa-solid fa-notes-medical" aria-hidden="true"></i> Hồ sơ SK
-                </a>
                 <a href="${pageContext.request.contextPath}/customer/medications">
                   <i class="fa-solid fa-capsules" aria-hidden="true"></i> Nhắc uống thuốc
                 </a>
-              </c:if>
-              <c:if test="${sessionScope.currentUser.role == 'ELDERLY'}">
-                <a href="${pageContext.request.contextPath}/elderly/smartwatch">
-                  <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> Smartwatch
-                </a>
-                <a href="${pageContext.request.contextPath}/elderly/links">
-                  <i class="fa-solid fa-user-group" aria-hidden="true"></i> Lời mời chia sẻ
-                </a>
-              </c:if>
-              <c:if test="${sessionScope.currentUser.role == 'FAMILY'}">
                 <a href="${pageContext.request.contextPath}/family/sos">
                   <i class="fa-solid fa-heart-pulse text-rose-500" aria-hidden="true"></i> Giám sát SOS
                 </a>
@@ -61,16 +72,22 @@
                 </a>
               </c:if>
               <c:if test="${sessionScope.currentUser.role == 'CAREGIVER'}">
-                <a href="${pageContext.request.contextPath}/caregiver/shifts">
-                  <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Danh sách đơn &amp; Ca làm
+                <a href="${pageContext.request.contextPath}/caregiver/shifts" class="mr-2">
+                  <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Ca được phân công
+                </a>
+                <a href="${pageContext.request.contextPath}/caregiver/shifts?tab=open" class="mr-2">
+                  <i class="fa-regular fa-calendar-check" aria-hidden="true"></i> Danh sách đơn đặt trước
+                </a>
+                <a href="${pageContext.request.contextPath}/caregiver/shifts?tab=history">
+                  <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Lịch sử
                 </a>
               </c:if>
               <c:if test="${sessionScope.currentUser.role == 'STAFF'}">
                 <a href="${pageContext.request.contextPath}/staff/dispatch">
                   <i class="fa-solid fa-people-arrows" aria-hidden="true"></i> Điều phối ca
                 </a>
-                <a href="${pageContext.request.contextPath}/staff/devices">
-                  <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Kho thiết bị
+                <a href="${pageContext.request.contextPath}/staff/devices" ${requestScope['jakarta.servlet.forward.servlet_path'] == '/staff/devices' ? 'aria-current="page"' : ''}>
+                  <i class="fa-solid fa-box-open" aria-hidden="true"></i> Đơn thiết bị
                 </a>
                 <a href="${pageContext.request.contextPath}/staff/sos">
                   <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Cảnh báo SOS
@@ -84,7 +101,15 @@
                   <span id="staffIncidentBadge" class="site-count hidden">0</span>
                 </a>
               </c:if>
+              <c:if test="${sessionScope.currentUser.role == 'ADMIN'}">
+                <a href="${pageContext.request.contextPath}/admin/loyalty">
+                  <i class="fa-solid fa-gift" aria-hidden="true"></i> Quản lý tích điểm
+                </a>
+              </c:if>
               <c:if test="${sessionScope.currentUser.role == 'MANAGER'}">
+                <a href="${pageContext.request.contextPath}/manager/devices" ${requestScope['jakarta.servlet.forward.servlet_path'] == '/manager/devices' ? 'aria-current="page"' : ''}>
+                  <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Quản lý thiết bị
+                </a>
                 <a href="${pageContext.request.contextPath}/manager/reports">
                   <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Báo cáo
                 </a>
@@ -123,14 +148,16 @@
         </c:if>
 
         <div class="site-tools">
-          <form action="${pageContext.request.contextPath}/toggle-easy-mode" method="POST">
-            <input type="hidden" name="returnTo" value="${requestScope['jakarta.servlet.forward.servlet_path']}" />
-            <button type="submit" class="site-action site-text-size" aria-label="Chữ lớn"
-                    aria-pressed="${sessionScope.easyMode ? 'true' : 'false'}" title="${sessionScope.easyMode ? 'Tắt chữ lớn' : 'Bật chữ lớn'}">
-              <i class="fa-solid fa-text-height" aria-hidden="true"></i>
-              <span>Chữ lớn</span>
-            </button>
-          </form>
+          <c:if test="${sessionScope.currentUser.easyModeOnHeader}">
+            <form action="${pageContext.request.contextPath}/toggle-easy-mode" method="POST">
+              <input type="hidden" name="returnTo" value="${requestScope['jakarta.servlet.forward.servlet_path']}" />
+              <button type="submit" class="site-action site-text-size" aria-label="Chữ lớn"
+                      aria-pressed="${sessionScope.easyMode ? 'true' : 'false'}" title="${sessionScope.easyMode ? 'Tắt chữ lớn' : 'Bật chữ lớn'}">
+                <i class="fa-solid fa-text-height" aria-hidden="true"></i>
+                <span>Chữ lớn</span>
+              </button>
+            </form>
+          </c:if>
           <c:if test="${sessionScope.currentUser.role == 'FAMILY' or sessionScope.currentUser.role == 'ELDERLY'}">
             <details id="customerNotifWrapper">
               <summary class="site-action site-bell" aria-label="Thông báo" title="Thông báo">
@@ -193,7 +220,23 @@
                 if (!this.open) return;
                 fetch('${pageContext.request.contextPath}/api/notifications/mark-read', { method: 'POST' })
                   .then(response => {
-                    if (response.ok) document.getElementById('customerNotifBadge').classList.add('hidden');
+                    if (!response.ok) return;
+                    const badge = document.getElementById('customerNotifBadge');
+                    if (badge) {
+                      badge.textContent = '0';
+                      badge.classList.add('hidden');
+                    }
+                    const list = document.getElementById('customerNotifList');
+                    if (list) {
+                      list.querySelectorAll('.notif-item.unread').forEach(item => {
+                        item.classList.remove('unread', 'bg-brand-50/30');
+                      });
+                      list.querySelectorAll('.unread-dot').forEach(dot => dot.remove());
+                      list.querySelectorAll('.notif-time').forEach(tm => {
+                        tm.classList.remove('text-brand-600', 'font-semibold');
+                        tm.classList.add('text-slate-400');
+                      });
+                    }
                   }).catch(() => {});
               });
             </script>
@@ -249,8 +292,13 @@
       const menus = header.querySelectorAll('details');
       const mobile = window.matchMedia('(max-width: 767px)');
 
+      const currentTab = new URLSearchParams(location.search).get('tab') || '';
       header.querySelectorAll('a[href]').forEach(link => {
-        if (link.pathname === location.pathname) link.setAttribute('aria-current', 'page');
+        if (link.pathname !== location.pathname) return;
+        const linkTab = new URL(link.href, location.origin).searchParams.get('tab') || '';
+        if (link.pathname.endsWith('/caregiver/shifts') ? linkTab === currentTab : true) {
+          link.setAttribute('aria-current', 'page');
+        }
       });
 
       // Fit the actual text, including large type and pending alert counts.

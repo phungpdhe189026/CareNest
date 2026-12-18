@@ -39,7 +39,7 @@
     </form>
   </jsp:attribute>
   <jsp:attribute name="columns">
-    <th class="px-5 py-3.5">Caregiver</th><th class="px-5 py-3.5">Kinh nghiệm &amp; CCHN</th><th class="px-5 py-3.5">Dịch vụ đảm nhận</th><th class="px-5 py-3.5 text-right">Đánh giá</th><th class="px-5 py-3.5 text-right">Thao tác</th>
+    <th class="px-5 py-3.5">Caregiver</th><th class="px-5 py-3.5">Kinh nghiệm &amp; CCHN</th><th class="px-5 py-3.5">Dịch vụ đảm nhận</th><th class="px-5 py-3.5 text-right">Thao tác</th>
   </jsp:attribute>
   <jsp:body>
     <c:forEach var="cg" items="${caregivers}">
@@ -55,6 +55,9 @@
           </span>
           <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${cg.contractType == 'COLLABORATOR_CONTRACT' ? 'bg-amber-50 text-amber-700' : 'bg-sky-50 text-sky-700'} ml-1">
             ${cg.contractType == 'COLLABORATOR_CONTRACT' ? 'HĐ cộng tác viên' : 'HĐ lao động'}
+          </span>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${cg.accountStatus == 'BLOCKED' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'} ml-1">
+            ${cg.accountStatus == 'BLOCKED' ? 'Đã khóa' : 'Hoạt động'}
           </span>
           <c:choose>
             <c:when test="${not empty cg.licenseFileUrl}">
@@ -82,13 +85,6 @@
               <span class="text-xs italic text-slate-400">Chưa gán dịch vụ</span>
             </c:otherwise>
           </c:choose>
-        </td>
-        <td class="px-5 py-4 align-top text-right whitespace-nowrap">
-          <div class="inline-flex items-center gap-1 font-bold text-amber-600">
-            <i class="fa-solid fa-star text-xs"></i>
-            <span>${cg.ratingAvg}</span>
-          </div>
-          <div class="text-xs text-slate-400">(${cg.totalReviews} lượt)</div>
         </td>
         <td class="px-5 py-4 align-top text-right whitespace-nowrap space-x-2">
           <button type="button"
@@ -155,6 +151,7 @@
   </jsp:body>
 </employee:employee-list>
 
+<%-- Form tạo/cập nhật Caregiver gửi POST tới ManagerCaregiverController (/manager/caregivers), sau đó redirect về /manager/accounts --%>
 <c:url var="caregiverPostUrl" value="/manager/caregivers" />
 <c:url var="caregiverListUrl" value="/manager/accounts"><c:param name="tab" value="caregiver" /></c:url>
 <%-- Both modes use the same form layout; only create is rendered on demand. --%>
@@ -213,6 +210,10 @@
     <c:if test="${param.deleted == '1'}">showManagerToast('Đã xóa tài khoản Caregiver!', 'success');</c:if>
     <c:if test="${param.statusUpdated == '1'}">showManagerToast('Cập nhật trạng thái tài khoản Caregiver thành công!', 'success');</c:if>
     <c:if test="${param.deleteError == 'in_use'}">showManagerToast('Không thể xóa Caregiver đang có ca/đơn hàng liên quan.', 'warning');</c:if>
+    <c:if test="${param.error == 'duplicate_phone'}">showManagerToast('Số điện thoại đã được sử dụng bởi tài khoản khác.', 'error');</c:if>
+    <c:if test="${param.error == 'duplicate_email'}">showManagerToast('Email đã được sử dụng bởi tài khoản khác.', 'error');</c:if>
+    <c:if test="${param.error == 'duplicate'}">showManagerToast('Số điện thoại hoặc Email đã tồn tại trong hệ thống.', 'error');</c:if>
+    <c:if test="${param.error == 'missing_cert'}">showManagerToast('Vui lòng upload ít nhất 1 chứng chỉ hành nghề khi tạo tài khoản mới.', 'error');</c:if>
   });
 
   function openViewCaregiverModal(btn) {
@@ -222,14 +223,16 @@
     const statusEl = document.getElementById('viewCgStatus');
     statusEl.textContent = isLocked ? 'Đã khóa' : 'Đang hoạt động';
     statusEl.className = 'font-semibold ' + (isLocked ? 'text-red-600' : 'text-emerald-600');
-    document.getElementById('viewCgGenderAge').textContent = (d.gender || '—') + (d.age ? ' · ' + d.age + ' tuổi' : '');
+    const genderLabel = d.gender === 'FEMALE' ? 'Nữ' : (d.gender === 'MALE' ? 'Nam' : (d.gender === 'OTHER' ? 'Khác' : (d.gender || '—')));
+    document.getElementById('viewCgGenderAge').textContent = genderLabel + (d.age ? ' · ' + d.age + ' tuổi' : '');
     document.getElementById('viewCgExp').textContent = (d.experience || '0') + ' năm';
     document.getElementById('viewCgPhone').textContent = d.phone || '—';
     document.getElementById('viewCgEmail').textContent = d.email || '—';
     document.getElementById('viewCgAddress').textContent = d.address || '—';
     document.getElementById('viewCgServices').textContent = d.services || 'Chưa gán dịch vụ';
     document.getElementById('viewCgContractType').textContent = d.contractType === 'COLLABORATOR_CONTRACT' ? 'Hợp đồng cộng tác viên' : 'Hợp đồng lao động';
-    document.getElementById('viewCgRating').textContent = (d.rating || '0') + ' ★ (' + (d.reviews || '0') + ' lượt)';
+    const reviewCount = Number(d.reviews || 0);
+    document.getElementById('viewCgRating').textContent = reviewCount > 0 ? ((d.rating || '0') + ' ★ (' + reviewCount + ' lượt)') : 'Chưa có đánh giá';
     document.getElementById('viewCgBio').textContent = d.bio || '—';
 
     const certWrap = document.getElementById('viewCgCertificates');

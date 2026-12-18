@@ -1,11 +1,13 @@
 package com.carenest.device.service;
 
+import com.carenest.loyalty.service.LoyaltyService;
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.device.dao.DeviceOrderDAO;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -18,15 +20,25 @@ public class DeviceOrderService {
         return user != null && "STAFF".equals(user.getRole());
     }
 
+    public boolean isManager(UserSessionDTO user) {
+        return user != null && "MANAGER".equals(user.getRole());
+    }
+
     public boolean isCustomer(UserSessionDTO user) {
         return user != null && ("ELDERLY".equals(user.getRole()) || "FAMILY".equals(user.getRole()));
     }
 
     public Map<String, Object> getProduct() throws SQLException { return dao.getProduct(); }
 
-    public List<Map<String, Object>> getInventory(UserSessionDTO user) throws SQLException {
+    public DeviceOrderDAO.InventoryPage getInventory(UserSessionDTO user, String search, String status,
+                                                      int page, Integer viewId, boolean importing) throws SQLException {
+        require(isManager(user));
+        return dao.getInventory(search, status, page, viewId, importing);
+    }
+
+    public long getAvailableDeviceCount(UserSessionDTO user) throws SQLException {
         require(isStaff(user));
-        return dao.getInventory();
+        return dao.getAvailableDeviceCount();
     }
 
     public List<Map<String, Object>> getOrders(UserSessionDTO user) throws SQLException {
@@ -41,19 +53,84 @@ public class DeviceOrderService {
         return order;
     }
 
-    public int createOrder(UserSessionDTO user, String name, String phone, String address, String note, String method) throws SQLException {
+    public boolean canPayOnline(Map<String, Object> order) {
+        return "BANK_TRANSFER".equals(order.get("payment_method")) && "UNPAID".equals(order.get("payment_status"))
+                && order.get("transfer_reported_at") == null
+                && (!(order.get("payment_deadline_at") instanceof java.time.LocalDateTime deadline)
+                    || deadline.isAfter(java.time.LocalDateTime.now()))
+                && List.of("PENDING", "CONFIRMED").contains(order.get("order_status"));
+    }
+
+    public boolean checkoutReady() throws SQLException {
+        return dao.checkoutReady();
+    }
+
+    public String defaultAddress(UserSessionDTO user) throws SQLException {
         require(isCustomer(user));
-        // Gateway support requires the separately proposed schema change. Never disguise it as BANK_TRANSFER.
-        if (!"COD".equals(method)) throw new IllegalArgumentException("Hiện chỉ hỗ trợ thanh toán khi nhận hàng (COD).");
-        String validPhone = required(phone, 20, "Số điện thoại");
-        if (!validPhone.matches("\\+?[0-9][0-9 .()-]{7,19}")) throw new IllegalArgumentException("Số điện thoại không hợp lệ.");
-        return dao.createOrder(user.getUserId(), required(name, 100, "Tên người nhận"), validPhone,
-                required(address, 255, "Địa chỉ"), optional(note, 2000, "Ghi chú"), method);
+        return "ELDERLY".equals(user.getRole()) ? dao.defaultAddress(user.getUserId()) : "";
+    }
+
+    public Map<String, String> bankDetails() {
+        String bank = System.getenv("CARENEST_DEVICE_BANK");
+        String account = System.getenv("CARENEST_DEVICE_ACCOUNT");
+        String holder = System.getenv("CARENEST_DEVICE_HOLDER");
+        if (bank == null || bank.isBlank() || account == null || account.isBlank()
+                || holder == null || holder.isBlank()) return Map.of();
+        return Map.of("name", bank.trim(), "account", account.trim(), "holder", holder.trim());
+    }
+
+    public static class InvalidOrder extends IllegalArgumentException {
+        public final Map<String, String> errors;
+        public InvalidOrder(Map<String, String> errors) {
+            super("Vui lòng kiểm tra lại thông tin đặt hàng.");
+            this.errors = errors;
+        }
+    }
+
+    public int createOrder(UserSessionDTO user, Map<String, String> fields, String code,
+                           Map<String, Object> quote, LoyaltyService.Choice choice) throws SQLException {
+        require(isCustomer(user));
+        Map<String, String> errors = new LinkedHashMap<>();
+        String name = field(fields, errors, "receiverName", "Họ tên", 100);
+        String phone = field(fields, errors, "receiverPhone", "Số điện thoại", 20);
+        String address = field(fields, errors, "deliveryAddress", "Địa chỉ", 255);
+        String note = fields.get("note").strip();
+        if (note.length() > 2000) errors.put("note", "Ghi chú tối đa 2.000 ký tự.");
+        if (!errors.containsKey("receiverPhone") &&
+                !phone.replaceAll("[ .-]", "").matches("(?:0|\\+84)(?:[35789]\\d{8}|2\\d{9})")) {
+            errors.put("receiverPhone", "Vui lòng nhập số điện thoại Việt Nam hợp lệ.");
+        }
+        int quantity = 0;
+        try {
+            String raw = fields.get("quantity").strip();
+            if (!raw.matches("[1-9][0-9]*")) throw new NumberFormatException();
+            quantity = Integer.parseInt(raw);
+        } catch (NumberFormatException ex) {
+            errors.put("quantity", "Số lượng phải là số nguyên dương.");
+        }
+        String method = fields.get("paymentMethod");
+        if (!"COD".equals(method) && !"BANK_TRANSFER".equals(method)) {
+            errors.put("paymentMethod", "Vui lòng chọn phương thức thanh toán.");
+        }
+        if (!errors.isEmpty()) throw new InvalidOrder(errors);
+        if (quote == null) throw new IllegalStateException("Phiên đặt hàng đã hết hạn. Vui lòng kiểm tra lại đơn.");
+        if (quantity > ((Number) quote.get("stock")).longValue()) {
+            throw new InvalidOrder(Map.of("quantity", "Số lượng vượt quá tồn kho hiện có."));
+        }
+        return dao.createOrder(user.getUserId(), code, quote, quantity, name, phone, address, note, method, choice);
+    }
+
+    private static String field(Map<String, String> fields, Map<String, String> errors,
+                                String key, String label, int max) {
+        String value = fields.get(key).strip();
+        if (value.isEmpty()) errors.put(key, label + " không được để trống.");
+        else if (value.length() > max) errors.put(key, label + " tối đa " + max + " ký tự.");
+        return value;
     }
 
     public int importDevices(UserSessionDTO user, String quantityText, String name, String model,
                              String priceText, String dateText, String notes) throws SQLException {
-        require(isStaff(user));
+        require(isManager(user));
         int quantity;
         try {
             quantity = Integer.parseInt(quantityText == null ? "" : quantityText.trim());
@@ -84,7 +161,8 @@ public class DeviceOrderService {
 
     public void transition(UserSessionDTO user, int id, String action, boolean acknowledged) throws SQLException {
         require(isStaff(user) || isCustomer(user));
-        if (("receive_cod".equals(action) || "refund".equals(action) || "complete".equals(action)) && !acknowledged) {
+        if (!isStaff(user)) require("cancel".equals(action) || "report_transfer".equals(action));
+        if (("receive_cod".equals(action) || "verify_transfer".equals(action) || "refund".equals(action) || "complete".equals(action)) && !acknowledged) {
             throw new IllegalArgumentException("Cần xác nhận đã thực hiện thao tác thực tế trước khi cập nhật.");
         }
         dao.transition(id, user.getUserId(), isStaff(user), action == null ? "" : action);

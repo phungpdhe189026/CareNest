@@ -6,28 +6,34 @@
 <html lang="vi">
 <head>
   <%@ include file="/WEB-INF/jspf/head.jspf" %>
-  <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff-management.css" />
+  <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/staff-management.css?v=20261217" />
+  <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/device-orders.css?v=20261216-2" />
   <style>html { scrollbar-gutter: stable; }</style>
 </head>
-<body class="min-h-screen flex flex-col bg-slate-50 staff-management ${sessionScope.easyMode ? 'easy-mode' : ''}">
+<body class="device-page staff-management ${sessionScope.easyMode ? 'easy-mode' : ''}">
 <%@ include file="/WEB-INF/jspf/navbar.jspf" %>
 <c:set var="filtered" value="${not empty search or not empty statusFilter}" />
 <c:set var="creating" value="${param.mode == 'create' or (param.action == 'import' and not empty deviceError)}" />
-<c:url var="baseUrl" value="/staff/devices" />
-<c:url var="listUrl" value="/staff/devices">
+<c:url var="baseUrl" value="/manager/devices" />
+<fmt:setLocale value="vi_VN" />
+<c:url var="filterUrl" value="/manager/devices">
   <c:param name="q" value="${search}" />
   <c:param name="status" value="${statusFilter}" />
 </c:url>
-<main class="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-  <div class="flex flex-wrap items-center justify-between gap-4">
+<c:set var="listUrl" value="${filterUrl}" />
+<c:if test="${pagination.currentPage > 1}">
+  <c:set var="listUrl" value="${filterUrl}&page=${pagination.currentPage}" />
+</c:if>
+<main class="device-main device-inventory">
+  <div class="device-heading">
     <div>
-      <h1 class="text-2xl font-extrabold text-slate-900">Kho thiết bị</h1>
-      <p class="text-sm text-slate-500">Nhập kho và theo dõi trạng thái từng thiết bị.</p>
+      <h1 class="text-2xl font-extrabold text-slate-900">Quản lý kho thiết bị</h1>
+      <p class="text-sm text-slate-500">Quản lý thông tin thiết bị, số lượng tồn kho và nhập thiết bị mới.</p>
     </div>
     <div class="flex flex-wrap items-center gap-3">
       <div class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 shadow-sm">
         <i class="fa-solid fa-boxes-stacked text-brand-600" aria-hidden="true"></i>
-        <span>${filtered ? 'Kết quả' : 'Tổng số'} thiết bị: <strong class="text-slate-900">${listRows.size()}</strong></span>
+        <span>${filtered ? 'Kết quả' : 'Tổng số'} thiết bị: <strong class="text-slate-900">${pagination.totalItems}</strong></span>
       </div>
       <a href="<c:out value='${listUrl}'/>&amp;mode=create" aria-haspopup="dialog"
          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
@@ -38,10 +44,10 @@
 
   <section class="staff-panel staff-overview" aria-label="Tổng quan thiết bị">
     <dl class="staff-stats">
-      <div class="staff-stat"><dt>Tổng thiết bị</dt><dd>${listTotal}</dd></div>
-      <div class="staff-stat staff-stat-active"><dt>Có sẵn</dt><dd>${counts.getOrDefault('AVAILABLE', 0)}</dd></div>
-      <div class="staff-stat border-amber-200 bg-amber-50 text-amber-800"><dt>Đã giữ</dt><dd>${counts.getOrDefault('RESERVED', 0)}</dd></div>
-      <div class="staff-stat"><dt>Đã bán</dt><dd>${counts.getOrDefault('SOLD', 0)}</dd></div>
+      <div class="staff-stat"><dt>Tổng thiết bị</dt><dd>${counts.total}</dd></div>
+      <div class="staff-stat staff-stat-active"><dt>Có sẵn</dt><dd>${counts.available}</dd></div>
+      <div class="staff-stat staff-stat-reserved"><dt>Đã giữ</dt><dd>${counts.reserved_count}</dd></div>
+      <div class="staff-stat"><dt>Đã bán</dt><dd>${counts.sold}</dd></div>
     </dl>
   </section>
 
@@ -63,14 +69,14 @@
       <label for="deviceStatus" class="sr-only">Trạng thái thiết bị</label>
       <select id="deviceStatus" name="status" class="staff-select">
         <option value="">Tất cả trạng thái</option>
-        <c:forTokens items="AVAILABLE,RESERVED,SOLD" delims="," var="state">
+        <c:forTokens items="AVAILABLE,RESERVED,SOLD,MAINTENANCE,DAMAGED,RETIRED" delims="," var="state">
           <option value="${state}" ${state == statusFilter ? 'selected' : ''}>${stockLabels[state]}</option>
         </c:forTokens>
       </select>
       <button type="submit" class="staff-filter-button">Tìm kiếm</button>
       <c:if test="${filtered}"><a href="${baseUrl}" class="staff-clear">Xóa bộ lọc</a></c:if>
     </form>
-    <p class="staff-result-count" role="status">${listRows.size()} thiết bị</p>
+    <p class="staff-result-count" role="status">${pagination.totalItems} thiết bị</p>
   </section>
 
   <section class="staff-panel staff-table-panel" aria-label="Danh sách thiết bị">
@@ -122,6 +128,7 @@
         </tbody>
       </table>
     </div>
+    <employee:pagination pagination="${pagination}" filterUrl="${filterUrl}" />
   </section>
 
   <c:choose>

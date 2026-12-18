@@ -1,5 +1,7 @@
 package com.carenest.booking.controller;
 
+import com.carenest.loyalty.controller.LoyaltyView;
+import com.carenest.loyalty.service.LoyaltyService;
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.booking.service.BookingService;
@@ -21,6 +23,8 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.LinkedHashSet;
+import jakarta.servlet.http.HttpSession;
 
 /**
  * Handles Be-style Booking creation ({@code INSTANT} immediate scan vs {@code SCHEDULED} open marketplace),
@@ -33,6 +37,7 @@ public class BookingController extends HttpServlet {
     private final ServiceDAO serviceDAO = new ServiceDAO();
     private final BookingService bookingService = new BookingService();
 
+    // Nhận GET /customer/booking -> gọi bookingService.loadBookingFormData() lấy dịch vụ & người thân -> forward sang booking.jsp
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -42,6 +47,57 @@ public class BookingController extends HttpServlet {
         }
         try {
             request.setAttribute("currentUser", user);
+            String action = request.getParameter("action");
+            String bookingIdParam = request.getParameter("bookingId");
+            if ("status".equals(action) && bookingIdParam != null && !bookingIdParam.isBlank()) {
+                int bookingId = Integer.parseInt(bookingIdParam.trim());
+                Booking b = bookingDAO.getBookingById(bookingId);
+                response.setContentType("application/json; charset=UTF-8");
+                if (!isOwner(b, user)) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.getWriter().write("{\"error\":\"forbidden\"}");
+                    return;
+                }
+                StringBuilder json = new StringBuilder("{");
+                json.append("\"bookingStatus\":\"").append(escapeJson(b.getBookingStatus())).append("\",");
+                json.append("\"cancelReason\":\"").append(escapeJson(b.getCancelReason())).append("\",");
+                json.append("\"evvOtp\":\"").append(escapeJson(b.getEvvOtp())).append("\"");
+                if (b.getCaregiverId() != null) {
+                    Map<String, Object> cg = bookingDAO.getCaregiverInfoById(b.getCaregiverId());
+                    if (cg != null) {
+                        json.append(",\"caregiver\":{");
+                        json.append("\"fullName\":\"").append(escapeJson(String.valueOf(cg.get("fullName")))).append("\",");
+                        json.append("\"phone\":\"").append(escapeJson(String.valueOf(cg.get("phone")))).append("\",");
+                        json.append("\"ratingAvg\":\"").append(escapeJson(String.valueOf(cg.get("ratingAvg")))).append("\",");
+                        json.append("\"totalReviews\":").append(cg.get("totalReviews")).append(",");
+                        json.append("\"experienceYears\":").append(cg.get("experienceYears")).append(",");
+                        json.append("\"bio\":\"").append(escapeJson(String.valueOf(cg.get("bio")))).append("\"");
+                        json.append("}");
+                    }
+                }
+                json.append("}");
+                response.getWriter().write(json.toString());
+                return;
+            }
+            if (bookingIdParam != null && !bookingIdParam.isBlank()) {
+                int bookingId = Integer.parseInt(bookingIdParam.trim());
+                Booking b = bookingDAO.getBookingById(bookingId);
+                if (isOwner(b, user)) {
+                    Service service = bookingService.getActiveServiceById(b.getServiceId());
+                    forwardConfirmView(request, response, b, service);
+                    return;
+                }
+            }
+            // Each rendered form owns a unique booking code, including forms in different tabs.
+            String code = "BK-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
+            HttpSession session = request.getSession();
+            synchronized (session) {
+                var forms = bookingForms(session);
+                if (forms.size() >= 32) forms.remove(forms.iterator().next());
+                forms.add(code);
+            }
+            request.setAttribute("bookingCode", code);
+            LoyaltyView.load(request, user.getUserId(), null);
             Map<String, Object> formData = bookingService.loadBookingFormData(user);
             formData.forEach(request::setAttribute);
             request.getRequestDispatcher("/WEB-INF/views/customer/booking.jsp").forward(request, response);
@@ -50,6 +106,7 @@ public class BookingController extends HttpServlet {
         }
     }
 
+    // Nhận POST /customer/booking -> điều phối theo action (create, change_caregiver, rescan, cancel, confirm_caregiver, choose_payment)
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -74,13 +131,36 @@ public class BookingController extends HttpServlet {
             } else {
                 response.sendRedirect(request.getContextPath() + "/customer/booking");
             }
-        } catch (SQLException | IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
+            request.setAttribute("error", "Thông tin đơn hoặc số điểm đã thay đổi. Vui lòng kiểm tra trước khi xác nhận lại.");
+            if ("choose_payment".equals(action)) {
+                response.sendRedirect(request.getContextPath() + "/customer/appointments?payment=changed");
+            } else doGet(request, response);
+        } catch (SQLException e) {
             throw new ServletException("Error processing booking action: " + action, e);
         }
     }
 
+    @SuppressWarnings("unchecked")
+    private static LinkedHashSet<String> bookingForms(HttpSession session) {
+        var codes = (LinkedHashSet<String>) session.getAttribute("bookingForms");
+        if (codes == null) {
+            codes = new LinkedHashSet<>();
+            session.setAttribute("bookingForms", codes);
+        }
+        return codes;
+    }
+
     private void handleCreateBooking(HttpServletRequest request, HttpServletResponse response, UserSessionDTO user)
             throws SQLException, ServletException, IOException {
+        String code = request.getParameter("bookingCode");
+        HttpSession session = request.getSession();
+        synchronized (session) {
+            if (!bookingForms(session).remove(code)) {
+                response.sendRedirect(request.getContextPath() + "/customer/appointments?booking=duplicate");
+                return;
+            }
+        }
         int serviceId = Integer.parseInt(request.getParameter("serviceId"));
         Service service = serviceDAO.getServiceById(serviceId);
         if (service == null) {
@@ -116,7 +196,7 @@ public class BookingController extends HttpServlet {
                 return;
             }
         }
-        LocalDateTime endTime = startTime.plusHours(service.getDurationHours());
+        LocalDateTime endTime = startTime.plusMinutes(Math.round(service.getDurationHours() * 60));
 
         CareRecipient recipient;
         if ("FAMILY".equalsIgnoreCase(user.getRole())) {
@@ -137,7 +217,7 @@ public class BookingController extends HttpServlet {
         }
 
         Booking b = new Booking();
-        b.setBookingCode("BK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        b.setBookingCode(code);
         b.setBookingMode(isInstant ? BookingDAO.MODE_INSTANT : BookingDAO.MODE_SCHEDULED);
         b.setCreatorUserId(user.getUserId());
         b.setPayerUserId(user.getUserId());
@@ -162,10 +242,10 @@ public class BookingController extends HttpServlet {
         }
         b.setPaymentMethod(paymentMethod);
 
-        int bookingId = bookingDAO.createBooking(b);
+        int bookingId = bookingDAO.createBooking(b, LoyaltyView.choice(request, user.getUserId()));
 
-        if ("PAY_LATER".equals(paymentMethod)) {
-            Booking activated = bookingDAO.activateBookingAfterPaymentChoice(bookingId, false);
+        if ("PAY_LATER".equals(paymentMethod) || b.getTotalAmount().signum() == 0) {
+            Booking activated = bookingDAO.getBookingById(bookingId);
             forwardConfirmView(request, response, activated, service);
         } else {
             response.sendRedirect(request.getContextPath() + "/payment/vnpay/create?bookingId=" + bookingId);
@@ -227,6 +307,7 @@ public class BookingController extends HttpServlet {
             response.sendRedirect(request.getContextPath() + "/customer/appointments");
             return;
         }
+        LoyaltyView.load(request, user.getUserId(), bookingId);
         request.setAttribute("booking", b);
         request.setAttribute("service", serviceDAO.getServiceById(b.getServiceId()));
         request.getRequestDispatcher("/WEB-INF/views/customer/booking-payment.jsp").forward(request, response);
@@ -242,9 +323,23 @@ public class BookingController extends HttpServlet {
         }
         String method = request.getParameter("paymentMethod");
 
-        if ("PAY_LATER".equals(method)) {
+        var choice = LoyaltyView.choice(request, user.getUserId());
+        boolean later = "PAY_LATER".equals(method);
+        if (later && !"PENDING_PAYMENT".equals(existing.getBookingStatus())) throw LoyaltyService.invalid();
+        if (choice.points() > 0) {
+            Booking saved = bookingDAO.applyPoints(bookingId, choice, later);
+            if (saved.getTotalAmount().signum() == 0 || later) {
+                response.sendRedirect(request.getContextPath() + "/customer/appointments");
+                return;
+            }
+        }
+        if (later) {
             Booking b = bookingDAO.activateBookingAfterPaymentChoice(bookingId, false);
-            forwardConfirmView(request, response, b, serviceDAO.getServiceById(b.getServiceId()));
+            if ("appointments".equals(request.getParameter("from"))) {
+                response.sendRedirect(request.getContextPath() + "/customer/appointments");
+            } else {
+                forwardConfirmView(request, response, b, serviceDAO.getServiceById(b.getServiceId()));
+            }
         } else {
             response.sendRedirect(request.getContextPath() + "/payment/vnpay/create?bookingId=" + bookingId);
         }
@@ -258,6 +353,11 @@ public class BookingController extends HttpServlet {
             request.setAttribute("assignedCaregiver", bookingDAO.getCaregiverInfoById(booking.getCaregiverId()));
         }
         request.getRequestDispatcher("/WEB-INF/views/customer/booking-confirm.jsp").forward(request, response);
+    }
+
+    private String escapeJson(String s) {
+        if (s == null || "null".equals(s)) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
     }
 
     private boolean isOwner(Booking b, UserSessionDTO user) {

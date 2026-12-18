@@ -14,7 +14,7 @@
       <div class="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-3xl mx-auto mb-4">
         <i class="fa-solid fa-shield-halved"></i>
       </div>
-      <h1 class="text-2xl font-extrabold text-slate-900 mb-2">403 — Không có quyền truy cập</h1>
+      <h1 class="text-2xl font-extrabold text-slate-900 mb-2">Bạn không có quyền xem trang này</h1>
       <p class="text-sm text-slate-600 mb-6">
         Tài khoản hiện tại (<strong class="text-slate-800"><c:out value="${sessionScope.currentUser.roleDisplayName}" /></strong>)
         không được phân quyền truy cập đường dẫn này.
