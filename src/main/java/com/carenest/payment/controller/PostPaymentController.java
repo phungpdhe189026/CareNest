@@ -61,7 +61,9 @@ public class PostPaymentController extends HttpServlet {
             } else {
                 response.sendRedirect(request.getContextPath() + "/payment/vnpay/create?bookingId=" + bookingId);
             }
-        } catch (SQLException | NumberFormatException e) {
+        } catch (NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/customer/appointments?error=invalid_state");
+        } catch (SQLException e) {
             throw new ServletException("Failed to process post-service payment", e);
         }
     }

@@ -56,8 +56,9 @@
           if (!wrap) return;
           const row = document.createElement('div');
           row.className = 'flex flex-wrap sm:flex-nowrap items-center gap-2';
-          row.innerHTML = '<input type="file" name="licenseFiles" accept=".pdf,.jpg,.jpeg,.png" class="w-full sm:flex-1 rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100" />'
-            + '<input type="date" name="licenseExpiryDates" required title="Ngày hết hạn chứng chỉ" class="w-full sm:w-44 rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white" />'
+          const todayStr = '<%= java.time.LocalDate.now().toString() %>';
+          row.innerHTML = '<input type="file" name="licenseFiles" accept=".pdf,.jpg,.jpeg,.png" onchange="const d=this.nextElementSibling; if(d){d.required = this.files.length > 0;}" class="w-full sm:flex-1 rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100" />'
+            + '<input type="date" name="licenseExpiryDates" min="' + todayStr + '" title="Ngày hết hạn chứng chỉ" class="w-full sm:w-44 rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white" />'
             + '<button type="button" onclick="this.parentElement.remove()" class="px-2.5 py-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-xs font-semibold shrink-0" title="Xóa"><i class="fa-solid fa-trash"></i></button>';
           wrap.appendChild(row);
         };

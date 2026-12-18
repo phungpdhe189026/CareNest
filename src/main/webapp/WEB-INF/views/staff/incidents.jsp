@@ -128,7 +128,7 @@
               </div>
             </c:forEach>
           </div>
-          <div id="ticketFilterEmpty" class="hidden text-center py-10 text-slate-400 text-sm font-medium">
+          <div class="ticket-filter-empty hidden text-center py-10 text-slate-400 text-sm font-medium">
             Không có khiếu nại nào khớp với trạng thái đã chọn.
           </div>
         </c:otherwise>
@@ -325,7 +325,7 @@
               </div>
             </c:forEach>
           </div>
-          <div id="ticketFilterEmpty" class="hidden text-center py-10 text-slate-400 text-sm font-medium">
+          <div class="ticket-filter-empty hidden text-center py-10 text-slate-400 text-sm font-medium">
             Không có khiếu nại nào khớp với trạng thái đã chọn.
           </div>
         </c:otherwise>
@@ -384,8 +384,7 @@
         if (show) visibleCount++;
       });
 
-      const emptyEl = document.getElementById('ticketFilterEmpty');
-      if (emptyEl) emptyEl.classList.toggle('hidden', visibleCount > 0);
+      document.querySelectorAll('.ticket-filter-empty').forEach(el => el.classList.toggle('hidden', visibleCount > 0));
     }
 
     function togglePenaltyBox(ticketId, show) {
