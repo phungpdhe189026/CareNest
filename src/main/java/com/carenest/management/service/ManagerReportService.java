@@ -164,7 +164,7 @@ public class ManagerReportService {
     private FilterCriteria buildCriteria(Map<String, String> p) {
         FilterCriteria f = new FilterCriteria();
         LocalDate today = LocalDate.now();
-        String preset = p.get("preset");
+        String preset = normalizePreset(p.get("preset"));
         String rawFrom = p.get("fromDate");
         String rawTo = p.get("toDate");
 
@@ -191,15 +191,23 @@ public class ManagerReportService {
             f.fromDate = f.toDate.minusDays(365);
         }
 
-        f.district = trimOrDefault(p.get("district"), "ALL");
-        f.serviceType = trimOrDefault(p.get("serviceType"), "ALL");
+        f.district = trimLimitOrDefault(p.get("district"), "ALL", 100);
+        f.serviceType = trimLimitOrDefault(p.get("serviceType"), "ALL", 100);
         f.shiftFilter = normalizeShiftFilter(p.get("shiftFilter"));
         f.caregiverId = parseOptionalPositiveInt(p.get("caregiverId"));
-        f.keyword = p.get("q") != null ? p.get("q").trim() : "";
+        f.keyword = trimLimitOrDefault(p.get("q"), "", 100);
         f.sortBy = normalizeSort(p.get("sortBy"));
         f.pageSize = normalizePageSize(p.get("pageSize"));
-        f.page = Math.max(1, parseIntOrDefault(p.get("page"), 1));
+        f.page = Math.min(100_000, Math.max(1, parseIntOrDefault(p.get("page"), 1)));
         return f;
+    }
+
+    private String normalizePreset(String raw) {
+        if (raw == null) return "CUSTOM";
+        return switch (raw.trim()) {
+            case "TODAY", "LAST_7_DAYS", "THIS_MONTH", "CUSTOM" -> raw.trim();
+            default -> "CUSTOM";
+        };
     }
 
     private String resolvePresetLabel(String rawPreset, LocalDate from, LocalDate to) {
@@ -213,7 +221,7 @@ public class ManagerReportService {
         if (from.equals(today.withDayOfMonth(1)) && to.equals(today)) {
             return "THIS_MONTH";
         }
-        return (rawPreset != null && !rawPreset.isBlank()) ? rawPreset : "CUSTOM";
+        return normalizePreset(rawPreset);
     }
 
     private void enrichDerivedRates(Map<String, Object> kpi) {
@@ -320,8 +328,10 @@ public class ManagerReportService {
         }
     }
 
-    private String trimOrDefault(String raw, String fallback) {
-        return (raw != null && !raw.isBlank()) ? raw.trim() : fallback;
+    private String trimLimitOrDefault(String raw, String fallback, int maxLength) {
+        if (raw == null || raw.isBlank()) return fallback;
+        String value = raw.trim();
+        return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
     private String csvCell(Object val) {

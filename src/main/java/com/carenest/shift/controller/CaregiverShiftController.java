@@ -74,13 +74,8 @@ public class CaregiverShiftController extends HttpServlet {
                 ReportSubmitResult res = shiftService.submitPostShiftReport(
                         bookingId,
                         user.getUserId(),
-                        request.getParameter("systolicBp"),
-                        request.getParameter("diastolicBp"),
-                        request.getParameter("heartRate"),
-                        request.getParameter("temperature"),
                         request.getParameter("minorIncidents"),
-                        request.getParameter("healthSummary"),
-                        "true".equals(request.getParameter("hasAbnormalTrend")));
+                        request.getParameter("healthSummary"));
                 if (res.ok()) {
                     response.sendRedirect(baseRedirect + "?reported=1&nextStatus=" + res.nextStatus());
                 } else {

@@ -432,14 +432,13 @@ public class ShiftDAO {
     }
 
     /**
-     * Submits Post-Shift Status Report while shift is {@code IN_PROGRESS}.
-     * Automatically advances booking to {@code READY_TO_CHECKOUT} if {@code PAID},
-     * or {@code PENDING_FINAL_PAYMENT} if {@code UNPAID} ({@code PAY_LATER}).
+     * Saves the caregiver report as soon as the care shift ends, regardless of payment.
+     * Payment is checked separately by checkout.
      *
      * @return next booking status or {@code null} if invalid state/ownership
      */
     public String submitPostShiftReport(PostShiftReport r) throws SQLException {
-        String checkSql = "SELECT payment_status, booking_status FROM Bookings "
+        String checkSql = "SELECT booking_status FROM Bookings "
                 + "WHERE booking_id = ? AND caregiver_id = ? FOR UPDATE";
         String insertSql = "INSERT INTO PostShiftReports (booking_id, caregiver_id, systolic_bp, diastolic_bp, "
                 + "heart_rate, temperature, minor_incidents, health_summary, has_abnormal_trend) "
@@ -453,19 +452,17 @@ public class ShiftDAO {
         try (Connection conn = DbContext.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                String paymentStatus = null;
                 String currentStatus = null;
                 try (PreparedStatement psCheck = conn.prepareStatement(checkSql)) {
                     psCheck.setInt(1, r.getBookingId());
                     psCheck.setInt(2, r.getCaregiverId());
                     try (ResultSet rs = psCheck.executeQuery()) {
                         if (rs.next()) {
-                            paymentStatus = rs.getString("payment_status");
                             currentStatus = rs.getString("booking_status");
                         }
                     }
                 }
-                if (paymentStatus == null || (!"IN_PROGRESS".equals(currentStatus) && !"WAIT_REPORT".equals(currentStatus))) {
+                if (!"IN_PROGRESS".equals(currentStatus) && !"WAIT_REPORT".equals(currentStatus)) {
                     conn.rollback();
                     return null;
                 }
@@ -483,7 +480,7 @@ public class ShiftDAO {
                     ps.executeUpdate();
                 }
 
-                String nextStatus = "PAID".equals(paymentStatus) ? "READY_TO_CHECKOUT" : "PENDING_FINAL_PAYMENT";
+                String nextStatus = "WAIT_REPORT";
                 try (PreparedStatement psUp = conn.prepareStatement(updateBookingSql)) {
                     psUp.setString(1, nextStatus);
                     psUp.setInt(2, r.getBookingId());
