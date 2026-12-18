@@ -12,7 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Pure JDBC data access for caregiver EVV Check-out ({@code /caregiver/checkout}).
+ * Pure JDBC data access for caregiver check-out ({@code /caregiver/checkout}).
  * Business validation, payout calculation, notifications, and loyalty settlement live in {@link com.carenest.shift.service.CheckoutService}.
  */
 public class CheckoutDAO {
@@ -37,7 +37,7 @@ public class CheckoutDAO {
         String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, "
                 + "b.payment_method, b.payment_status, (b.total_amount + COALESCE(b.points_discount, 0)) AS total_amount, "
                 + "b.start_time, b.end_time, b.checkin_time, b.checkin_method, b.early_checkin_reason, b.checkout_time, "
-                + "b.pickup_address, b.pickup_lat, b.pickup_lng, b.evv_otp, "
+                + "b.pickup_address, "
                 + "s.service_name, r.full_name AS recipient_name, r.home_phone AS recipient_phone, "
                 + "u.full_name AS customer_name, u.phone AS customer_phone, "
                 + "pr.report_id, pr.health_summary, pr.minor_incidents, pr.has_abnormal_trend, pr.submitted_at "
@@ -94,24 +94,20 @@ public class CheckoutDAO {
     }
 
     /**
-     * Transitions the locked booking to {@code COMPLETED}, storing departure coordinates,
-     * calculated caregiver payout, and clearing {@code evv_otp}.
+     * Transitions the locked booking to {@code COMPLETED}, storing calculated caregiver payout
+     * and clearing {@code evv_otp}.
      */
-    public boolean markBookingCompleted(Connection conn, int bookingId, Double lat, Double lng, BigDecimal payout)
+    public boolean markBookingCompleted(Connection conn, int bookingId, BigDecimal payout)
             throws SQLException {
         String updateSql = "UPDATE Bookings "
                 + "SET booking_status = 'COMPLETED', "
                 + "    checkout_time = NOW(), "
-                + "    checkout_lat = COALESCE(?, checkout_lat), "
-                + "    checkout_lng = COALESCE(?, checkout_lng), "
                 + "    caregiver_payout = ?, "
                 + "    evv_otp = NULL "
                 + "WHERE booking_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
-            JdbcHelper.setNullableDouble(ps, 1, lat);
-            JdbcHelper.setNullableDouble(ps, 2, lng);
-            ps.setBigDecimal(3, payout);
-            ps.setInt(4, bookingId);
+            ps.setBigDecimal(1, payout);
+            ps.setInt(2, bookingId);
             return ps.executeUpdate() > 0;
         }
     }
@@ -140,9 +136,6 @@ public class CheckoutDAO {
         d.setEarlyCheckinReason(rs.getString("early_checkin_reason"));
         d.setCheckoutTime(rs.getTimestamp("checkout_time"));
         d.setPickupAddress(rs.getString("pickup_address"));
-        d.setPickupLat(rs.getDouble("pickup_lat"));
-        d.setPickupLng(rs.getDouble("pickup_lng"));
-        d.setEvvOtp(rs.getString("evv_otp"));
         d.setRecipientName(rs.getString("recipient_name"));
         d.setRecipientPhone(rs.getString("recipient_phone"));
         d.setCustomerName(rs.getString("customer_name"));

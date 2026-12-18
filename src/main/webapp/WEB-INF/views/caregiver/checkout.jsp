@@ -5,7 +5,6 @@
 <html lang="vi">
 <head>
   <%@ include file="/WEB-INF/jspf/head.jspf" %>
-  <script src="${pageContext.request.contextPath}/assets/js/carenest-map.js?v=20261217-1"></script>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-50 ${sessionScope.easyMode ? 'easy-mode' : ''}">
   <%@ include file="/WEB-INF/jspf/navbar.jspf" %>
@@ -178,39 +177,15 @@
         <form id="confirmCheckoutForm" action="${pageContext.request.contextPath}/caregiver/checkout" method="POST"
               class="flex flex-wrap items-center gap-3">
           <input type="hidden" name="bookingId" value="${detail.bookingId}" />
-          <input type="hidden" name="mode" value="confirm" />
-          <input type="hidden" id="gpsLat" name="lat" />
-          <input type="hidden" id="gpsLng" name="lng" />
 
           <button id="checkoutSubmitBtn" type="submit"
                   class="px-6 py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition inline-flex items-center justify-center gap-2">
             <i class="fa-solid fa-circle-check"></i> Xác nhận Check-out &amp; Hoàn tất ca
           </button>
-          <span id="checkoutGpsNote" class="text-xs text-slate-500"></span>
         </form>
       </section>
     </c:if>
   </main>
-
-  <script>
-    const GPS_CHECKOUT_READY = ${detail.gpsCheckoutReady};
-    const TOO_EARLY_CHECKOUT = false;
-
-    document.addEventListener('DOMContentLoaded', () => {
-      if (!GPS_CHECKOUT_READY || !window.CareNestMap) return;
-      CareNestMap.acquireBrowserGps(
-        pos => {
-          const latEl = document.getElementById('gpsLat');
-          const lngEl = document.getElementById('gpsLng');
-          const noteEl = document.getElementById('checkoutGpsNote');
-          if (latEl) latEl.value = pos.coords.latitude.toFixed(7);
-          if (lngEl) lngEl.value = pos.coords.longitude.toFixed(7);
-          if (noteEl) noteEl.textContent = 'Đã ghi nhận kèm tọa độ vị trí hiện tại.';
-        },
-        () => {}
-      );
-    });
-  </script>
 
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>
 </body>

@@ -3,7 +3,6 @@ package com.carenest.shift.service;
 import com.carenest.common.dao.SystemRuleReadDAO;
 import com.carenest.common.service.NotificationService;
 import com.carenest.common.util.DbTransaction;
-import com.carenest.common.util.GeoUtil;
 import com.carenest.common.util.ShiftTimeUtil;
 import com.carenest.loyalty.service.LoyaltyService;
 import com.carenest.shift.dao.CheckoutDAO;
@@ -18,15 +17,13 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Business service for caregiver EVV check-out ({@code /caregiver/checkout}):
+ * Business service for caregiver check-out ({@code /caregiver/checkout}):
  * enforces post-shift report and {@code PAID} gates, computes caregiver payout from
- * {@code CAREGIVER_COMMISSION_PCT}, allows check-out from anywhere (optional GPS coordinates),
+ * {@code CAREGIVER_COMMISSION_PCT}, allows remote completion from anywhere,
  * dispatches completion notifications, and triggers loyalty settlement.
  */
 public class CheckoutService {
 
-    public static final int DEFAULT_EVV_RADIUS_METERS = 50;
-    public static final int DEFAULT_MIN_SHIFT_MINUTES = 15;
     public static final int DEFAULT_COMMISSION_PCT = 20;
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -74,8 +71,6 @@ public class CheckoutService {
             if (dto == null) {
                 return null;
             }
-            dto.setEvvRadiusMeters(ruleReadDAO.readPositiveInt(conn, "EVV_RADIUS_METERS", DEFAULT_EVV_RADIUS_METERS));
-            dto.setMinShiftMinutes(ruleReadDAO.readPositiveInt(conn, "MIN_SHIFT_CHECKOUT_MIN", DEFAULT_MIN_SHIFT_MINUTES));
             int commissionPct = ruleReadDAO.readPositiveInt(conn, "CAREGIVER_COMMISSION_PCT", DEFAULT_COMMISSION_PCT);
             dto.setCommissionPct(commissionPct);
             if (dto.getTotalAmount() != null) {
@@ -89,14 +84,7 @@ public class CheckoutService {
      * Executes atomic caregiver check-out once report &amp; payment gates pass,
      * computing payout, sending notifications, and settling loyalty rewards inside one transaction.
      */
-    public CheckoutResult processCaregiverCheckout(int bookingId, int caregiverId, String mode,
-                                                   Double lat, Double lng, String inputOtp) throws SQLException {
-        if (!isAllowedMode(mode)) {
-            return CheckoutResult.error("Phương thức Check-out không hợp lệ.");
-        }
-        Double validLat = GeoUtil.isValidCoordinates(lat, lng) ? lat : null;
-        Double validLng = GeoUtil.isValidCoordinates(lat, lng) ? lng : null;
-
+    public CheckoutResult processCaregiverCheckout(int bookingId, int caregiverId) throws SQLException {
         return tx.run(conn -> {
             CheckoutLockSnapshot snap = checkoutDAO.lockForCheckout(conn, bookingId, caregiverId);
             CheckoutResult gateError = validateCheckoutGates(snap);
@@ -108,7 +96,7 @@ public class CheckoutService {
             int commissionPct = ruleReadDAO.readPositiveInt(conn, "CAREGIVER_COMMISSION_PCT", DEFAULT_COMMISSION_PCT);
             BigDecimal payout = computePayout(snap.totalAmount(), commissionPct);
 
-            if (!checkoutDAO.markBookingCompleted(conn, bookingId, validLat, validLng, payout)) {
+            if (!checkoutDAO.markBookingCompleted(conn, bookingId, payout)) {
                 conn.rollback();
                 return CheckoutResult.error("Không thể hoàn tất Check-out lúc này. Vui lòng tải lại trang và thử lại.");
             }
@@ -160,13 +148,6 @@ public class CheckoutService {
             return CheckoutResult.error("Trạng thái đơn hiện tại (" + snap.bookingStatus() + ") chưa sẵn sàng Check-out.");
         }
         return null;
-    }
-
-    private boolean isAllowedMode(String mode) {
-        return mode == null || mode.isBlank()
-                || "confirm".equalsIgnoreCase(mode)
-                || "gps".equalsIgnoreCase(mode)
-                || "otp".equalsIgnoreCase(mode);
     }
 
     public record CheckoutResult(boolean completed, String message) {
