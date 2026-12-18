@@ -91,8 +91,8 @@ public class DeviceOrderService {
         }
     }
 
-    public int createOrder(UserSessionDTO user, Map<String, String> fields, String code,
-                           Map<String, Object> quote, LoyaltyService.Choice choice) throws SQLException {
+    public DeviceOrderDAO.OrderCreation createOrder(UserSessionDTO user, Map<String, String> fields, String code,
+                                                     Map<String, Object> quote, LoyaltyService.Choice choice) throws SQLException {
         require(isCustomer(user));
         Map<String, String> errors = new LinkedHashMap<>();
         String name = field(fields, errors, "receiverName", "Họ tên", 100);
