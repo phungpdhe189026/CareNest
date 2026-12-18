@@ -95,7 +95,7 @@ body {
 .site-text-size, .site-bell { border: 1px solid #e2e8f0; font-size: .8125rem; }
 .site-bell { width: 2.5rem; padding: 0; font-size: 1.1rem; }
 .site-bell .site-count { position: absolute; top: -.25rem; right: -.3rem; box-shadow: 0 0 0 2px white; }
-.site-account { padding-left: .8rem; margin-left: .55rem; border-left: 1px solid #e2e8f0; }
+.site-account:where(:not(:first-child)) { padding-left: .8rem; margin-left: .55rem; border-left: 1px solid #e2e8f0; }
 .site-account > summary { gap: .65rem; padding: .2rem .25rem; }
 .site-avatar { color: #0f766e; background: #ccfbf1; border-radius: 50%; width: 2.25rem; height: 2.25rem; }
 .site-identity { min-width: 0; max-width: 11rem; }

@@ -88,8 +88,18 @@
       </div>
     </c:if>
     <c:if test="${not empty param.acceptError || param.claimError == 'conflict'}">
-      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
-        <i class="fa-solid fa-triangle-exclamation mr-2"></i>Không thể nhận đơn (${not empty param.acceptError ? param.acceptError : 'conflict'}). Có thể đơn đã có người nhận, bạn đang kẹt ca chưa Check-out, hoặc trùng lịch!
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
+        <i class="fa-solid fa-triangle-exclamation mr-2"></i>
+        <c:choose>
+          <c:when test="${param.acceptError == 'already_taken'}">Không thể nhận đơn vì đã có điều dưỡng khác nhận lịch này trước đó.</c:when>
+          <c:when test="${param.acceptError == 'expired'}">Không thể nhận đơn vì yêu cầu Đặt ngay đã hết thời gian chờ.</c:when>
+          <c:when test="${param.acceptError == 'offline'}">Bạn đang ở trạng thái Offline. Hãy bật Online để nhận đơn Đặt ngay.</c:when>
+          <c:when test="${param.acceptError == 'busy_in_shift'}">Không thể nhận đơn mới vì bạn đang có một ca khác chưa hoàn tất Check-out.</c:when>
+          <c:when test="${param.acceptError == 'schedule_conflict' || param.claimError == 'conflict'}">Không thể nhận đơn vì trùng khung giờ với ca làm khác bạn đã nhận.</c:when>
+          <c:when test="${param.acceptError == 'not_eligible'}">Bạn chưa đáp ứng điều kiện hoặc chuyên môn cho dịch vụ của đơn này.</c:when>
+          <c:when test="${param.acceptError == 'not_found'}">Không tìm thấy ca làm việc yêu cầu hoặc ca đã bị hủy.</c:when>
+          <c:otherwise>Không thể nhận đơn lúc này. Có thể đơn đã có người nhận, bạn đang bận ca khác hoặc trùng lịch.</c:otherwise>
+        </c:choose>
       </div>
     </c:if>
     <c:if test="${param.gpsUpdated == '1'}">
@@ -273,7 +283,7 @@
                         <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">Đã hủy</span>
                       </c:when>
                       <c:otherwise>
-                        <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">${s.bookingStatus}</span>
+                        <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold"><c:out value="${s.bookingStatusDisplay}" /></span>
                       </c:otherwise>
                     </c:choose>
 

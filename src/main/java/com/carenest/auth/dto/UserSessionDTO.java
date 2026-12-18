@@ -21,6 +21,14 @@ public class UserSessionDTO implements Serializable {
     public UserSessionDTO() {
     }
 
+    public static boolean supportsHeaderEasyMode(String role) {
+        return "ELDERLY".equals(role) || "FAMILY".equals(role);
+    }
+
+    public static boolean supportsProfileEasyMode(String role) {
+        return "ELDERLY".equals(role) || "FAMILY".equals(role) || "CAREGIVER".equals(role);
+    }
+
     public static UserSessionDTO fromEntity(User user) {
         UserSessionDTO dto = new UserSessionDTO();
         dto.setUserId(user.getUserId());
@@ -28,7 +36,7 @@ public class UserSessionDTO implements Serializable {
         dto.setEmail(user.getEmail());
         dto.setFullName(user.getFullName());
         dto.setRole(user.getRole());
-        dto.setEasyMode(user.isEasyMode());
+        dto.setEasyMode(supportsProfileEasyMode(user.getRole()) && user.isEasyMode());
         dto.setPayLaterLocked(user.isPayLaterLocked());
         return dto;
     }
@@ -104,6 +112,14 @@ public class UserSessionDTO implements Serializable {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public boolean isEasyModeOnHeader() {
+        return supportsHeaderEasyMode(role);
+    }
+
+    public boolean isEasyModeAllowed() {
+        return supportsProfileEasyMode(role);
     }
 
     public boolean isEasyMode() {

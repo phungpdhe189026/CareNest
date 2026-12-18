@@ -10,7 +10,6 @@ import com.carenest.health.dto.TelemetryIngestResultDTO;
 import com.carenest.management.dto.HealthMonitoringConfigDTO;
 import com.carenest.management.service.SystemRuleService;
 import java.sql.SQLException;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -216,9 +215,8 @@ public class TelemetrySosService {
         return dao.countPendingStaffSosAlerts();
     }
 
-    public List<NotificationFeedItem> loadCustomerNotificationFeed(int customerId, LocalDateTime lastReadAt)
-            throws SQLException {
-        return dao.loadCustomerNotificationFeed(customerId, lastReadAt);
+    public List<NotificationFeedItem> loadCustomerNotificationFeed(int customerId) throws SQLException {
+        return dao.loadCustomerNotificationFeed(customerId);
     }
 
     public boolean markNotificationRead(int notificationId, int userId) throws SQLException {

@@ -1,6 +1,7 @@
 package com.carenest.auth.service;
 
 import com.carenest.auth.dao.AuthDAO;
+import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.auth.service.OtpDeliveryService.Channel;
 import com.carenest.common.entity.User;
 import com.carenest.common.util.OtpDeliveryException;
@@ -37,8 +38,16 @@ public class AuthService {
         return userId > 0 ? authDAO.findById(userId) : null;
     }
 
-    public void updateEasyMode(int userId, boolean easyMode) throws SQLException {
+    /**
+     * Toggles Easy Mode only for roles that support accessibility text scaling ({@code ELDERLY}, {@code FAMILY}, {@code CAREGIVER}).
+     */
+    public boolean updateEasyMode(int userId, boolean easyMode) throws SQLException {
+        User current = findUserById(userId);
+        if (current == null || !UserSessionDTO.supportsProfileEasyMode(current.getRole())) {
+            return false;
+        }
         authDAO.updateEasyMode(userId, easyMode);
+        return true;
     }
 
     public void clearOtp(int userId) throws SQLException {
@@ -138,7 +147,12 @@ public class AuthService {
             return ProfileUpdateResult.error("Email này đã được tài khoản khác sử dụng.");
         }
 
-        authDAO.updateProfile(userId, fullName, phone, email, easyMode);
+        User current = findUserById(userId);
+        if (current == null) {
+            return ProfileUpdateResult.error("Không tìm thấy tài khoản.");
+        }
+        boolean effectiveEasyMode = UserSessionDTO.supportsProfileEasyMode(current.getRole()) && easyMode;
+        authDAO.updateProfile(userId, fullName, phone, email, effectiveEasyMode);
         User refreshed = authDAO.findById(userId);
         return ProfileUpdateResult.success(refreshed);
     }

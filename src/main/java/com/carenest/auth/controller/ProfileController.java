@@ -139,7 +139,8 @@ public class ProfileController extends HttpServlet {
         String phone = authService.normalizePhone(rawPhone);
         String rawEmail = request.getParameter("email");
         String email = rawEmail != null ? rawEmail.trim() : "";
-        boolean easyMode = "on".equals(request.getParameter("easyMode")) || "true".equals(request.getParameter("easyMode"));
+        boolean easyMode = sessionUser.isEasyModeAllowed()
+                && ("on".equals(request.getParameter("easyMode")) || "true".equals(request.getParameter("easyMode")));
 
         request.setAttribute("prefillFullName", fullName != null ? fullName.trim() : "");
         request.setAttribute("prefillPhone", phone);
@@ -154,8 +155,9 @@ public class ProfileController extends HttpServlet {
                 return;
             }
 
-            session.setAttribute("currentUser", UserSessionDTO.fromEntity(result.refreshedUser()));
-            session.setAttribute("easyMode", easyMode);
+            UserSessionDTO refreshedSessionUser = UserSessionDTO.fromEntity(result.refreshedUser());
+            session.setAttribute("currentUser", refreshedSessionUser);
+            session.setAttribute("easyMode", refreshedSessionUser.isEasyMode());
             session.setAttribute("flashSuccess", "Đã cập nhật hồ sơ cá nhân thành công.");
             response.sendRedirect(request.getContextPath() + "/profile");
         } catch (SQLException e) {
