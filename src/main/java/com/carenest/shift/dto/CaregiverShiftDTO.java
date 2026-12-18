@@ -277,6 +277,10 @@ public class CaregiverShiftDTO {
         return prefix + name + agePart;
     }
 
+    public String getBookingStatusDisplay() {
+        return ShiftTimeUtil.formatBookingStatus(bookingStatus);
+    }
+
     /**
      * Returns payment label in Vietnamese.
      */
@@ -291,7 +295,7 @@ public class CaregiverShiftDTO {
             return "Đã hoàn tiền ngoài hệ thống";
         }
         if ("PAY_LATER".equalsIgnoreCase(paymentMethod)) {
-            return "Chưa thanh toán (Pay Later)";
+            return "Chưa thanh toán (" + ShiftTimeUtil.formatPaymentMethod(paymentMethod) + ")";
         }
         return "Chưa thanh toán";
     }

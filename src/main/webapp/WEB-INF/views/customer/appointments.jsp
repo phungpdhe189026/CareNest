@@ -140,28 +140,39 @@
                     </span>
                     <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700">
                       <c:choose>
-                        <c:when test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">Đang quét Điều dưỡng</c:when>
+                        <c:when test="${b.bookingStatus == 'PENDING_PAYMENT'}">Chờ thanh toán</c:when>
+                        <c:when test="${b.bookingStatus == 'SEARCHING_CAREGIVER'}">Đang tìm Điều dưỡng</c:when>
                         <c:when test="${b.bookingStatus == 'WAIT_CAREGIVER_ACCEPT'}">Chờ Điều dưỡng nhận lịch</c:when>
+                        <c:when test="${b.bookingStatus == 'WAIT_REPLACEMENT_CONFIRM'}">Chờ xác nhận đổi Điều dưỡng</c:when>
                         <c:when test="${b.bookingStatus == 'CONFIRMED' || b.bookingStatus == 'CHECKIN_PENDING_OVERRIDE'}">Đã có Điều dưỡng</c:when>
-                        <c:when test="${b.bookingStatus == 'IN_PROGRESS'}">Đang chăm sóc (Đã Check-in)</c:when>
-                        <c:when test="${b.bookingStatus == 'PENDING_FINAL_PAYMENT'}">Chờ khách thanh toán sau ca</c:when>
-                        <c:when test="${b.bookingStatus == 'READY_TO_CHECKOUT'}">Đã thanh toán — Chờ Điều dưỡng Check-out</c:when>
-                        <c:when test="${b.bookingStatus == 'COMPLETED'}">Hoàn thành &amp; Đã Check-out</c:when>
+                        <c:when test="${b.bookingStatus == 'IN_PROGRESS'}">Đang chăm sóc (Đã đến nơi)</c:when>
+                        <c:when test="${b.bookingStatus == 'WAIT_REPORT'}">Chờ báo cáo sau ca</c:when>
+                        <c:when test="${b.bookingStatus == 'PENDING_FINAL_PAYMENT'}">Chờ thanh toán sau ca</c:when>
+                        <c:when test="${b.bookingStatus == 'READY_TO_CHECKOUT'}">Đã thanh toán — Chờ hoàn tất ca</c:when>
+                        <c:when test="${b.bookingStatus == 'COMPLETED'}">Hoàn thành chăm sóc</c:when>
                         <c:when test="${b.bookingStatus == 'CANCELLED'}">Đã hủy</c:when>
-                        <c:otherwise>${b.bookingStatus}</c:otherwise>
+                        <c:otherwise>Đang cập nhật</c:otherwise>
                       </c:choose>
                     </span>
                     <c:if test="${b.earlyCheckedInMinutes != null && b.earlyCheckedInMinutes > 30}">
                       <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800">
-                        <i class="fa-solid fa-clock-rotate-left mr-1"></i> Check-in sớm ${b.earlyCheckedInMinutes} phút
+                        <i class="fa-solid fa-clock-rotate-left mr-1"></i> Điều dưỡng đến sớm ${b.earlyCheckedInMinutes} phút
                       </span>
                     </c:if>
+                    <c:set var="payMethodVi">
+                      <c:choose>
+                        <c:when test="${b.paymentMethod == 'PAY_NOW'}">Thanh toán ngay</c:when>
+                        <c:when test="${b.paymentMethod == 'FAMILY_PAY'}">Người thân trả hộ</c:when>
+                        <c:when test="${b.paymentMethod == 'PAY_LATER'}">Trả sau</c:when>
+                        <c:otherwise>Thanh toán</c:otherwise>
+                      </c:choose>
+                    </c:set>
                     <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${b.paymentStatus == 'REFUND_REQUIRED' ? 'bg-rose-100 text-rose-800' : (b.paymentStatus == 'PAID' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700')}">
                       <c:choose>
-                        <c:when test="${b.paymentStatus == 'PAID'}">${b.paymentMethod} - Đã thanh toán</c:when>
+                        <c:when test="${b.paymentStatus == 'PAID'}">${payMethodVi} - Đã thanh toán</c:when>
                         <c:when test="${b.paymentStatus == 'REFUND_REQUIRED'}">Chờ hoàn tiền ngoài hệ thống</c:when>
                         <c:when test="${b.paymentStatus == 'REFUNDED_EXTERNAL'}">Đã hoàn tiền ngoài hệ thống</c:when>
-                        <c:otherwise>${b.paymentMethod} - Chưa thanh toán</c:otherwise>
+                        <c:otherwise>${payMethodVi} - Chưa thanh toán</c:otherwise>
                       </c:choose>
                     </span>
                     <c:if test="${b.hasReport && b.bookingStatus != 'COMPLETED'}">

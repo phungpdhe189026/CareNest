@@ -2,6 +2,7 @@ package com.carenest.common.entity;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 /**
  * Entity mapped to table {@code Notifications}.
@@ -9,6 +10,7 @@ import java.time.LocalDateTime;
 public class Notification implements Serializable {
 
     private static final long serialVersionUID = 1L;
+    private static final DateTimeFormatter DISPLAY_FMT = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
     private int notificationId;
     private int userId;
@@ -125,5 +127,9 @@ public class Notification implements Serializable {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getCreatedAtDisplay() {
+        return createdAt != null ? createdAt.format(DISPLAY_FMT) : "";
     }
 }
