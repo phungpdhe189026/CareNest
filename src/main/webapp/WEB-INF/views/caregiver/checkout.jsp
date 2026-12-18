@@ -171,7 +171,6 @@
             </h2>
             <p class="text-sm text-slate-600 mt-1">
               Khi bấm xác nhận, ca làm sẽ chuyển sang <strong>Hoàn thành</strong> và lịch của bạn được giải phóng để nhận đơn mới.
-              Bạn có thể bấm ngay tại nhà hoặc tạm giữ trạng thái này để nghỉ ngơi trước khi nhận ca tiếp theo.
             </p>
           </div>
         </div>
@@ -187,10 +186,6 @@
                   class="px-6 py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition inline-flex items-center justify-center gap-2">
             <i class="fa-solid fa-circle-check"></i> Xác nhận Check-out &amp; Hoàn tất ca
           </button>
-          <a href="${pageContext.request.contextPath}/caregiver/shifts"
-             class="px-5 py-3.5 rounded-2xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition">
-            Để sau (Nghỉ ngơi)
-          </a>
           <span id="checkoutGpsNote" class="text-xs text-slate-500"></span>
         </form>
       </section>

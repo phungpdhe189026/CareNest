@@ -1,4 +1,4 @@
-package com.carenest.health.dto;
+package com.carenest.common.dto;
 
 /**
  * Lightweight notification feed item rendered in the top-bar notification dropdown.
