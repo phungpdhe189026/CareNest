@@ -665,6 +665,7 @@ public class BookingDAO {
                 + "WHERE cs.service_id = ? "
                 + "  AND c.is_available = 1 "
                 + "  AND c.is_online = 1 "
+                + "  AND (c.suspended_until IS NULL OR c.suspended_until <= NOW()) "
                 + "  AND u.status = 'ACTIVE' "
                 + "  AND u.is_blocked = 0 "
                 + "  AND NOT EXISTS ( "

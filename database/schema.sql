@@ -260,6 +260,8 @@ CREATE TABLE Caregivers (
     location_updated_at  DATETIME       NULL,
     rating_avg           DECIMAL(3,2)   NOT NULL DEFAULT 5.00,
     total_reviews        INT            NOT NULL DEFAULT 0,
+    violation_count      INT            NOT NULL DEFAULT 0,
+    suspended_until      DATETIME       NULL,
 
     CONSTRAINT fk_caregiver_user
         FOREIGN KEY (caregiver_id) REFERENCES Users(user_id)
@@ -274,6 +276,8 @@ CREATE TABLE Caregivers (
         CHECK (rating_avg >= 0.00 AND rating_avg <= 5.00),
     CONSTRAINT chk_caregiver_reviews
         CHECK (total_reviews >= 0),
+    CONSTRAINT chk_caregiver_violation_count
+        CHECK (violation_count >= 0),
     CONSTRAINT chk_caregiver_contract_type
         CHECK (contract_type IN ('LABOR_CONTRACT', 'COLLABORATOR_CONTRACT'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -617,6 +621,41 @@ CREATE TABLE SupportTickets (
         CHECK (status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE CaregiverViolations (
+    violation_id       INT           AUTO_INCREMENT PRIMARY KEY,
+    caregiver_id       INT           NOT NULL,
+    booking_id         INT           NULL,
+    ticket_id          INT           NULL,
+    violation_type     VARCHAR(30)   NOT NULL,
+    action_taken       VARCHAR(30)   NOT NULL,
+    suspend_until      DATETIME      NULL,
+    reason             VARCHAR(500)  NOT NULL,
+    handled_by_user_id INT           NULL,
+    status             VARCHAR(20)   NOT NULL DEFAULT 'ACTIVE',
+    created_at         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_cg_violation_caregiver
+        FOREIGN KEY (caregiver_id) REFERENCES Caregivers(caregiver_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_cg_violation_booking
+        FOREIGN KEY (booking_id) REFERENCES Bookings(booking_id)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_cg_violation_ticket
+        FOREIGN KEY (ticket_id) REFERENCES SupportTickets(ticket_id)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_cg_violation_handler
+        FOREIGN KEY (handled_by_user_id) REFERENCES Users(user_id)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_cg_violation_type
+        CHECK (violation_type IN ('NO_SHOW', 'FAKE_EVV', 'LATE_CANCEL', 'CUSTOMER_COMPLAINT')),
+    CONSTRAINT chk_cg_violation_action
+        CHECK (action_taken IN ('WARNING', 'TEMP_SUSPEND', 'PERMANENT_BLOCK')),
+    CONSTRAINT chk_cg_violation_status
+        CHECK (status IN ('ACTIVE', 'REVOKED')),
+    INDEX idx_cg_violation_caregiver_status (caregiver_id, status, created_at),
+    INDEX idx_cg_violation_ticket (ticket_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE Notifications (
     notification_id  INT           AUTO_INCREMENT PRIMARY KEY,
     user_id          INT           NOT NULL,
@@ -784,7 +823,10 @@ INSERT INTO SystemRules (rule_key, rule_value, description) VALUES
 ('MAX_SYSTOLIC_BP',           '140',  'Nguong huyet ap tam thu cao bat thuong (mmHg)'),
 ('SOS_ELDERLY_TIMEOUT_SEC',   '300',  'Thoi gian cho Elderly xac nhan I am Okay truoc khi bao Family (giay)'),
 ('SOS_FAMILY_TIMEOUT_SEC',    '180',  'Thoi gian cho Family kiem tra truoc khi day len Staff (giay)'),
-('TREND_CONSECUTIVE_REPORTS', '3',    'So ca bao cao bat thuong lien tiep de canh bao xu huong suc khoe');
+('TREND_CONSECUTIVE_REPORTS',   '3',  'So ca bao cao bat thuong lien tiep de canh bao xu huong suc khoe'),
+('CAREGIVER_SUSPEND_THRESHOLD', '2',  'So lan vi pham cua dieu duong dan toi tam dinh chi nhan don'),
+('CAREGIVER_SUSPEND_DAYS',      '7',  'So ngay tam dinh chi nhan don khi cham nguong vi pham'),
+('CAREGIVER_BLOCK_THRESHOLD',   '3',  'So lan vi pham cua dieu duong dan toi khoa tai khoan vinh vien');
 
 -- ============================================================================
 -- BEGIN LOYALTY UPGRADE
@@ -945,4 +987,45 @@ USE carenest;
 
 ALTER TABLE Bookings
     ADD COLUMN early_checkin_reason VARCHAR(255) NULL AFTER checkin_lng;
+*/
+
+-- ============================================================================
+-- NÂNG CẤP QUẢN LÝ VI PHẠM & XỬ PHẠT BẬC THANG ĐIỀU DƯỠNG (CAREGIVER VIOLATIONS)
+-- Chạy 1 lần trên DB cũ đã tồn tại.
+-- ============================================================================
+/*
+USE carenest;
+
+ALTER TABLE Caregivers
+    ADD COLUMN violation_count INT NOT NULL DEFAULT 0 AFTER total_reviews,
+    ADD COLUMN suspended_until DATETIME NULL AFTER violation_count,
+    ADD CONSTRAINT chk_caregiver_violation_count CHECK (violation_count >= 0);
+
+CREATE TABLE IF NOT EXISTS CaregiverViolations (
+    violation_id       INT           AUTO_INCREMENT PRIMARY KEY,
+    caregiver_id       INT           NOT NULL,
+    booking_id         INT           NULL,
+    ticket_id          INT           NULL,
+    violation_type     VARCHAR(30)   NOT NULL,
+    action_taken       VARCHAR(30)   NOT NULL,
+    suspend_until      DATETIME      NULL,
+    reason             VARCHAR(500)  NOT NULL,
+    handled_by_user_id INT           NULL,
+    status             VARCHAR(20)   NOT NULL DEFAULT 'ACTIVE',
+    created_at         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_cg_violation_caregiver FOREIGN KEY (caregiver_id) REFERENCES Caregivers(caregiver_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_cg_violation_booking FOREIGN KEY (booking_id) REFERENCES Bookings(booking_id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_cg_violation_ticket FOREIGN KEY (ticket_id) REFERENCES SupportTickets(ticket_id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_cg_violation_handler FOREIGN KEY (handled_by_user_id) REFERENCES Users(user_id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_cg_violation_type CHECK (violation_type IN ('NO_SHOW', 'FAKE_EVV', 'LATE_CANCEL', 'CUSTOMER_COMPLAINT')),
+    CONSTRAINT chk_cg_violation_action CHECK (action_taken IN ('WARNING', 'TEMP_SUSPEND', 'PERMANENT_BLOCK')),
+    CONSTRAINT chk_cg_violation_status CHECK (status IN ('ACTIVE', 'REVOKED')),
+    INDEX idx_cg_violation_caregiver_status (caregiver_id, status, created_at),
+    INDEX idx_cg_violation_ticket (ticket_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO SystemRules (rule_key, rule_value, description) VALUES
+('CAREGIVER_SUSPEND_THRESHOLD', '2', 'Số lần vi phạm của điều dưỡng dẫn tới tạm đình chỉ nhận đơn'),
+('CAREGIVER_SUSPEND_DAYS',      '7', 'Số ngày tạm đình chỉ nhận đơn khi chạm ngưỡng vi phạm'),
+('CAREGIVER_BLOCK_THRESHOLD',   '3', 'Số lần vi phạm của điều dưỡng dẫn tới khóa tài khoản vĩnh viễn');
 */

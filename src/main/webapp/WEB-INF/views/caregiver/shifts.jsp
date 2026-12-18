@@ -14,6 +14,31 @@
     <!-- Tab 1: Ca được phân công -->
     <div id="tab-assigned" class="shift-panel space-y-6">
     <div id="assignedOnlySection" class="space-y-6">
+    <c:if test="${isSuspended}">
+      <div class="rounded-3xl bg-rose-50 border-2 border-rose-300 p-5 shadow-sm flex flex-col sm:flex-row sm:items-start gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-ban text-lg"></i>
+        </div>
+        <div class="space-y-1 text-sm text-rose-900">
+          <div class="font-extrabold text-base">
+            Tài khoản đang bị tạm đình chỉ nhận ca mới đến <span class="underline"><c:out value="${suspendedUntilStr}" /></span>
+          </div>
+          <p class="text-xs text-rose-800">
+            Số lần vi phạm hiệu lực hiện tại: <strong>${violationCount} lần</strong>
+            <c:if test="${not empty latestViolationTypeLabel}"> &bull; Vi phạm gần nhất: <strong><c:out value="${latestViolationTypeLabel}" /></strong></c:if>
+          </p>
+          <c:if test="${not empty latestViolationReason}">
+            <p class="text-xs text-rose-800">
+              <strong>Lý do:</strong> <c:out value="${latestViolationReason}" />
+            </p>
+          </c:if>
+          <p class="text-xs text-rose-700 pt-0.5">
+            Trong thời gian đình chỉ, bạn không thể bật Online hoặc nhận đơn mới trên chợ đơn. Bạn vẫn có thể xem lại ca cũ và hoàn tất báo cáo tồn đọng.
+          </p>
+        </div>
+      </div>
+    </c:if>
+
     <!-- Header & Online/Offline Be-style Toggle -->
     <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
@@ -34,6 +59,11 @@
             <i class="fa-solid fa-person-running"></i> Bạn đang trong ca chưa Check-out — tạm ngưng quét đơn Đặt ngay mới
           </div>
         </c:if>
+        <c:if test="${!isSuspended && violationCount > 0}">
+          <div class="mt-2 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+            <i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo: Bạn hiện có ${violationCount} lần vi phạm đang hiệu lực
+          </div>
+        </c:if>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -51,22 +81,32 @@
           </form>
         </c:if>
 
-        <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST"
-              onsubmit="return submitWithBrowserGps(event, this, ${!isOnline})"
-              class="flex items-center gap-3 shrink-0">
-          <input type="hidden" name="action" value="toggle_online" />
-          <input type="hidden" name="online" value="${!isOnline}" />
-          <input type="hidden" name="lat" value="" />
-          <input type="hidden" name="lng" value="" />
-          <span class="px-3.5 py-2 rounded-full text-xs font-extrabold ${isOnline ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
-            <i class="fa-solid fa-circle text-[10px] mr-1 ${isOnline ? 'text-emerald-600' : 'text-slate-500'}"></i>
-            ${isOnline ? 'Đang Online' : 'Đang Offline'}
-          </span>
-          <button type="submit"
-                  class="px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm transition ${isOnline ? 'bg-slate-700 hover:bg-slate-800' : 'bg-emerald-600 hover:bg-emerald-700'}">
-            <i class="fa-solid fa-power-off mr-1.5"></i> ${isOnline ? 'Tắt nhận đơn' : 'Bật Online ngay'}
-          </button>
-        </form>
+        <c:choose>
+          <c:when test="${isSuspended}">
+            <span class="px-4 py-2.5 rounded-xl bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold inline-flex items-center gap-1.5"
+                  title="Tài khoản đang bị tạm đình chỉ nhận ca mới đến ${suspendedUntilStr}">
+              <i class="fa-solid fa-lock"></i> Đã khóa bật Online (Đình chỉ)
+            </span>
+          </c:when>
+          <c:otherwise>
+            <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST"
+                  onsubmit="return submitWithBrowserGps(event, this, ${!isOnline})"
+                  class="flex items-center gap-3 shrink-0">
+              <input type="hidden" name="action" value="toggle_online" />
+              <input type="hidden" name="online" value="${!isOnline}" />
+              <input type="hidden" name="lat" value="" />
+              <input type="hidden" name="lng" value="" />
+              <span class="px-3.5 py-2 rounded-full text-xs font-extrabold ${isOnline ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
+                <i class="fa-solid fa-circle text-[10px] mr-1 ${isOnline ? 'text-emerald-600' : 'text-slate-500'}"></i>
+                ${isOnline ? 'Đang Online' : 'Đang Offline'}
+              </span>
+              <button type="submit"
+                      class="px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm transition ${isOnline ? 'bg-slate-700 hover:bg-slate-800' : 'bg-emerald-600 hover:bg-emerald-700'}">
+                <i class="fa-solid fa-power-off mr-1.5"></i> ${isOnline ? 'Tắt nhận đơn' : 'Bật Online ngay'}
+              </button>
+            </form>
+          </c:otherwise>
+        </c:choose>
       </div>
     </div>
 
@@ -87,10 +127,16 @@
         <i class="fa-solid fa-circle-check mr-2"></i>Nhận đơn thành công! Vui lòng chủ động sắp xếp thời gian để Check-in đúng giờ.
       </div>
     </c:if>
+    <c:if test="${param.onlineError == 'suspended'}">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
+        <i class="fa-solid fa-ban mr-2"></i>Không thể bật Online vì tài khoản đang trong thời gian tạm đình chỉ nhận ca mới!
+      </div>
+    </c:if>
     <c:if test="${not empty param.acceptError || param.claimError == 'conflict'}">
       <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
         <i class="fa-solid fa-triangle-exclamation mr-2"></i>
         <c:choose>
+          <c:when test="${param.acceptError == 'suspended'}">Bạn đang bị tạm đình chỉ nhận ca mới đến ${suspendedUntilStr}, không thể nhận đơn lúc này.</c:when>
           <c:when test="${param.acceptError == 'already_taken'}">Không thể nhận đơn vì đã có điều dưỡng khác nhận lịch này trước đó.</c:when>
           <c:when test="${param.acceptError == 'expired'}">Không thể nhận đơn vì yêu cầu Đặt ngay đã hết thời gian chờ.</c:when>
           <c:when test="${param.acceptError == 'offline'}">Bạn đang ở trạng thái Offline. Hãy bật Online để nhận đơn Đặt ngay.</c:when>

@@ -9,7 +9,10 @@ INSERT IGNORE INTO SystemRules (rule_key, rule_value, description) VALUES
 ('DEFAULT_LATE_CANCEL_FEE_PCT', '20', 'Phí hủy muộn mặc định (%)'),
 ('MAX_LATE_CANCEL_LOCK', '3', 'Số lần hủy muộn tối đa trước khi khóa thanh toán sau'),
 ('CAREGIVER_SEARCH_RADIUS_KM', '15', 'Bán kính tìm kiếm Caregiver phù hợp (km)'),
-('PAY_LATER_DEADLINE_HOURS', '2', 'Hạn thanh toán sau khi hoàn thành ca (giờ)');
+('PAY_LATER_DEADLINE_HOURS', '2', 'Hạn thanh toán sau khi hoàn thành ca (giờ)'),
+('CAREGIVER_SUSPEND_THRESHOLD', '2', 'Số lần vi phạm của điều dưỡng dẫn tới tạm đình chỉ nhận đơn'),
+('CAREGIVER_SUSPEND_DAYS', '7', 'Số ngày tạm đình chỉ nhận đơn khi chạm ngưỡng vi phạm'),
+('CAREGIVER_BLOCK_THRESHOLD', '3', 'Số lần vi phạm của điều dưỡng dẫn tới khóa tài khoản vĩnh viễn');
 
 -- 2. Users (MANAGER, STAFF, FAMILY, ELDERLY, CAREGIVER, ADMIN)
 INSERT IGNORE INTO Users (phone, email, password_hash, full_name, role, status, easy_mode) VALUES
@@ -498,3 +501,44 @@ SELECT 'CN-CANC-004', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.serv
        cr.address, cr.lat, cr.lng, s.base_price, 'PAY_LATER', 'UNPAID', 'CANCELLED'
 FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Đồng hành đi khám bệnh'
 WHERE u.phone = '0901000023' LIMIT 1;
+
+-- 9. Lịch sử vi phạm mẫu của Caregiver (CaregiverViolations)
+INSERT INTO CaregiverViolations (caregiver_id, booking_id, ticket_id, violation_type, action_taken, suspend_until, reason, handled_by_user_id, status, created_at)
+SELECT cg.user_id, b.booking_id, NULL, 'NO_SHOW', 'WARNING', NULL,
+       'Bỏ ca đột xuất không báo trước khi khách đã thanh toán.',
+       stf.user_id, 'ACTIVE', DATE_SUB(NOW(), INTERVAL 2 DAY)
+FROM Users cg
+JOIN Users stf ON stf.phone = '0901000002'
+LEFT JOIN Bookings b ON b.booking_code = 'CN-CANC-003'
+WHERE cg.phone = '0901000008'
+  AND NOT EXISTS (SELECT 1 FROM CaregiverViolations v WHERE v.caregiver_id = cg.user_id AND v.violation_type = 'NO_SHOW');
+
+UPDATE Caregivers c
+JOIN Users u ON u.user_id = c.caregiver_id
+SET c.violation_count = (SELECT COUNT(*) FROM CaregiverViolations v WHERE v.caregiver_id = c.caregiver_id AND v.status = 'ACTIVE')
+WHERE u.phone = '0901000008';
+
+INSERT INTO CaregiverViolations (caregiver_id, booking_id, ticket_id, violation_type, action_taken, suspend_until, reason, handled_by_user_id, status, created_at)
+SELECT cg.user_id, NULL, NULL, 'LATE_CANCEL', 'WARNING', NULL,
+       'Hủy ca sát giờ trước ca dưới 12 giờ.',
+       stf.user_id, 'ACTIVE', DATE_SUB(NOW(), INTERVAL 4 DAY)
+FROM Users cg
+JOIN Users stf ON stf.phone = '0901000002'
+WHERE cg.phone = '0901000031'
+  AND NOT EXISTS (SELECT 1 FROM CaregiverViolations v WHERE v.caregiver_id = cg.user_id AND v.violation_type = 'LATE_CANCEL');
+
+INSERT INTO CaregiverViolations (caregiver_id, booking_id, ticket_id, violation_type, action_taken, suspend_until, reason, handled_by_user_id, status, created_at)
+SELECT cg.user_id, NULL, NULL, 'FAKE_EVV', 'TEMP_SUSPEND', DATE_ADD(NOW(), INTERVAL 7 DAY),
+       'Xác minh khách hàng phản ánh Check-in ngoài vị trí thực tế — tạm đình chỉ nhận ca 7 ngày.',
+       stf.user_id, 'ACTIVE', DATE_SUB(NOW(), INTERVAL 1 DAY)
+FROM Users cg
+JOIN Users stf ON stf.phone = '0901000002'
+WHERE cg.phone = '0901000031'
+  AND NOT EXISTS (SELECT 1 FROM CaregiverViolations v WHERE v.caregiver_id = cg.user_id AND v.violation_type = 'FAKE_EVV');
+
+UPDATE Caregivers c
+JOIN Users u ON u.user_id = c.caregiver_id
+SET c.violation_count = (SELECT COUNT(*) FROM CaregiverViolations v WHERE v.caregiver_id = c.caregiver_id AND v.status = 'ACTIVE'),
+    c.suspended_until = DATE_ADD(NOW(), INTERVAL 7 DAY),
+    c.is_online = 0
+WHERE u.phone = '0901000031';

@@ -4,6 +4,7 @@ import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.entity.Caregiver;
 import com.carenest.common.entity.PostShiftReport;
 import com.carenest.common.util.GeoUtil;
+import com.carenest.management.service.CaregiverViolationService;
 import com.carenest.shift.dao.ShiftDAO;
 import java.sql.SQLException;
 import java.util.HashMap;
@@ -20,6 +21,7 @@ public class CaregiverShiftService {
 
     private final ShiftDAO shiftDAO;
     private final BookingDAO bookingDAO;
+    private final CaregiverViolationService violationService = new CaregiverViolationService();
 
     public CaregiverShiftService() {
         this(new ShiftDAO(), new BookingDAO());
@@ -39,6 +41,12 @@ public class CaregiverShiftService {
         data.put("isOnline", shiftDAO.isCaregiverOnline(caregiverId));
         data.put("caregiverLoc", shiftDAO.getCaregiverLocationInfo(caregiverId));
         data.put("isBusyWithShift", shiftDAO.isCaregiverBusyWithShift(caregiverId));
+        Map<String, Object> penalty = violationService.getCaregiverPenaltyStatus(caregiverId);
+        data.put("isSuspended", Boolean.TRUE.equals(penalty.get("suspended")));
+        data.put("suspendedUntilStr", penalty.get("suspendedUntilStr"));
+        data.put("violationCount", penalty.get("violationCount"));
+        data.put("latestViolationReason", penalty.get("latestViolationReason"));
+        data.put("latestViolationTypeLabel", penalty.get("latestViolationTypeLabel"));
         data.put("openInstantJobs", shiftDAO.getOpenInstantBookingsForCaregiver(caregiverId));
         data.put("openScheduledJobs", shiftDAO.getOpenScheduledBookingsForCaregiver(caregiverId));
         data.put("shifts", shiftDAO.getShiftsByCaregiverId(caregiverId));

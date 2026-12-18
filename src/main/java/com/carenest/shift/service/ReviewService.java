@@ -90,10 +90,7 @@ public class ReviewService {
 
         Review existing = shiftDAO.getReviewByBookingId(bookingId);
         if (existing != null) {
-            existing.setRating(safeRating);
-            existing.setComment(formattedComment);
-            boolean ok = shiftDAO.updateReview(existing);
-            return ok ? "UPDATED" : "ERROR";
+            return "ALREADY_REVIEWED";
         }
 
         Review review = new Review();

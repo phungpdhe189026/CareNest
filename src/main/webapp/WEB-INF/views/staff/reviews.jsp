@@ -13,25 +13,19 @@
     <!-- Header -->
     <div>
       <h1 class="text-2xl font-extrabold text-slate-900">Quản lý &amp; Xử lý Đánh giá sau ca</h1>
-      <p class="text-sm text-slate-500">Theo dõi phản hồi đánh giá của khách hàng, trả lời CSKH và kiểm duyệt ẩn/hiện đánh giá không phù hợp.</p>
+      <p class="text-sm text-slate-500">Theo dõi phản hồi đánh giá của khách hàng và trả lời CSKH sau ca chăm sóc.</p>
     </div>
 
     <!-- Thông báo -->
     <c:if test="${param.replied == '1'}">
       <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800 flex items-center gap-2">
         <i class="fa-solid fa-reply"></i>
-        <span>Đã đăng phản hồi của nhân viên CSKH cho đánh giá.</span>
-      </div>
-    </c:if>
-    <c:if test="${param.visibility == '1'}">
-      <div data-auto-dismiss="5000" class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-medium text-amber-800 flex items-center gap-2">
-        <i class="fa-solid fa-eye-slash"></i>
-        <span>Đã cập nhật trạng thái hiển thị đánh giá.</span>
+        <span>Đã đăng phản hồi của nhân viên CSKH và gửi thông báo tới khách hàng.</span>
       </div>
     </c:if>
 
-    <!-- 4 KPI Cards -->
-    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <!-- 3 KPI Cards -->
+    <div class="grid sm:grid-cols-3 gap-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         <div class="flex items-center justify-between">
           <div class="text-xs font-semibold text-slate-500">Tổng số đánh giá</div>
@@ -61,16 +55,6 @@
         </div>
         <div class="text-2xl font-extrabold text-amber-600 mt-2">${kpis.unrepliedReviews}</div>
       </div>
-
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <div class="flex items-center justify-between">
-          <div class="text-xs font-semibold text-slate-500">Đánh giá đang ẩn</div>
-          <span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-sm">
-            <i class="fa-solid fa-eye-slash"></i>
-          </span>
-        </div>
-        <div class="text-2xl font-extrabold text-slate-700 mt-2">${kpis.hiddenReviews}</div>
-      </div>
     </div>
 
     <!-- Thanh tìm kiếm & lọc -->
@@ -88,7 +72,6 @@
           <option value="ALL" ${ratingFilter == 'ALL' ? 'selected' : ''}>Tất cả</option>
           <option value="LOW" ${ratingFilter == 'LOW' ? 'selected' : ''}>Đánh giá thấp (&le; 3 sao)</option>
           <option value="HIGH" ${ratingFilter == 'HIGH' ? 'selected' : ''}>Đánh giá tốt (&ge; 4 sao)</option>
-          <option value="HIDDEN" ${ratingFilter == 'HIDDEN' ? 'selected' : ''}>Đang bị ẩn</option>
         </select>
       </div>
 
@@ -132,11 +115,6 @@
                   </span>
                   <span class="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold">#${r.bookingCode}</span>
                   <span class="text-xs font-semibold text-brand-700"><c:out value="${r.serviceName}" /></span>
-                  <c:if test="${r.autoHidden}">
-                    <span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-xs font-bold">
-                      <i class="fa-solid fa-eye-slash mr-1"></i> Đang ẩn (<c:out value="${r.hiddenReason}" />)
-                    </span>
-                  </c:if>
                 </div>
 
                 <div class="text-sm font-bold text-slate-900">
@@ -167,18 +145,6 @@
                         class="w-full px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
                   <i class="fa-solid fa-reply mr-1"></i> ${empty r.staffReply ? 'Phản hồi khách hàng' : 'Sửa phản hồi'}
                 </button>
-
-                <form action="${pageContext.request.contextPath}/staff/reviews" method="POST">
-                  <input type="hidden" name="action" value="toggle_hide_review" />
-                  <input type="hidden" name="reviewId" value="${r.reviewId}" />
-                  <input type="hidden" name="hide" value="${r.autoHidden ? '0' : '1'}" />
-                  <input type="hidden" name="hiddenReason" value="Kiểm duyệt bởi CSKH" />
-                  <button type="submit"
-                          class="w-full px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
-                    <i class="fa-solid ${r.autoHidden ? 'fa-eye' : 'fa-eye-slash'} mr-1"></i>
-                    ${r.autoHidden ? 'Hiện lại đánh giá' : 'Ẩn đánh giá'}
-                  </button>
-                </form>
               </div>
             </div>
           </c:forEach>

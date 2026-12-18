@@ -1,10 +1,13 @@
 package com.carenest.management.controller;
 
+import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.common.entity.Caregiver;
 import com.carenest.common.entity.User;
+import com.carenest.common.util.AuthUtil;
 import com.carenest.common.util.PasswordUtil;
 import com.carenest.management.dao.CaregiverManagementDAO;
 import com.carenest.management.dao.ServiceDAO;
+import com.carenest.management.service.CaregiverViolationService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
@@ -31,11 +34,26 @@ public class ManagerCaregiverController extends HttpServlet {
 
     private final CaregiverManagementDAO caregiverDAO = new CaregiverManagementDAO();
     private final ServiceDAO serviceDAO = new ServiceDAO();
+    private final CaregiverViolationService violationService = new CaregiverViolationService();
 
     // Nhận GET /manager/caregivers -> gọi caregiverDAO.getAllCaregiversSummary() & serviceDAO.getAllActiveServices() -> forward sang accounts.jsp
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        if ("violations".equals(request.getParameter("ajax"))) {
+            if (AuthUtil.requireRole(request, response, "MANAGER") == null) {
+                return;
+            }
+            try {
+                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                response.setContentType("application/json; charset=UTF-8");
+                response.getWriter().write(violationService.getViolationsJson(caregiverId));
+                return;
+            } catch (SQLException | NumberFormatException e) {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid caregiverId");
+                return;
+            }
+        }
         if ("staff".equals(request.getParameter("tab"))) {
             request.getRequestDispatcher("/manager/staff").forward(request, response);
             return;
@@ -76,6 +94,30 @@ public class ManagerCaregiverController extends HttpServlet {
                 String normalized = "BLOCKED".equalsIgnoreCase(targetStatus) ? "BLOCKED" : "ACTIVE";
                 caregiverDAO.toggleCaregiverStatus(caregiverId, normalized);
                 response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&statusUpdated=1");
+                return;
+            }
+
+            if ("revoke_violation".equals(action)) {
+                UserSessionDTO manager = AuthUtil.requireRole(request, response, "MANAGER");
+                if (manager == null) {
+                    return;
+                }
+                int violationId = Integer.parseInt(request.getParameter("violationId"));
+                String revokeNote = request.getParameter("revokeNote");
+                boolean ok = violationService.revokeViolation(violationId, manager.getUserId(), revokeNote);
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&violationRevoked=" + (ok ? "1" : "0"));
+                return;
+            }
+
+            if ("lift_suspension".equals(action)) {
+                UserSessionDTO manager = AuthUtil.requireRole(request, response, "MANAGER");
+                if (manager == null) {
+                    return;
+                }
+                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                String note = request.getParameter("note");
+                boolean ok = violationService.liftSuspensionEarly(caregiverId, manager.getUserId(), note);
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&suspensionLifted=" + (ok ? "1" : "0"));
                 return;
             }
 
