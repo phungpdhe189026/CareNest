@@ -22,13 +22,16 @@
         <c:if test="${param.catUpdated == '1'}">showManagerToast('Cập nhật tên danh mục thành công!', 'success');</c:if>
         <c:if test="${param.catDeleted == '1'}">showManagerToast('Đã xóa danh mục!', 'success');</c:if>
         <c:if test="${param.catInUse == '1'}">showManagerToast('Không thể xóa danh mục đang có dịch vụ. Vui lòng chuyển hoặc xóa dịch vụ trước.', 'warning');</c:if>
+        <c:if test="${param.catError == 'empty'}">showManagerToast('Tên danh mục không được để trống hoặc chỉ chứa khoảng trắng.', 'error');</c:if>
+        <c:if test="${param.catError == 'duplicate'}">showManagerToast('Tên danh mục đã tồn tại. Vui lòng chọn tên khác.', 'error');</c:if>
         <c:if test="${param.success == '1'}">showManagerToast('Lưu dịch vụ thành công!', 'success');</c:if>
+        <c:if test="${param.error == 'invalid_price'}">showManagerToast('Giá dịch vụ phải lớn hơn 0 VNĐ.', 'error');</c:if>
         <c:if test="${param.deleted == '1'}">showManagerToast('Đã xóa dịch vụ thành công!', 'success');</c:if>
         <c:if test="${param.deleteError == 'in_use'}">showManagerToast('Không thể xóa dịch vụ đang có đơn đặt hoặc đã gán cho Caregiver. Bạn có thể chuyển trạng thái sang "Tạm ngưng".', 'warning');</c:if>
       });
     </script>
 
-    <c:set var="showServicesTab" value="${param.tab == 'services' or param.success == '1' or param.deleted == '1' or param.deleteError == 'in_use'}" />
+    <c:set var="showServicesTab" value="${param.tab == 'services' or param.success == '1' or param.deleted == '1' or param.deleteError == 'in_use' or param.error == 'invalid_price'}" />
 
     <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit">
       <button type="button" id="tabBtnCategories" onclick="switchCatalogTab('categories', this)"
@@ -207,7 +210,7 @@
                     </span>
                   </td>
                   <td class="px-4 py-3 font-semibold text-slate-900">${s.serviceName}</td>
-                  <td class="px-4 py-3 text-slate-600 max-w-xs truncate" title="<c:out value='${s.description}'/>">${s.description}</td>
+                  <td class="px-4 py-3 text-slate-600 max-w-[180px] truncate" title="<c:out value='${s.description}'/>">${s.description}</td>
                   <td class="px-4 py-3 font-semibold text-slate-900 text-right whitespace-nowrap">
                     <fmt:formatNumber value="${s.basePrice}" type="number" maxFractionDigits="0" /> VNĐ
                   </td>
@@ -277,22 +280,22 @@
         <input type="hidden" id="modalFormAction" name="action" value="create" />
         <input type="hidden" id="modalServiceId" name="serviceId" value="" />
         <div class="grid grid-cols-12 gap-4">
-          <div class="col-span-12 sm:col-span-4">
+          <div class="col-span-12 sm:col-span-5">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Danh mục</label>
-            <select id="modalServiceType" name="serviceType" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <select id="modalServiceType" name="serviceType" required class="w-full h-[38px] rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
               <c:forEach var="cat" items="${categories}">
                 <option value="${cat}">${cat.replace('_', ' ')}</option>
               </c:forEach>
             </select>
           </div>
-          <div class="col-span-12 sm:col-span-8">
+          <div class="col-span-12 sm:col-span-7">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Tên dịch vụ</label>
             <input id="modalServiceName" type="text" name="serviceName" required
-                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                   class="w-full h-[38px] rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div class="col-span-12 sm:col-span-4">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Giá dịch vụ (VNĐ)</label>
-            <input id="modalBasePrice" type="number" name="basePrice" min="0" step="1000" required
+            <input id="modalBasePrice" type="number" name="basePrice" min="1000" step="1000" required
                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div class="col-span-12 sm:col-span-4">
