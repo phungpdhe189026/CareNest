@@ -27,8 +27,6 @@
   const price = Math.round(Number(byId('unit').dataset.unit) * 100);
   const format = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
   const submit = byId('place');
-  const description = byId('method-text');
-  const transferText = description.textContent;
   const buttonLabel = submit.querySelector('span');
   const transferLabel = buttonLabel.textContent;
   let sending = false;
@@ -41,7 +39,11 @@
 
   function update() {
     const n = Number(qty.value);
-    const valid = /^[1-9]\d*$/.test(qty.value) && n <= Number(qty.max);
+    let error = '';
+    if (!/^[1-9]\d*$/.test(qty.value)) error = qty.dataset.invalid;
+    else if (n > Number(qty.dataset.orderLimit)) error = qty.dataset.overLimit;
+    else if (n > Number(qty.max)) error = qty.dataset.overStock;
+    const valid = showError(qty, error);
     const cash = fields.paymentMethod.value === 'COD';
     byId('minus').disabled = !valid || n <= 1;
     byId('plus').disabled = !valid || n >= Number(qty.max);
@@ -51,11 +53,10 @@
     const net = window.updateLoyalty?.(gross) ?? gross;
     byId('amount').textContent = valid ? format.format(net) : '\u2014';
     byId('currency').hidden = !valid;
-    description.textContent = valid && !net ? description.dataset.paid : cash ? description.dataset.cash : transferText;
     buttonLabel.textContent = sending ? submit.dataset.sending
       : cash || !net ? submit.dataset.cash : transferLabel;
     submit.disabled = sending || !valid || submit.dataset.ready !== 'true';
-    return showError(qty, valid ? '' : qty.dataset.range);
+    return valid;
   }
 
   function validate(field) {

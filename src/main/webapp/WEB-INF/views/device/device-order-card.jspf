@@ -39,7 +39,7 @@
     <form method="post" action="${base}${staffView ? '' : '?tab=orders'}" class="actions">
       <input type="hidden" name="csrfToken" value="${sessionScope.deviceCsrfToken}">
       <input type="hidden" name="id" value="${o.device_order_id}">
-      <c:if test="${not staffView and (pending or confirmed) and not cod and unpaid and not reported}">
+      <c:if test="${not staffView and o.canPayOnline}">
         <a class="primary" href="${base}?pay=${o.device_order_id}">Tiếp tục thanh toán</a>
       </c:if>
       <c:if test="${staffView}">

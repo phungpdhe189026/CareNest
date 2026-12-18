@@ -13,6 +13,7 @@ import java.util.Map;
 
 /** Validates device input and permissions; pricing and inventory are authoritative in the DAO. */
 public class DeviceOrderService {
+    public static final int MAX_ORDER_QUANTITY = 10;
     public static final int MAX_IMPORT_QUANTITY = 1000;
     private final DeviceOrderDAO dao = new DeviceOrderDAO();
 
@@ -43,7 +44,10 @@ public class DeviceOrderService {
 
     public List<Map<String, Object>> getOrders(UserSessionDTO user) throws SQLException {
         require(isStaff(user) || isCustomer(user));
-        return dao.getOrders(isStaff(user) ? null : user.getUserId());
+        if (isStaff(user)) return dao.getOrders(null);
+        var orders = dao.getOrders(user.getUserId());
+        orders.forEach(order -> order.put("canPayOnline", canPayOnline(order)));
+        return orders;
     }
 
     public Map<String, Object> getCustomerOrder(UserSessionDTO user, int id) throws SQLException {
@@ -87,8 +91,8 @@ public class DeviceOrderService {
         }
     }
 
-    public int createOrder(UserSessionDTO user, Map<String, String> fields, String code,
-                           Map<String, Object> quote, LoyaltyService.Choice choice) throws SQLException {
+    public DeviceOrderDAO.OrderCreation createOrder(UserSessionDTO user, Map<String, String> fields, String code,
+                                                     Map<String, Object> quote, LoyaltyService.Choice choice) throws SQLException {
         require(isCustomer(user));
         Map<String, String> errors = new LinkedHashMap<>();
         String name = field(fields, errors, "receiverName", "Họ tên", 100);
@@ -105,6 +109,9 @@ public class DeviceOrderService {
             String raw = fields.get("quantity").strip();
             if (!raw.matches("[1-9][0-9]*")) throw new NumberFormatException();
             quantity = Integer.parseInt(raw);
+            if (quantity > MAX_ORDER_QUANTITY) {
+                errors.put("quantity", "Mỗi đơn hàng chỉ được mua tối đa " + MAX_ORDER_QUANTITY + " thiết bị.");
+            }
         } catch (NumberFormatException ex) {
             errors.put("quantity", "Số lượng phải là số nguyên dương.");
         }
@@ -115,7 +122,7 @@ public class DeviceOrderService {
         if (!errors.isEmpty()) throw new InvalidOrder(errors);
         if (quote == null) throw new IllegalStateException("Phiên đặt hàng đã hết hạn. Vui lòng kiểm tra lại đơn.");
         if (quantity > ((Number) quote.get("stock")).longValue()) {
-            throw new InvalidOrder(Map.of("quantity", "Số lượng vượt quá tồn kho hiện có."));
+            throw new InvalidOrder(Map.of("quantity", "Số lượng thiết bị vượt quá tồn kho hiện có."));
         }
         return dao.createOrder(user.getUserId(), code, quote, quantity, name, phone, address, note, method, choice);
     }

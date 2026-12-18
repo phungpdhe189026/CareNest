@@ -148,8 +148,11 @@ public class DeviceOrderDAO {
         }
     }
 
-    public int createOrder(int customerId, String code, Map<String, Object> quote, int quantity,
-                           String receiver, String phone, String address, String note, String method, LoyaltyService.Choice choice) throws SQLException {
+    public record OrderCreation(int orderId, boolean created) {}
+
+    public OrderCreation createOrder(int customerId, String code, Map<String, Object> quote, int quantity,
+                                     String receiver, String phone, String address, String note,
+                                     String method, LoyaltyService.Choice choice) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
             c.setAutoCommit(false);
             try {
@@ -160,7 +163,7 @@ public class DeviceOrderDAO {
                         code, customerId);
                 if (existing != null) {
                     c.rollback();
-                    return (int) existing.get("device_order_id");
+                    return new OrderCreation((int) existing.get("device_order_id"), false);
                 }
                 var stock = rows(c, "SELECT device_id, device_name, model, sale_price FROM Devices "
                         + "WHERE status = 'AVAILABLE' AND device_name = ? AND model = ? AND sale_price = ? "
@@ -188,7 +191,7 @@ public class DeviceOrderDAO {
                 LoyaltyService.checkout(c, DEVICE, id, choice, true);
                 reserve(c, id, stock);
                 c.commit();
-                return id;
+                return new OrderCreation(id, true);
             } catch (SQLException | RuntimeException ex) {
                 c.rollback();
                 throw ex;
@@ -287,7 +290,16 @@ public class DeviceOrderDAO {
                 switch (action) {
                     case "report_transfer" -> {
                         require(!staff && bank && unpaid && !reported && (pending || confirmed));
-                        update(c, "UPDATE DeviceOrders SET transfer_reported_at = NOW() WHERE device_order_id = ?", id);
+                        // Check the deadline at write time, even if the form was opened before expiry.
+                        try (PreparedStatement ps = c.prepareStatement(
+                                "UPDATE DeviceOrders SET transfer_reported_at = NOW() WHERE device_order_id = ? "
+                                + "AND (payment_deadline_at IS NULL OR payment_deadline_at > NOW())")) {
+                            ps.setInt(1, id);
+                            if (ps.executeUpdate() == 0) {
+                                throw new IllegalStateException("Đơn hàng đã hết hạn thanh toán. "
+                                        + "Nếu đã chuyển khoản, vui lòng liên hệ nhân viên để đối soát.");
+                            }
+                        }
                     }
                     case "unmatched_transfer" -> {
                         require(staff && confirmed && bank && unpaid && reported);

@@ -27,14 +27,18 @@
       </div>
     </div>
     <c:if test="${available}">
+      <c:set var="quantityLimit" value="${product.stock lt maxOrderQuantity ? product.stock : maxOrderQuantity}"/>
       <div class="row pricing">
         <div><strong class="price" id="unit" data-unit="${product.sale_price}"><fmt:formatNumber value="${product.sale_price}"/> ₫</strong> / chiếc</div>
         <div>
           <label for="quantity">Số lượng</label>
           <div class="stepper">
             <button type="button" id="minus" aria-label="Giảm số lượng" disabled>−</button>
-            <input id="quantity" name="quantity" inputmode="numeric" type="number" min="1" max="${product.stock}" step="1" required
-                   data-range="Chọn số nguyên từ 1 đến ${product.stock}."
+            <input id="quantity" name="quantity" inputmode="numeric" type="number" min="1" max="${quantityLimit}" step="1" required
+                   data-order-limit="${maxOrderQuantity}"
+                   data-invalid="Số lượng phải là số nguyên dương."
+                   data-over-limit="Mỗi đơn hàng chỉ được mua tối đa ${maxOrderQuantity} thiết bị."
+                   data-over-stock="Số lượng thiết bị vượt quá tồn kho hiện có."
                    aria-describedby="quantityError" value="<c:out value="${retry ? param.quantity : 1}"/>">
             <button type="button" id="plus" aria-label="Tăng số lượng">+</button>
           </div>
@@ -81,8 +85,6 @@
         <label><input type="radio" name="paymentMethod" value="BANK_TRANSFER" ${cash ? '' : 'checked'}> Online qua VNPAY</label>
         <label><input type="radio" name="paymentMethod" value="COD" ${cash ? 'checked' : ''}> Tiền mặt</label>
       </div>
-      <p id="method-text" data-paid="Đã đủ điểm thanh toán toàn bộ đơn."
-         data-cash="Người nhận trả tiền mặt cho nhân viên giao hàng khi nhận thiết bị.">Bạn sẽ được chuyển đến VNPAY để thanh toán online sau khi đặt hàng. Hạn thanh toán 15 phút.</p>
       <small class="error" id="paymentMethodError" role="alert"><c:out value="${errors.paymentMethod}"/></small>
       <%@ include file="/WEB-INF/views/common/loyalty-checkout.jspf" %>
       <div class="row total" aria-live="polite">
