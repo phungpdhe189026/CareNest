@@ -97,11 +97,13 @@
                    placeholder="email@gmail.com"
                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-brand-600" />
           </div>
-          <label class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
-            <input type="checkbox" name="easyMode" ${(requestScope.prefillEasyMode != null ? requestScope.prefillEasyMode : sessionScope.currentUser.easyMode) ? 'checked' : ''}
-                   class="w-5 h-5 accent-brand-600 rounded" />
-            <span class="text-sm font-medium text-slate-700">Bật giao diện Chữ lớn dễ đọc</span>
-          </label>
+          <c:if test="${sessionScope.currentUser.easyModeAllowed}">
+            <label class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <input type="checkbox" name="easyMode" ${(requestScope.prefillEasyMode != null ? requestScope.prefillEasyMode : sessionScope.currentUser.easyMode) ? 'checked' : ''}
+                     class="w-5 h-5 accent-brand-600 rounded" />
+              <span class="text-sm font-medium text-slate-700">Bật giao diện Chữ lớn dễ đọc</span>
+            </label>
+          </c:if>
           <div class="pt-2 mt-auto">
             <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition shadow-xs">
               Lưu thay đổi

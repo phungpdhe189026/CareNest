@@ -28,10 +28,17 @@ public class EasyModeController extends HttpServlet {
             response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
+        if (!user.isEasyModeAllowed()) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
 
         boolean nextEasyMode = !user.isEasyMode();
         try {
-            authService.updateEasyMode(user.getUserId(), nextEasyMode);
+            if (!authService.updateEasyMode(user.getUserId(), nextEasyMode)) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
             user.setEasyMode(nextEasyMode);
             session.setAttribute("currentUser", user);
             session.setAttribute("easyMode", nextEasyMode);
