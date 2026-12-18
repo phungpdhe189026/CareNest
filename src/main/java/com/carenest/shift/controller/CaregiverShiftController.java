@@ -38,7 +38,11 @@ public class CaregiverShiftController extends HttpServlet {
                         || "1".equals(request.getParameter("online"));
                 Double lat = GeoUtil.parseCoordinate(request.getParameter("lat"));
                 Double lng = GeoUtil.parseCoordinate(request.getParameter("lng"));
-                shiftService.setCaregiverOnline(user.getUserId(), online, lat, lng);
+                boolean updated = shiftService.setCaregiverOnline(user.getUserId(), online, lat, lng);
+                if (online && !updated) {
+                    response.sendRedirect(baseRedirect + "?onlineError=suspended");
+                    return;
+                }
                 String gpsFlag = (online && GeoUtil.isValidCoordinates(lat, lng)) ? "&gpsUpdated=1" : "";
                 response.sendRedirect(baseRedirect + "?online=" + (online ? "1" : "0") + gpsFlag);
                 return;
@@ -74,13 +78,8 @@ public class CaregiverShiftController extends HttpServlet {
                 ReportSubmitResult res = shiftService.submitPostShiftReport(
                         bookingId,
                         user.getUserId(),
-                        request.getParameter("systolicBp"),
-                        request.getParameter("diastolicBp"),
-                        request.getParameter("heartRate"),
-                        request.getParameter("temperature"),
                         request.getParameter("minorIncidents"),
-                        request.getParameter("healthSummary"),
-                        "true".equals(request.getParameter("hasAbnormalTrend")));
+                        request.getParameter("healthSummary"));
                 if (res.ok()) {
                     response.sendRedirect(baseRedirect + "?reported=1&nextStatus=" + res.nextStatus());
                 } else {

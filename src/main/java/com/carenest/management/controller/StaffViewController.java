@@ -101,10 +101,17 @@ public class StaffViewController extends HttpServlet {
                 return;
             }
             String reply = request.getParameter("staffReply");
+            boolean recordViolation = "RECORD".equalsIgnoreCase(request.getParameter("penaltyDecision"));
+            String violationType = request.getParameter("violationType");
+            String actionTaken = request.getParameter("actionTaken");
+            String suspendDays = request.getParameter("suspendDays");
+            String violationReason = request.getParameter("violationReason");
             try {
-                boolean ok = incidentService.resolveShiftIncidentTicket(ticketId, staff.getUserId(), reply);
+                boolean ok = incidentService.resolveShiftIncidentTicketWithPenalty(
+                        ticketId, staff.getUserId(), reply,
+                        recordViolation, violationType, actionTaken, suspendDays, violationReason);
                 response.sendRedirect(request.getContextPath() + "/staff/incidents?tab=tickets&"
-                        + (ok ? "ticketResolved=1" : "error=invalid_id"));
+                        + (ok ? (recordViolation ? "ticketResolved=1&violationRecorded=1" : "ticketResolved=1") : "error=invalid_id"));
                 return;
             } catch (SQLException e) {
                 throw new ServletException("Failed to resolve customer incident ticket", e);

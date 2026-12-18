@@ -9,7 +9,10 @@ INSERT IGNORE INTO SystemRules (rule_key, rule_value, description) VALUES
 ('DEFAULT_LATE_CANCEL_FEE_PCT', '20', 'Phí hủy muộn mặc định (%)'),
 ('MAX_LATE_CANCEL_LOCK', '3', 'Số lần hủy muộn tối đa trước khi khóa thanh toán sau'),
 ('CAREGIVER_SEARCH_RADIUS_KM', '15', 'Bán kính tìm kiếm Caregiver phù hợp (km)'),
-('PAY_LATER_DEADLINE_HOURS', '2', 'Hạn thanh toán sau khi hoàn thành ca (giờ)');
+('PAY_LATER_DEADLINE_HOURS', '2', 'Hạn thanh toán sau khi hoàn thành ca (giờ)'),
+('CAREGIVER_SUSPEND_THRESHOLD', '2', 'Số lần vi phạm của điều dưỡng dẫn tới tạm đình chỉ nhận đơn'),
+('CAREGIVER_SUSPEND_DAYS', '7', 'Số ngày tạm đình chỉ nhận đơn khi chạm ngưỡng vi phạm'),
+('CAREGIVER_BLOCK_THRESHOLD', '3', 'Số lần vi phạm của điều dưỡng dẫn tới khóa tài khoản vĩnh viễn');
 
 -- 2. Users (MANAGER, STAFF, FAMILY, ELDERLY, CAREGIVER, ADMIN)
 INSERT IGNORE INTO Users (phone, email, password_hash, full_name, role, status, easy_mode) VALUES
@@ -33,7 +36,7 @@ INSERT IGNORE INTO Users (phone, email, password_hash, full_name, role, status, 
 ('0901000025', 'elderly4@antamcare.vn',   'pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Bà Ngô Thị Lan',         'ELDERLY',   'ACTIVE',  TRUE),
 ('0901000026', 'elderly5@antamcare.vn',   'pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Ông Đỗ Văn Hùng',        'ELDERLY',   'ACTIVE',  TRUE),
 
--- Caregivers (12 tài khoản: 8 Online, 2 Offline, 2 Blocked)
+-- Caregivers (15 tài khoản: 11 Online (gồm 3 Caregiver mới chưa có đơn hoạt động), 2 Offline, 2 Blocked)
 ('0901000003', 'caregiver1@antamcare.vn', 'pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Nguyễn Thị Mai',         'CAREGIVER', 'ACTIVE',  FALSE),
 ('0901000006', 'caregiver2@antamcare.vn', 'pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Trần Văn Hùng',          'CAREGIVER', 'ACTIVE',  FALSE),
 ('0901000007', 'caregiver3@antamcare.vn', 'pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Lê Thị Hương',           'CAREGIVER', 'ACTIVE',  FALSE),
@@ -45,7 +48,10 @@ INSERT IGNORE INTO Users (phone, email, password_hash, full_name, role, status, 
 ('0901000033', 'caregiver10@antamcare.vn','pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Trịnh Văn Phong',        'CAREGIVER', 'ACTIVE',  FALSE),
 ('0901000034', 'caregiver11@antamcare.vn','pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Lý Thị Hằng',            'CAREGIVER', 'ACTIVE',  FALSE),
 ('0901000016', 'caregiver8@antamcare.vn', 'pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Hoàng Văn Đức',          'CAREGIVER', 'BLOCKED', FALSE),
-('0901000035', 'caregiver12@antamcare.vn','pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Ngô Văn Kiên',           'CAREGIVER', 'BLOCKED', FALSE);
+('0901000035', 'caregiver12@antamcare.vn','pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Ngô Văn Kiên',           'CAREGIVER', 'BLOCKED', FALSE),
+('0901000036', 'caregiver13@antamcare.vn','pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Phạm Thị Minh Châu',     'CAREGIVER', 'ACTIVE',  FALSE),
+('0901000037', 'caregiver14@antamcare.vn','pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Đặng Quang Hải',         'CAREGIVER', 'ACTIVE',  FALSE),
+('0901000038', 'caregiver15@antamcare.vn','pbkdf2$65536$CBnvDfnY2E9bolW+VtynPQ==$kWWK1miZgxsu4Aymyt/SKxL7+cpsNumJwuOb4c3ssMw=', 'Vũ Thị Thu Thảo',        'CAREGIVER', 'ACTIVE',  FALSE);
 
 -- Admin mẫu chỉ dùng khi phát triển. Giữ nguyên Admin đã tạo riêng nếu có.
 INSERT IGNORE INTO Users (phone, email, password_hash, full_name, role, status, easy_mode)
@@ -171,6 +177,19 @@ INSERT IGNORE INTO Caregivers (caregiver_id, gender, age, bio, experience_years,
 SELECT user_id, 'MALE', 32, 'Nhân viên chăm sóc tại nhà (tài khoản bị khóa do vi phạm quy định).', 3, 'CCHN-CS-2026-012', '2028-03-15', 'COLLABORATOR_CONTRACT', 'Quận Bắc Từ Liêm, TP. Hà Nội', 21.0695000, 105.7630000, 0, 3.80, 5
 FROM Users WHERE phone = '0901000035';
 
+-- Online sẵn sàng nhận đơn ngay (chưa có đơn hoạt động nào)
+INSERT IGNORE INTO Caregivers (caregiver_id, gender, age, bio, experience_years, license_number, license_expiry_date, contract_type, base_address, base_lat, base_lng, is_available, rating_avg, total_reviews)
+SELECT user_id, 'FEMALE', 29, 'Điều dưỡng viên đa khoa, tận tâm hỗ trợ chăm sóc tại nhà và đồng hành khám bệnh.', 5, 'CCHN-DD-2026-013', '2030-06-30', 'LABOR_CONTRACT', 'Quận Cầu Giấy, TP. Hà Nội', 21.0155000, 105.7995000, 1, 4.90, 12
+FROM Users WHERE phone = '0901000036';
+
+INSERT IGNORE INTO Caregivers (caregiver_id, gender, age, bio, experience_years, license_number, license_expiry_date, contract_type, base_address, base_lat, base_lng, is_available, rating_avg, total_reviews)
+SELECT user_id, 'MALE', 34, 'Kỹ thuật viên phục hồi chức năng & chăm sóc sau phẫu thuật, sẵn sàng nhận ca ngay.', 6, 'CCHN-PH-2026-014', '2030-09-15', 'LABOR_CONTRACT', 'Quận Đống Đa, TP. Hà Nội', 21.0180000, 105.8290000, 1, 4.85, 8
+FROM Users WHERE phone = '0901000037';
+
+INSERT IGNORE INTO Caregivers (caregiver_id, gender, age, bio, experience_years, license_number, license_expiry_date, contract_type, base_address, base_lat, base_lng, is_available, rating_avg, total_reviews)
+SELECT user_id, 'FEMALE', 26, 'Chuyên viên chăm sóc mới gia nhập, hỗ trợ sinh hoạt tại nhà và trông nom ca đêm.', 2, 'CCHN-CS-2026-015', '2031-01-20', 'COLLABORATOR_CONTRACT', 'Quận Hai Bà Trưng, TP. Hà Nội', 21.0075000, 105.8520000, 1, 0.00, 0
+FROM Users WHERE phone = '0901000038';
+
 -- 4b. CaregiverCertificates (Chứng chỉ hành nghề)
 INSERT IGNORE INTO CaregiverCertificates (caregiver_id, file_url, expiry_date)
 SELECT user_id, 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf', '2030-12-31'
@@ -208,7 +227,17 @@ WHERE u.phone IN ('0901000008', '0901000033');
 INSERT IGNORE INTO CaregiverServices (caregiver_id, service_id)
 SELECT u.user_id, s.service_id FROM Users u
 JOIN Services s ON s.service_type IN ('Chăm sóc tại nhà', 'Trông nom ca đêm')
-WHERE u.phone IN ('0901000032', '0901000035');
+WHERE u.phone IN ('0901000032', '0901000035', '0901000038');
+
+INSERT IGNORE INTO CaregiverServices (caregiver_id, service_id)
+SELECT u.user_id, s.service_id FROM Users u
+JOIN Services s ON s.service_type IN ('Chăm sóc tại nhà', 'Đồng hành khám bệnh', 'Phục hồi chức năng')
+WHERE u.phone = '0901000036';
+
+INSERT IGNORE INTO CaregiverServices (caregiver_id, service_id)
+SELECT u.user_id, s.service_id FROM Users u
+JOIN Services s ON s.service_type IN ('Chăm sóc sau phẫu thuật', 'Phục hồi chức năng', 'Đồng hành khám bệnh')
+WHERE u.phone = '0901000037';
 
 -- 6. CareRecipients (Địa chỉ thực tế tại các quận Hà Nội)
 INSERT IGNORE INTO CareRecipients (elderly_user_id, guardian_user_id, is_dependent, link_status, full_name, dob, gender, chronic_conditions, allergies, address, lat, lng, home_phone)
@@ -472,3 +501,44 @@ SELECT 'CN-CANC-004', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.serv
        cr.address, cr.lat, cr.lng, s.base_price, 'PAY_LATER', 'UNPAID', 'CANCELLED'
 FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Đồng hành đi khám bệnh'
 WHERE u.phone = '0901000023' LIMIT 1;
+
+-- 9. Lịch sử vi phạm mẫu của Caregiver (CaregiverViolations)
+INSERT INTO CaregiverViolations (caregiver_id, booking_id, ticket_id, violation_type, action_taken, suspend_until, reason, handled_by_user_id, status, created_at)
+SELECT cg.user_id, b.booking_id, NULL, 'NO_SHOW', 'WARNING', NULL,
+       'Bỏ ca đột xuất không báo trước khi khách đã thanh toán.',
+       stf.user_id, 'ACTIVE', DATE_SUB(NOW(), INTERVAL 2 DAY)
+FROM Users cg
+JOIN Users stf ON stf.phone = '0901000002'
+LEFT JOIN Bookings b ON b.booking_code = 'CN-CANC-003'
+WHERE cg.phone = '0901000008'
+  AND NOT EXISTS (SELECT 1 FROM CaregiverViolations v WHERE v.caregiver_id = cg.user_id AND v.violation_type = 'NO_SHOW');
+
+UPDATE Caregivers c
+JOIN Users u ON u.user_id = c.caregiver_id
+SET c.violation_count = (SELECT COUNT(*) FROM CaregiverViolations v WHERE v.caregiver_id = c.caregiver_id AND v.status = 'ACTIVE')
+WHERE u.phone = '0901000008';
+
+INSERT INTO CaregiverViolations (caregiver_id, booking_id, ticket_id, violation_type, action_taken, suspend_until, reason, handled_by_user_id, status, created_at)
+SELECT cg.user_id, NULL, NULL, 'LATE_CANCEL', 'WARNING', NULL,
+       'Hủy ca sát giờ trước ca dưới 12 giờ.',
+       stf.user_id, 'ACTIVE', DATE_SUB(NOW(), INTERVAL 4 DAY)
+FROM Users cg
+JOIN Users stf ON stf.phone = '0901000002'
+WHERE cg.phone = '0901000031'
+  AND NOT EXISTS (SELECT 1 FROM CaregiverViolations v WHERE v.caregiver_id = cg.user_id AND v.violation_type = 'LATE_CANCEL');
+
+INSERT INTO CaregiverViolations (caregiver_id, booking_id, ticket_id, violation_type, action_taken, suspend_until, reason, handled_by_user_id, status, created_at)
+SELECT cg.user_id, NULL, NULL, 'FAKE_EVV', 'TEMP_SUSPEND', DATE_ADD(NOW(), INTERVAL 7 DAY),
+       'Xác minh khách hàng phản ánh Check-in ngoài vị trí thực tế — tạm đình chỉ nhận ca 7 ngày.',
+       stf.user_id, 'ACTIVE', DATE_SUB(NOW(), INTERVAL 1 DAY)
+FROM Users cg
+JOIN Users stf ON stf.phone = '0901000002'
+WHERE cg.phone = '0901000031'
+  AND NOT EXISTS (SELECT 1 FROM CaregiverViolations v WHERE v.caregiver_id = cg.user_id AND v.violation_type = 'FAKE_EVV');
+
+UPDATE Caregivers c
+JOIN Users u ON u.user_id = c.caregiver_id
+SET c.violation_count = (SELECT COUNT(*) FROM CaregiverViolations v WHERE v.caregiver_id = c.caregiver_id AND v.status = 'ACTIVE'),
+    c.suspended_until = DATE_ADD(NOW(), INTERVAL 7 DAY),
+    c.is_online = 0
+WHERE u.phone = '0901000031';

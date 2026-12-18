@@ -53,12 +53,6 @@ public class StaffReviewTicketController extends HttpServlet {
                 String reply = request.getParameter("staffReply");
                 boolean ok = service.replyReview(reviewId, user.getUserId(), reply);
                 response.sendRedirect(baseRedirect + "?replied=" + (ok ? "1" : "0"));
-            } else if ("toggle_hide_review".equals(action)) {
-                int reviewId = Integer.parseInt(request.getParameter("reviewId"));
-                boolean hide = "1".equals(request.getParameter("hide")) || "true".equalsIgnoreCase(request.getParameter("hide"));
-                String reason = request.getParameter("hiddenReason");
-                boolean ok = service.toggleReviewVisibility(reviewId, hide, reason);
-                response.sendRedirect(baseRedirect + "?visibility=" + (ok ? "1" : "0"));
             } else {
                 response.sendRedirect(baseRedirect);
             }

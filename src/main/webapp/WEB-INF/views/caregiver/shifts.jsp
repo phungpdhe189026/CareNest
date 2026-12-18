@@ -14,6 +14,31 @@
     <!-- Tab 1: Ca được phân công -->
     <div id="tab-assigned" class="shift-panel space-y-6">
     <div id="assignedOnlySection" class="space-y-6">
+    <c:if test="${isSuspended}">
+      <div class="rounded-3xl bg-rose-50 border-2 border-rose-300 p-5 shadow-sm flex flex-col sm:flex-row sm:items-start gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-ban text-lg"></i>
+        </div>
+        <div class="space-y-1 text-sm text-rose-900">
+          <div class="font-extrabold text-base">
+            Tài khoản đang bị tạm đình chỉ nhận ca mới đến <span class="underline"><c:out value="${suspendedUntilStr}" /></span>
+          </div>
+          <p class="text-xs text-rose-800">
+            Số lần vi phạm hiệu lực hiện tại: <strong>${violationCount} lần</strong>
+            <c:if test="${not empty latestViolationTypeLabel}"> &bull; Vi phạm gần nhất: <strong><c:out value="${latestViolationTypeLabel}" /></strong></c:if>
+          </p>
+          <c:if test="${not empty latestViolationReason}">
+            <p class="text-xs text-rose-800">
+              <strong>Lý do:</strong> <c:out value="${latestViolationReason}" />
+            </p>
+          </c:if>
+          <p class="text-xs text-rose-700 pt-0.5">
+            Trong thời gian đình chỉ, bạn không thể bật Online hoặc nhận đơn mới trên chợ đơn. Bạn vẫn có thể xem lại ca cũ và hoàn tất báo cáo tồn đọng.
+          </p>
+        </div>
+      </div>
+    </c:if>
+
     <!-- Header & Online/Offline Be-style Toggle -->
     <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
@@ -34,6 +59,11 @@
             <i class="fa-solid fa-person-running"></i> Bạn đang trong ca chưa Check-out — tạm ngưng quét đơn Đặt ngay mới
           </div>
         </c:if>
+        <c:if test="${!isSuspended && violationCount > 0}">
+          <div class="mt-2 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+            <i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo: Bạn hiện có ${violationCount} lần vi phạm đang hiệu lực
+          </div>
+        </c:if>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -51,22 +81,32 @@
           </form>
         </c:if>
 
-        <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST"
-              onsubmit="return submitWithBrowserGps(event, this, ${!isOnline})"
-              class="flex items-center gap-3 shrink-0">
-          <input type="hidden" name="action" value="toggle_online" />
-          <input type="hidden" name="online" value="${!isOnline}" />
-          <input type="hidden" name="lat" value="" />
-          <input type="hidden" name="lng" value="" />
-          <span class="px-3.5 py-2 rounded-full text-xs font-extrabold ${isOnline ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
-            <i class="fa-solid fa-circle text-[10px] mr-1 ${isOnline ? 'text-emerald-600' : 'text-slate-500'}"></i>
-            ${isOnline ? 'Đang Online' : 'Đang Offline'}
-          </span>
-          <button type="submit"
-                  class="px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm transition ${isOnline ? 'bg-slate-700 hover:bg-slate-800' : 'bg-emerald-600 hover:bg-emerald-700'}">
-            <i class="fa-solid fa-power-off mr-1.5"></i> ${isOnline ? 'Tắt nhận đơn' : 'Bật Online ngay'}
-          </button>
-        </form>
+        <c:choose>
+          <c:when test="${isSuspended}">
+            <span class="px-4 py-2.5 rounded-xl bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold inline-flex items-center gap-1.5"
+                  title="Tài khoản đang bị tạm đình chỉ nhận ca mới đến ${suspendedUntilStr}">
+              <i class="fa-solid fa-lock"></i> Đã khóa bật Online (Đình chỉ)
+            </span>
+          </c:when>
+          <c:otherwise>
+            <form action="${pageContext.request.contextPath}/caregiver/shift" method="POST"
+                  onsubmit="return submitWithBrowserGps(event, this, ${!isOnline})"
+                  class="flex items-center gap-3 shrink-0">
+              <input type="hidden" name="action" value="toggle_online" />
+              <input type="hidden" name="online" value="${!isOnline}" />
+              <input type="hidden" name="lat" value="" />
+              <input type="hidden" name="lng" value="" />
+              <span class="px-3.5 py-2 rounded-full text-xs font-extrabold ${isOnline ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
+                <i class="fa-solid fa-circle text-[10px] mr-1 ${isOnline ? 'text-emerald-600' : 'text-slate-500'}"></i>
+                ${isOnline ? 'Đang Online' : 'Đang Offline'}
+              </span>
+              <button type="submit"
+                      class="px-5 py-2.5 rounded-xl text-white text-sm font-bold shadow-sm transition ${isOnline ? 'bg-slate-700 hover:bg-slate-800' : 'bg-emerald-600 hover:bg-emerald-700'}">
+                <i class="fa-solid fa-power-off mr-1.5"></i> ${isOnline ? 'Tắt nhận đơn' : 'Bật Online ngay'}
+              </button>
+            </form>
+          </c:otherwise>
+        </c:choose>
       </div>
     </div>
 
@@ -87,10 +127,16 @@
         <i class="fa-solid fa-circle-check mr-2"></i>Nhận đơn thành công! Vui lòng chủ động sắp xếp thời gian để Check-in đúng giờ.
       </div>
     </c:if>
+    <c:if test="${param.onlineError == 'suspended'}">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
+        <i class="fa-solid fa-ban mr-2"></i>Không thể bật Online vì tài khoản đang trong thời gian tạm đình chỉ nhận ca mới!
+      </div>
+    </c:if>
     <c:if test="${not empty param.acceptError || param.claimError == 'conflict'}">
       <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
         <i class="fa-solid fa-triangle-exclamation mr-2"></i>
         <c:choose>
+          <c:when test="${param.acceptError == 'suspended'}">Bạn đang bị tạm đình chỉ nhận ca mới đến ${suspendedUntilStr}, không thể nhận đơn lúc này.</c:when>
           <c:when test="${param.acceptError == 'already_taken'}">Không thể nhận đơn vì đã có điều dưỡng khác nhận lịch này trước đó.</c:when>
           <c:when test="${param.acceptError == 'expired'}">Không thể nhận đơn vì yêu cầu Đặt ngay đã hết thời gian chờ.</c:when>
           <c:when test="${param.acceptError == 'offline'}">Bạn đang ở trạng thái Offline. Hãy bật Online để nhận đơn Đặt ngay.</c:when>
@@ -137,10 +183,7 @@
     <c:if test="${param.reported == '1'}">
       <div class="rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3 text-sm font-medium text-brand-800">
         <i class="fa-solid fa-file-medical mr-2"></i>Đã nộp Báo cáo sau ca!
-        <c:choose>
-          <c:when test="${param.nextStatus == 'PENDING_FINAL_PAYMENT'}">Khách hàng đã có thể xem báo cáo ngay; với đơn trả sau, vui lòng chờ hoàn tất thanh toán để mở khóa nút Check-out.</c:when>
-          <c:otherwise>Khách đã thanh toán — bạn có thể bấm Check-out để kết thúc ca và nhận đơn mới!</c:otherwise>
-        </c:choose>
+        Khách hàng có thể xem báo cáo ngay. Nút Check-out sẽ mở sau khi đơn được thanh toán.
       </div>
     </c:if>
     <c:if test="${param.reported == '0'}">
@@ -279,6 +322,9 @@
                       <c:when test="${s.bookingStatus == 'COMPLETED'}">
                         <span class="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold">Đã Check-out hoàn tất</span>
                       </c:when>
+                      <c:when test="${s.bookingStatus == 'RELEASED'}">
+                        <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">Đã nhả ca</span>
+                      </c:when>
                       <c:when test="${s.bookingStatus == 'CANCELLED'}">
                         <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">Đã hủy</span>
                       </c:when>
@@ -356,8 +402,10 @@
                   </c:if>
 
                   <c:if test="${not empty s.cancelReason}">
-                    <div class="rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs text-rose-700">
-                      <i class="fa-solid fa-circle-info mr-1"></i> <strong>Lý do hủy:</strong> <c:out value="${s.cancelReason}" />
+                    <div class="rounded-2xl ${s.bookingStatus == 'RELEASED' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-rose-50 border-rose-200 text-rose-700'} border px-3.5 py-2 text-xs">
+                      <i class="fa-solid fa-circle-info mr-1"></i>
+                      <strong>${s.bookingStatus == 'RELEASED' ? 'Lý do nhả ca:' : 'Lý do hủy:'}</strong>
+                      <c:out value="${s.cancelReason}" />
                     </div>
                   </c:if>
 
@@ -414,7 +462,7 @@
                       </button>
                     </c:when>
 
-                    <c:when test="${s.bookingStatus == 'IN_PROGRESS' || (s.bookingStatus == 'WAIT_REPORT' && !s.hasReport)}">
+                    <c:when test="${s.bookingStatus == 'IN_PROGRESS' || ((s.bookingStatus == 'WAIT_REPORT' || s.bookingStatus == 'PENDING_FINAL_PAYMENT') && !s.hasReport)}">
                       <button type="button"
                               class="open-report-modal w-full px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2"
                               data-booking-id="${s.bookingId}"
@@ -424,7 +472,7 @@
                       </button>
                     </c:when>
 
-                    <c:when test="${s.bookingStatus == 'PENDING_FINAL_PAYMENT'}">
+                    <c:when test="${s.bookingStatus == 'PENDING_FINAL_PAYMENT' && s.hasReport}">
                       <div class="rounded-xl bg-orange-50 border border-orange-200 px-3 py-2 text-xs text-orange-800 font-semibold text-center">
                         <i class="fa-solid fa-hourglass-half mr-1"></i> Chờ khách thanh toán xong mới mở Check-out
                       </div>
@@ -528,29 +576,6 @@
           <div id="reportServiceName" class="font-bold text-slate-900"></div>
         </div>
 
-        <div class="grid sm:grid-cols-4 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Huyết áp tâm thu</label>
-            <input type="number" min="40" max="300" name="systolicBp" placeholder="120"
-                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Huyết áp tâm trương</label>
-            <input type="number" min="20" max="200" name="diastolicBp" placeholder="80"
-                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Nhịp tim (bpm)</label>
-            <input type="number" min="20" max="250" name="heartRate" placeholder="75"
-                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Nhiệt độ (°C)</label>
-            <input type="number" step="0.1" min="30" max="45" name="temperature" placeholder="36.6"
-                   class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-        </div>
-
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Sự cố nhỏ (nếu có)</label>
           <textarea name="minorIncidents" maxlength="500" rows="2"
@@ -564,11 +589,6 @@
                     class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                     placeholder="Nhập tình trạng sức khỏe, các chăm sóc đã thực hiện và lưu ý bàn giao cho người nhà"></textarea>
         </div>
-
-        <label class="inline-flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" name="hasAbnormalTrend" value="true" class="rounded border-slate-300 text-rose-600" />
-          Có dấu hiệu bất thường cần lưu ý
-        </label>
 
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeReportModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold">
@@ -626,7 +646,7 @@
         assignedPanel.classList.remove('hidden');
         document.querySelectorAll('.shift-card').forEach(card => {
           const s = card.dataset.status;
-          const isHist = (s === 'COMPLETED' || s === 'CANCELLED');
+          const isHist = (s === 'COMPLETED' || s === 'CANCELLED' || s === 'RELEASED');
           card.style.display = (tab === 'history' ? isHist : !isHist) ? '' : 'none';
         });
       }

@@ -45,9 +45,26 @@
     <c:forEach var="cg" items="${caregivers}">
       <tr class="hover:bg-slate-50/70 transition">
         <td class="px-5 py-4 align-top">
-          <div class="font-bold text-slate-900"><c:out value="${cg.fullName}" /></div>
+          <div class="font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
+            <span><c:out value="${cg.fullName}" /></span>
+            <c:if test="${cg.accountStatus == 'BLOCKED'}">
+              <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">Đã khóa</span>
+            </c:if>
+          </div>
           <div class="text-xs text-slate-500 mt-0.5"><c:out value="${cg.phone}" /></div>
           <div class="text-xs text-slate-500"><c:out value="${cg.email}" /></div>
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            <c:if test="${cg.violationCount > 0}">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                <i class="fa-solid fa-triangle-exclamation"></i> Vi phạm: ${cg.violationCount}
+              </span>
+            </c:if>
+            <c:if test="${cg.suspended}">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                <i class="fa-solid fa-ban"></i> Tạm đình chỉ đến ${cg.suspendedUntilStr}
+              </span>
+            </c:if>
+          </div>
         </td>
         <td class="px-5 py-4 align-top">
           <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-50 text-brand-700">
@@ -87,6 +104,13 @@
           </c:choose>
         </td>
         <td class="px-5 py-4 align-top text-right whitespace-nowrap space-x-2">
+          <button type="button"
+                  onclick="openViolationsModal(this)"
+                  data-id="${cg.caregiverId}"
+                  data-fullname="<c:out value='${cg.fullName}'/>"
+                  class="${cg.violationCount > 0 || cg.suspended ? 'text-rose-600 hover:text-rose-800' : 'text-slate-600 hover:text-slate-900'} font-semibold text-xs">
+            <i class="fa-solid fa-gavel mr-1"></i> Vi phạm${cg.violationCount > 0 ? ' ('.concat(cg.violationCount).concat(')') : ''}
+          </button>
           <button type="button"
                   onclick="openViewCaregiverModal(this)"
                   data-id="${cg.caregiverId}"
@@ -202,6 +226,49 @@
   </div>
 </div>
 
+<%-- Modal xem lịch sử vi phạm & gỡ oan / mở đình chỉ sớm cho Caregiver --%>
+<div id="caregiverViolationsModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div>
+        <h3 class="text-lg font-extrabold text-slate-900">Lịch sử vi phạm &amp; Xử phạt — <span id="violCgName" class="text-brand-700"></span></h3>
+        <p class="text-xs text-slate-500 mt-0.5">Xem chi tiết các lần vi phạm, gỡ oan (REVOKED) hoặc mở tạm đình chỉ nhận ca sớm.</p>
+      </div>
+      <button type="button" onclick="closeViolationsModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+    </div>
+
+    <div class="p-6 overflow-y-auto space-y-4">
+      <div id="violSummaryBar" class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs text-slate-700 space-y-1">
+          <div>Số lần vi phạm hiệu lực: <strong id="violActiveCount" class="text-rose-600 text-sm">0</strong></div>
+          <div id="violSuspendLine" class="text-slate-500">Không bị tạm đình chỉ</div>
+        </div>
+        <form id="liftSuspensionForm" action="${pageContext.request.contextPath}/manager/caregivers" method="POST" class="hidden"
+              onsubmit="return confirm('Xác nhận mở tạm đình chỉ nhận ca sớm cho điều dưỡng này?');">
+          <input type="hidden" name="action" value="lift_suspension" />
+          <input type="hidden" name="caregiverId" id="liftSuspCgId" />
+          <input type="hidden" name="note" value="Manager mở đình chỉ sớm sau khi xem xét" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+            <i class="fa-solid fa-unlock mr-1"></i> Mở đình chỉ sớm
+          </button>
+        </form>
+      </div>
+
+      <div id="violListContainer" class="space-y-2.5"></div>
+    </div>
+
+    <div class="px-6 py-3.5 border-t border-slate-100 flex justify-end">
+      <button type="button" onclick="closeViolationsModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<form id="revokeViolationForm" action="${pageContext.request.contextPath}/manager/caregivers" method="POST" class="hidden">
+  <input type="hidden" name="action" value="revoke_violation" />
+  <input type="hidden" name="violationId" id="revokeViolationIdInput" />
+  <input type="hidden" name="revokeNote" id="revokeViolationNoteInput" />
+</form>
+
 <%@ include file="/WEB-INF/views/manager/fragments/manager-toast.jspf" %>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
@@ -209,12 +276,116 @@
     <c:if test="${param.updated == '1'}">showManagerToast('Cập nhật thông tin Caregiver thành công!', 'success');</c:if>
     <c:if test="${param.deleted == '1'}">showManagerToast('Đã xóa tài khoản Caregiver!', 'success');</c:if>
     <c:if test="${param.statusUpdated == '1'}">showManagerToast('Cập nhật trạng thái tài khoản Caregiver thành công!', 'success');</c:if>
+    <c:if test="${param.violationRevoked == '1'}">showManagerToast('Đã gỡ vi phạm (gỡ oan) và cập nhật lại số lần vi phạm của điều dưỡng!', 'success');</c:if>
+    <c:if test="${param.suspensionLifted == '1'}">showManagerToast('Đã mở tạm đình chỉ nhận ca sớm cho điều dưỡng!', 'success');</c:if>
     <c:if test="${param.deleteError == 'in_use'}">showManagerToast('Không thể xóa Caregiver đang có ca/đơn hàng liên quan.', 'warning');</c:if>
     <c:if test="${param.error == 'duplicate_phone'}">showManagerToast('Số điện thoại đã được sử dụng bởi tài khoản khác.', 'error');</c:if>
     <c:if test="${param.error == 'duplicate_email'}">showManagerToast('Email đã được sử dụng bởi tài khoản khác.', 'error');</c:if>
     <c:if test="${param.error == 'duplicate'}">showManagerToast('Số điện thoại hoặc Email đã tồn tại trong hệ thống.', 'error');</c:if>
     <c:if test="${param.error == 'missing_cert'}">showManagerToast('Vui lòng upload ít nhất 1 chứng chỉ hành nghề khi tạo tài khoản mới.', 'error');</c:if>
   });
+
+  function openViolationsModal(btn) {
+    const cgId = btn.dataset.id;
+    document.getElementById('violCgName').textContent = btn.dataset.fullname || ('#' + cgId);
+    document.getElementById('liftSuspCgId').value = cgId;
+    document.getElementById('liftSuspensionForm').classList.add('hidden');
+    const container = document.getElementById('violListContainer');
+    container.innerHTML = '<div class="py-8 text-center text-xs text-slate-500">Đang tải lịch sử vi phạm...</div>';
+    document.getElementById('caregiverViolationsModal').classList.remove('hidden');
+
+    fetch('${pageContext.request.contextPath}/manager/caregivers?ajax=violations&caregiverId=' + encodeURIComponent(cgId))
+      .then(r => r.json())
+      .then(data => {
+        const st = data.status || {};
+        document.getElementById('violActiveCount').textContent = st.violationCount || 0;
+        const suspLine = document.getElementById('violSuspendLine');
+        const liftForm = document.getElementById('liftSuspensionForm');
+        if (st.suspended) {
+          suspLine.innerHTML = '<span class="text-rose-600 font-bold">Đang tạm đình chỉ nhận ca đến ' + (st.suspendedUntilStr || '') + '</span>';
+          liftForm.classList.remove('hidden');
+        } else {
+          suspLine.textContent = 'Hiện không bị tạm đình chỉ nhận ca';
+          liftForm.classList.add('hidden');
+        }
+
+        const list = data.violations || [];
+        container.innerHTML = '';
+        if (list.length === 0) {
+          container.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">Điều dưỡng này chưa có bản ghi vi phạm nào.</div>';
+          return;
+        }
+        list.forEach(v => {
+          const isActive = v.status === 'ACTIVE';
+          const card = document.createElement('div');
+          card.className = 'rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 ' + (isActive ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200 bg-slate-50 opacity-75');
+
+          const info = document.createElement('div');
+          info.className = 'space-y-1 text-xs flex-1';
+
+          const badges = document.createElement('div');
+          badges.className = 'flex flex-wrap items-center gap-1.5';
+          const b1 = document.createElement('span');
+          b1.className = 'px-2 py-0.5 rounded-full font-bold ' + (isActive ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-600');
+          b1.textContent = v.actionTakenLabel || v.actionTaken;
+          badges.appendChild(b1);
+
+          const b2 = document.createElement('span');
+          b2.className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold';
+          b2.textContent = v.violationTypeLabel || v.violationType;
+          badges.appendChild(b2);
+
+          const b3 = document.createElement('span');
+          b3.className = 'px-2 py-0.5 rounded-full font-semibold ' + (isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600');
+          b3.textContent = v.statusLabel;
+          badges.appendChild(b3);
+
+          if (v.bookingCode) {
+            const b4 = document.createElement('span');
+            b4.className = 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-mono font-bold';
+            b4.textContent = '#' + v.bookingCode;
+            badges.appendChild(b4);
+          }
+
+          const reasonP = document.createElement('p');
+          reasonP.className = 'text-slate-800 font-medium pt-0.5';
+          reasonP.textContent = v.reason || '';
+
+          const meta = document.createElement('div');
+          meta.className = 'text-[11px] text-slate-500';
+          meta.textContent = 'Xử lý bởi: ' + (v.handlerName || 'Hệ thống') + ' • Lúc: ' + (v.createdAtStr || '')
+            + (v.suspendUntilStr ? (' • Đình chỉ đến: ' + v.suspendUntilStr) : '');
+
+          info.appendChild(badges);
+          info.appendChild(reasonP);
+          info.appendChild(meta);
+          card.appendChild(info);
+
+          if (isActive) {
+            const revokeBtn = document.createElement('button');
+            revokeBtn.type = 'button';
+            revokeBtn.className = 'px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 text-xs font-bold shrink-0 transition';
+            revokeBtn.innerHTML = '<i class="fa-solid fa-rotate-left mr-1"></i> Gỡ vi phạm';
+            revokeBtn.onclick = function () {
+              const note = prompt('Nhập lý do gỡ oan / gỡ vi phạm (tùy chọn):', 'Xác minh khách hàng báo nhầm / giải trình hợp lệ');
+              if (note === null) return;
+              document.getElementById('revokeViolationIdInput').value = v.violationId;
+              document.getElementById('revokeViolationNoteInput').value = note;
+              document.getElementById('revokeViolationForm').submit();
+            };
+            card.appendChild(revokeBtn);
+          }
+          container.appendChild(card);
+        });
+      })
+      .catch(() => {
+        container.innerHTML = '<div class="py-6 text-center text-xs text-rose-600">Không thể tải lịch sử vi phạm.</div>';
+      });
+  }
+
+  function closeViolationsModal() {
+    document.getElementById('caregiverViolationsModal').classList.add('hidden');
+  }
 
   function openViewCaregiverModal(btn) {
     const d = btn.dataset;

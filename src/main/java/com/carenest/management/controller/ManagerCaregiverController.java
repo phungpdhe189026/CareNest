@@ -1,10 +1,13 @@
 package com.carenest.management.controller;
 
+import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.common.entity.Caregiver;
 import com.carenest.common.entity.User;
+import com.carenest.common.util.AuthUtil;
 import com.carenest.common.util.PasswordUtil;
 import com.carenest.management.dao.CaregiverManagementDAO;
 import com.carenest.management.dao.ServiceDAO;
+import com.carenest.management.service.CaregiverViolationService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
@@ -31,11 +34,26 @@ public class ManagerCaregiverController extends HttpServlet {
 
     private final CaregiverManagementDAO caregiverDAO = new CaregiverManagementDAO();
     private final ServiceDAO serviceDAO = new ServiceDAO();
+    private final CaregiverViolationService violationService = new CaregiverViolationService();
 
     // Nhận GET /manager/caregivers -> gọi caregiverDAO.getAllCaregiversSummary() & serviceDAO.getAllActiveServices() -> forward sang accounts.jsp
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        if ("violations".equals(request.getParameter("ajax"))) {
+            if (AuthUtil.requireRole(request, response, "MANAGER") == null) {
+                return;
+            }
+            try {
+                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                response.setContentType("application/json; charset=UTF-8");
+                response.getWriter().write(violationService.getViolationsJson(caregiverId));
+                return;
+            } catch (SQLException | NumberFormatException e) {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid caregiverId");
+                return;
+            }
+        }
         if ("staff".equals(request.getParameter("tab"))) {
             request.getRequestDispatcher("/manager/staff").forward(request, response);
             return;
@@ -57,6 +75,10 @@ public class ManagerCaregiverController extends HttpServlet {
         try {
             if ("delete".equals(action)) {
                 int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                if (caregiverDAO.hasActiveShifts(caregiverId)) {
+                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&deleteError=has_active_shifts");
+                    return;
+                }
                 try {
                     caregiverDAO.deleteCaregiverAccount(caregiverId);
                     response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&deleted=1");
@@ -75,6 +97,30 @@ public class ManagerCaregiverController extends HttpServlet {
                 return;
             }
 
+            if ("revoke_violation".equals(action)) {
+                UserSessionDTO manager = AuthUtil.requireRole(request, response, "MANAGER");
+                if (manager == null) {
+                    return;
+                }
+                int violationId = Integer.parseInt(request.getParameter("violationId"));
+                String revokeNote = request.getParameter("revokeNote");
+                boolean ok = violationService.revokeViolation(violationId, manager.getUserId(), revokeNote);
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&violationRevoked=" + (ok ? "1" : "0"));
+                return;
+            }
+
+            if ("lift_suspension".equals(action)) {
+                UserSessionDTO manager = AuthUtil.requireRole(request, response, "MANAGER");
+                if (manager == null) {
+                    return;
+                }
+                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                String note = request.getParameter("note");
+                boolean ok = violationService.liftSuspensionEarly(caregiverId, manager.getUserId(), note);
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&suspensionLifted=" + (ok ? "1" : "0"));
+                return;
+            }
+
             List<Integer> serviceIds = parseServiceIds(request.getParameterValues("serviceIds"));
 
             if ("update_services".equals(action)) {
@@ -84,12 +130,33 @@ public class ManagerCaregiverController extends HttpServlet {
                 return;
             }
 
-            User user = new User();
-            user.setFullName(request.getParameter("fullName"));
-            user.setPhone(request.getParameter("phone"));
-            user.setEmail(request.getParameter("email"));
+            String fullName = request.getParameter("fullName") != null ? request.getParameter("fullName").trim() : "";
+            String phone = request.getParameter("phone") != null ? request.getParameter("phone").trim() : "";
+            String workAddress = request.getParameter("workAddress") != null ? request.getParameter("workAddress").trim() : "";
             String rawPassword = request.getParameter("password");
             boolean hasPassword = rawPassword != null && !rawPassword.isBlank();
+
+            if (fullName.isEmpty()) {
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=empty_fullname");
+                return;
+            }
+            if (!phone.matches("^0\\d{9}$")) {
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_phone");
+                return;
+            }
+            if ((!"update".equals(action) && !hasPassword) || (hasPassword && rawPassword.length() < 6)) {
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=short_password");
+                return;
+            }
+            if (workAddress.isEmpty()) {
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=empty_address");
+                return;
+            }
+
+            User user = new User();
+            user.setFullName(fullName);
+            user.setPhone(phone);
+            user.setEmail(request.getParameter("email"));
             if (hasPassword) {
                 user.setPasswordHash(PasswordUtil.hashPassword(rawPassword));
             }

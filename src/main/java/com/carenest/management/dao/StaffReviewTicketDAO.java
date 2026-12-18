@@ -20,13 +20,11 @@ public class StaffReviewTicketDAO {
         kpis.put("totalReviews", 0);
         kpis.put("lowRatingReviews", 0);
         kpis.put("unrepliedReviews", 0);
-        kpis.put("hiddenReviews", 0);
 
         String reviewSql = "SELECT "
                 + "COUNT(*) AS total_cnt, "
                 + "SUM(CASE WHEN rating <= 3 THEN 1 ELSE 0 END) AS low_cnt, "
-                + "SUM(CASE WHEN staff_reply IS NULL OR TRIM(staff_reply) = '' THEN 1 ELSE 0 END) AS unreplied_cnt, "
-                + "SUM(CASE WHEN is_auto_hidden = 1 THEN 1 ELSE 0 END) AS hidden_cnt "
+                + "SUM(CASE WHEN staff_reply IS NULL OR TRIM(staff_reply) = '' THEN 1 ELSE 0 END) AS unreplied_cnt "
                 + "FROM Reviews";
 
         try (Connection conn = DbContext.getConnection();
@@ -36,7 +34,6 @@ public class StaffReviewTicketDAO {
                 kpis.put("totalReviews", rs.getInt("total_cnt"));
                 kpis.put("lowRatingReviews", rs.getInt("low_cnt"));
                 kpis.put("unrepliedReviews", rs.getInt("unreplied_cnt"));
-                kpis.put("hiddenReviews", rs.getInt("hidden_cnt"));
             }
         }
         return kpis;
@@ -64,8 +61,6 @@ public class StaffReviewTicketDAO {
             sql.append("AND r.rating <= 3 ");
         } else if ("HIGH".equals(ratingFilter)) {
             sql.append("AND r.rating >= 4 ");
-        } else if ("HIDDEN".equals(ratingFilter)) {
-            sql.append("AND r.is_auto_hidden = 1 ");
         }
 
         if ("UNREPLIED".equals(replyFilter)) {
@@ -116,25 +111,66 @@ public class StaffReviewTicketDAO {
     }
 
     public boolean replyReview(int reviewId, int staffId, String staffReply) throws SQLException {
-        String sql = "UPDATE Reviews SET staff_reply = ?, replied_by_staff_id = ?, replied_at = NOW() "
+        String findSql = "SELECT r.customer_user_id, r.booking_id, b.booking_code "
+                + "FROM Reviews r JOIN Bookings b ON r.booking_id = b.booking_id "
+                + "WHERE r.review_id = ? FOR UPDATE";
+        String updateSql = "UPDATE Reviews SET staff_reply = ?, replied_by_staff_id = ?, replied_at = NOW() "
                 + "WHERE review_id = ?";
-        try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, staffReply);
-            ps.setInt(2, staffId);
-            ps.setInt(3, reviewId);
-            return ps.executeUpdate() > 0;
-        }
-    }
+        String notiSql = "INSERT INTO Notifications (user_id, booking_id, noti_type, title, message, action_url) "
+                + "VALUES (?, ?, 'REVIEW_REPLIED', ?, ?, ?)";
 
-    public boolean toggleReviewVisibility(int reviewId, boolean hide, String reason) throws SQLException {
-        String sql = "UPDATE Reviews SET is_auto_hidden = ?, hidden_reason = ? WHERE review_id = ?";
-        try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setBoolean(1, hide);
-            ps.setString(2, hide ? reason : null);
-            ps.setInt(3, reviewId);
-            return ps.executeUpdate() > 0;
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                Integer customerId = null;
+                Integer bookingId = null;
+                String bookingCode = null;
+                try (PreparedStatement ps = conn.prepareStatement(findSql)) {
+                    ps.setInt(1, reviewId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            customerId = rs.getInt("customer_user_id");
+                            bookingId = rs.getInt("booking_id");
+                            bookingCode = rs.getString("booking_code");
+                        }
+                    }
+                }
+                if (customerId == null) {
+                    conn.rollback();
+                    return false;
+                }
+
+                int updated;
+                try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
+                    ps.setString(1, staffReply);
+                    ps.setInt(2, staffId);
+                    ps.setInt(3, reviewId);
+                    updated = ps.executeUpdate();
+                }
+                if (updated <= 0) {
+                    conn.rollback();
+                    return false;
+                }
+
+                String title = "AnTâmCare đã phản hồi đánh giá đơn #" + bookingCode;
+                String msg = staffReply.length() > 450 ? staffReply.substring(0, 450) : staffReply;
+                try (PreparedStatement psNoti = conn.prepareStatement(notiSql)) {
+                    psNoti.setInt(1, customerId);
+                    psNoti.setInt(2, bookingId);
+                    psNoti.setString(3, title.length() > 150 ? title.substring(0, 150) : title);
+                    psNoti.setString(4, msg);
+                    psNoti.setString(5, "/customer/review?bookingId=" + bookingId);
+                    psNoti.executeUpdate();
+                }
+
+                conn.commit();
+                return true;
+            } catch (SQLException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
         }
     }
 }

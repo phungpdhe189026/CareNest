@@ -1,5 +1,7 @@
 package com.carenest.management.controller;
 
+import com.carenest.auth.dto.UserSessionDTO;
+import com.carenest.common.util.AuthUtil;
 import com.carenest.management.service.StaffDispatchService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -50,20 +52,28 @@ public class StaffDispatchController extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        UserSessionDTO staff = AuthUtil.requireRole(request, response, "STAFF");
+        if (staff == null) {
+            return;
+        }
         String action = request.getParameter("action");
         String tab = request.getParameter("tab");
         String safeTab = (tab != null && !tab.isBlank()) ? tab.trim() : "UNASSIGNED";
         String baseRedirect = request.getContextPath() + "/staff/dispatch?tab="
                 + URLEncoder.encode(safeTab, StandardCharsets.UTF_8);
 
+        boolean recordViolation = "1".equals(request.getParameter("recordViolation"));
+        String violationType = request.getParameter("violationType");
+
         try {
             if ("assign".equals(action)) {
                 int bookingId = Integer.parseInt(request.getParameter("bookingId"));
                 int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
                 String reason = request.getParameter("reason");
-                String res = dispatchService.assignOrReplaceCaregiver(bookingId, caregiverId, reason);
+                String res = dispatchService.assignOrReplaceCaregiver(
+                        bookingId, caregiverId, reason, recordViolation, violationType, staff.getUserId());
                 if ("OK".equals(res)) {
-                    response.sendRedirect(baseRedirect + "&assigned=1");
+                    response.sendRedirect(baseRedirect + "&assigned=1" + (recordViolation ? "&violationRecorded=1" : ""));
                 } else {
                     response.sendRedirect(baseRedirect + "&error=" + URLEncoder.encode(res, StandardCharsets.UTF_8));
                 }
@@ -71,9 +81,10 @@ public class StaffDispatchController extends HttpServlet {
                 int bookingId = Integer.parseInt(request.getParameter("bookingId"));
                 String reason = request.getParameter("reason");
                 boolean excludeCurrent = !"0".equals(request.getParameter("excludeCurrent"));
-                String res = dispatchService.unassignBackToMarket(bookingId, reason, excludeCurrent);
+                String res = dispatchService.unassignBackToMarket(
+                        bookingId, reason, excludeCurrent, recordViolation, violationType, staff.getUserId());
                 if ("OK".equals(res)) {
-                    response.sendRedirect(baseRedirect + "&unassigned=1");
+                    response.sendRedirect(baseRedirect + "&unassigned=1" + (recordViolation ? "&violationRecorded=1" : ""));
                 } else {
                     response.sendRedirect(baseRedirect + "&error=" + URLEncoder.encode(res, StandardCharsets.UTF_8));
                 }
@@ -101,9 +112,10 @@ public class StaffDispatchController extends HttpServlet {
                 int bookingId = Integer.parseInt(request.getParameter("bookingId"));
                 String reason = request.getParameter("reason");
                 boolean excludeCurrent = !"0".equals(request.getParameter("excludeCurrent"));
-                String res = dispatchService.cancelOverdueNoShowOrder(bookingId, reason, excludeCurrent);
+                String res = dispatchService.cancelOverdueNoShowOrder(
+                        bookingId, reason, excludeCurrent, recordViolation, violationType, staff.getUserId());
                 if ("OK".equals(res)) {
-                    response.sendRedirect(baseRedirect + "&overdueCancelled=1");
+                    response.sendRedirect(baseRedirect + "&overdueCancelled=1" + (recordViolation ? "&violationRecorded=1" : ""));
                 } else {
                     response.sendRedirect(baseRedirect + "&error=" + URLEncoder.encode(res, StandardCharsets.UTF_8));
                 }

@@ -223,7 +223,7 @@ public class StaffDispatchDAO {
             }
 
             String candSql = "SELECT u.user_id, u.full_name, u.phone, c.is_online, c.experience_years, "
-                    + "c.rating_avg, c.total_reviews, c.base_address, "
+                    + "c.rating_avg, c.total_reviews, c.base_address, c.violation_count, "
                     + "ROUND(6371 * ACOS(LEAST(1.0, GREATEST(-1.0, "
                     + "  COS(RADIANS(?)) * COS(RADIANS(COALESCE(c.current_lat, c.base_lat))) "
                     + "  * COS(RADIANS(COALESCE(c.current_lng, c.base_lng)) - RADIANS(?)) "
@@ -235,6 +235,7 @@ public class StaffDispatchDAO {
                     + "WHERE cs.service_id = ? "
                     + "  AND u.role = 'CAREGIVER' AND u.status = 'ACTIVE' AND u.is_blocked = 0 "
                     + "  AND c.is_available = 1 "
+                    + "  AND (c.suspended_until IS NULL OR c.suspended_until <= NOW()) "
                     + (currentCgId != null ? "  AND c.caregiver_id <> ? " : "")
                     + "  AND c.caregiver_id NOT IN ("
                     + "      SELECT bec.caregiver_id FROM BookingExcludedCaregivers bec WHERE bec.booking_id = ?"
@@ -285,6 +286,7 @@ public class StaffDispatchDAO {
                         c.put("ratingAvg", rs.getBigDecimal("rating_avg"));
                         c.put("totalReviews", rs.getInt("total_reviews"));
                         c.put("baseAddress", rs.getString("base_address"));
+                        c.put("violationCount", rs.getInt("violation_count"));
                         c.put("distanceKm", rs.getDouble("distance_km"));
                         candidates.add(c);
                     }
@@ -319,12 +321,18 @@ public class StaffDispatchDAO {
     }
 
     public String assignOrReplaceCaregiver(int bookingId, int newCaregiverId, String reason) throws SQLException {
+        return assignOrReplaceCaregiver(bookingId, newCaregiverId, reason, false, null, null);
+    }
+
+    public String assignOrReplaceCaregiver(int bookingId, int newCaregiverId, String reason,
+                                           boolean recordViolation, String violationType, Integer handledByUserId)
+            throws SQLException {
         String lockBookingSql = "SELECT booking_code, booking_status, payment_status, creator_user_id, service_id, "
                 + "caregiver_id, start_time, end_time, "
                 + "CASE WHEN end_time <= NOW() THEN 1 ELSE 0 END AS is_past_end_time, "
                 + "EXISTS (SELECT 1 FROM PostShiftReports psr WHERE psr.booking_id = Bookings.booking_id) AS has_report "
                 + "FROM Bookings WHERE booking_id = ? FOR UPDATE";
-        String verifyCgSql = "SELECT u.full_name FROM Caregivers c "
+        String verifyCgSql = "SELECT u.full_name, c.suspended_until FROM Caregivers c "
                 + "JOIN Users u ON c.caregiver_id = u.user_id "
                 + "JOIN CaregiverServices cs ON c.caregiver_id = cs.caregiver_id "
                 + "WHERE c.caregiver_id = ? AND cs.service_id = ? "
@@ -422,6 +430,11 @@ public class StaffDispatchDAO {
                             conn.rollback();
                             return "Điều dưỡng được chọn không hỗ trợ dịch vụ này hoặc đang tạm ngưng hoạt động.";
                         }
+                        Timestamp suspUntil = rs.getTimestamp("suspended_until");
+                        if (suspUntil != null && suspUntil.getTime() > System.currentTimeMillis()) {
+                            conn.rollback();
+                            return "Điều dưỡng được chọn hiện đang bị tạm đình chỉ nhận ca.";
+                        }
                         newCgName = rs.getString("full_name");
                     }
                 }
@@ -461,6 +474,12 @@ public class StaffDispatchDAO {
                         psEx.setString(3, cleanReason);
                         psEx.executeUpdate();
                     }
+                    if (recordViolation) {
+                        new CaregiverViolationDAO().recordViolationInTx(
+                                conn, oldCaregiverId, bookingId, null,
+                                normalizeViolationType(violationType, "NO_SHOW"),
+                                "WARNING", null, cleanReason, handledByUserId);
+                    }
                     insertNotification(conn, oldCaregiverId, bookingId, "STAFF_DISPATCH_REPLACED",
                             "Ca #" + bookingCode + " đã được chuyển điều phối",
                             "Điều phối viên đã chuyển ca #" + bookingCode + " sang nhân sự thay thế. Lý do: " + cleanReason,
@@ -498,6 +517,12 @@ public class StaffDispatchDAO {
     }
 
     public String unassignBackToMarket(int bookingId, String reason, boolean excludeCurrent) throws SQLException {
+        return unassignBackToMarket(bookingId, reason, excludeCurrent, false, null, null);
+    }
+
+    public String unassignBackToMarket(int bookingId, String reason, boolean excludeCurrent,
+                                       boolean recordViolation, String violationType, Integer handledByUserId)
+            throws SQLException {
         String lockSql = "SELECT booking_code, booking_mode, booking_status, caregiver_id, start_time, end_time, "
                 + "EXISTS (SELECT 1 FROM PostShiftReports psr WHERE psr.booking_id = Bookings.booking_id) AS has_report "
                 + "FROM Bookings WHERE booking_id = ? FOR UPDATE";
@@ -566,6 +591,12 @@ public class StaffDispatchDAO {
                         psEx.setString(3, cleanReason);
                         psEx.executeUpdate();
                     }
+                }
+                if (recordViolation) {
+                    new CaregiverViolationDAO().recordViolationInTx(
+                            conn, oldCgId, bookingId, null,
+                            normalizeViolationType(violationType, "LATE_CANCEL"),
+                            "WARNING", null, cleanReason, handledByUserId);
                 }
 
                 boolean futureScheduled = "SCHEDULED".equals(mode)
@@ -803,6 +834,12 @@ public class StaffDispatchDAO {
      * Marks PAID orders as REFUND_REQUIRED and optionally logs assigned caregiver in BookingExcludedCaregivers.
      */
     public String cancelOverdueNoShowOrder(int bookingId, String reason, boolean excludeCurrent) throws SQLException {
+        return cancelOverdueNoShowOrder(bookingId, reason, excludeCurrent, false, null, null);
+    }
+
+    public String cancelOverdueNoShowOrder(int bookingId, String reason, boolean excludeCurrent,
+                                           boolean recordViolation, String violationType, Integer handledByUserId)
+            throws SQLException {
         String lockSql = "SELECT booking_code, booking_status, payment_status, creator_user_id, caregiver_id, "
                 + "CASE WHEN end_time <= NOW() THEN 1 ELSE 0 END AS is_past_end_time "
                 + "FROM Bookings WHERE booking_id = ? FOR UPDATE";
@@ -866,6 +903,12 @@ public class StaffDispatchDAO {
                         psEx.setString(3, cleanReason);
                         psEx.executeUpdate();
                     }
+                }
+                if (oldCgId != null && recordViolation) {
+                    new CaregiverViolationDAO().recordViolationInTx(
+                            conn, oldCgId, bookingId, null,
+                            normalizeViolationType(violationType, "NO_SHOW"),
+                            "WARNING", null, cleanReason, handledByUserId);
                 }
 
                 try (PreparedStatement psCancel = conn.prepareStatement(cancelSql)) {
@@ -1041,6 +1084,16 @@ public class StaffDispatchDAO {
                 ps.setString(i + 1, String.valueOf(val));
             }
         }
+    }
+
+    private String normalizeViolationType(String raw, String fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        return switch (raw.trim().toUpperCase()) {
+            case "NO_SHOW", "FAKE_EVV", "LATE_CANCEL", "CUSTOMER_COMPLAINT" -> raw.trim().toUpperCase();
+            default -> fallback;
+        };
     }
 
     private void insertNotification(Connection conn, int userId, int bookingId,

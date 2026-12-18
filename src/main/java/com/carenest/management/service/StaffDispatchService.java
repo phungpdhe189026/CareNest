@@ -83,22 +83,26 @@ public class StaffDispatchService {
         return gson.toJson(payload);
     }
 
-    public String assignOrReplaceCaregiver(int bookingId, int newCaregiverId, String rawReason)
+    public String assignOrReplaceCaregiver(int bookingId, int newCaregiverId, String rawReason,
+                                           boolean recordViolation, String violationType, Integer handledByUserId)
             throws SQLException {
         if (bookingId <= 0 || newCaregiverId <= 0) {
             return "Thông tin đơn hoặc điều dưỡng không hợp lệ.";
         }
         String reason = trimMax(rawReason, 240);
-        return dispatchDAO.assignOrReplaceCaregiver(bookingId, newCaregiverId, reason);
+        return dispatchDAO.assignOrReplaceCaregiver(
+                bookingId, newCaregiverId, reason, recordViolation, violationType, handledByUserId);
     }
 
-    public String unassignBackToMarket(int bookingId, String rawReason, boolean excludeCurrent)
+    public String unassignBackToMarket(int bookingId, String rawReason, boolean excludeCurrent,
+                                       boolean recordViolation, String violationType, Integer handledByUserId)
             throws SQLException {
         if (bookingId <= 0) {
             return "Mã đơn đặt lịch không hợp lệ.";
         }
         String reason = trimMax(rawReason, 240);
-        return dispatchDAO.unassignBackToMarket(bookingId, reason, excludeCurrent);
+        return dispatchDAO.unassignBackToMarket(
+                bookingId, reason, excludeCurrent, recordViolation, violationType, handledByUserId);
     }
 
     public String cancelInstantOrder(int bookingId, String rawReason, boolean excludeCurrent)
@@ -119,13 +123,15 @@ public class StaffDispatchService {
         return dispatchDAO.forceCloseOverdueShift(bookingId, reason, markPaidExternal);
     }
 
-    public String cancelOverdueNoShowOrder(int bookingId, String rawReason, boolean excludeCurrent)
+    public String cancelOverdueNoShowOrder(int bookingId, String rawReason, boolean excludeCurrent,
+                                           boolean recordViolation, String violationType, Integer handledByUserId)
             throws SQLException {
         if (bookingId <= 0) {
             return "Mã đơn đặt lịch không hợp lệ.";
         }
         String reason = trimMax(rawReason, 240);
-        return dispatchDAO.cancelOverdueNoShowOrder(bookingId, reason, excludeCurrent);
+        return dispatchDAO.cancelOverdueNoShowOrder(
+                bookingId, reason, excludeCurrent, recordViolation, violationType, handledByUserId);
     }
 
     public boolean removeExclusion(int bookingId, int caregiverId) throws SQLException {

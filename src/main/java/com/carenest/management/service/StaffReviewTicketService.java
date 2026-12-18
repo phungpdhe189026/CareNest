@@ -37,17 +37,12 @@ public class StaffReviewTicketService {
         return dao.replyReview(reviewId, staffId, staffReply.trim());
     }
 
-    public boolean toggleReviewVisibility(int reviewId, boolean hide, String reason) throws SQLException {
-        String cleanReason = (reason != null && !reason.isBlank()) ? reason.trim() : "Vi phạm tiêu chuẩn cộng đồng";
-        return dao.toggleReviewVisibility(reviewId, hide, cleanReason);
-    }
-
     private String normalizeRatingFilter(String raw) {
         if (raw == null || raw.isBlank()) {
             return "ALL";
         }
         return switch (raw.trim()) {
-            case "LOW", "HIGH", "HIDDEN", "ALL" -> raw.trim();
+            case "LOW", "HIGH", "ALL" -> raw.trim();
             default -> "ALL";
         };
     }
