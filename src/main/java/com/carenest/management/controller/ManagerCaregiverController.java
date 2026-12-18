@@ -57,6 +57,10 @@ public class ManagerCaregiverController extends HttpServlet {
         try {
             if ("delete".equals(action)) {
                 int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                if (caregiverDAO.hasActiveShifts(caregiverId)) {
+                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&deleteError=has_active_shifts");
+                    return;
+                }
                 try {
                     caregiverDAO.deleteCaregiverAccount(caregiverId);
                     response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&deleted=1");
@@ -84,12 +88,33 @@ public class ManagerCaregiverController extends HttpServlet {
                 return;
             }
 
-            User user = new User();
-            user.setFullName(request.getParameter("fullName"));
-            user.setPhone(request.getParameter("phone"));
-            user.setEmail(request.getParameter("email"));
+            String fullName = request.getParameter("fullName") != null ? request.getParameter("fullName").trim() : "";
+            String phone = request.getParameter("phone") != null ? request.getParameter("phone").trim() : "";
+            String workAddress = request.getParameter("workAddress") != null ? request.getParameter("workAddress").trim() : "";
             String rawPassword = request.getParameter("password");
             boolean hasPassword = rawPassword != null && !rawPassword.isBlank();
+
+            if (fullName.isEmpty()) {
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=empty_fullname");
+                return;
+            }
+            if (!phone.matches("^0\\d{9}$")) {
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_phone");
+                return;
+            }
+            if ((!"update".equals(action) && !hasPassword) || (hasPassword && rawPassword.length() < 6)) {
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=short_password");
+                return;
+            }
+            if (workAddress.isEmpty()) {
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=empty_address");
+                return;
+            }
+
+            User user = new User();
+            user.setFullName(fullName);
+            user.setPhone(phone);
+            user.setEmail(request.getParameter("email"));
             if (hasPassword) {
                 user.setPasswordHash(PasswordUtil.hashPassword(rawPassword));
             }

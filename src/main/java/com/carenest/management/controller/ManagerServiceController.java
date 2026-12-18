@@ -50,15 +50,17 @@ public class ManagerServiceController extends HttpServlet {
                     response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=empty");
                     return;
                 }
-                String normalized = newCategory.trim().replaceAll("\\s+", "_");
+                String cleaned = newCategory.trim().replaceAll("\\s+", " ");
+                String cmpNew = cleaned.replace('_', ' ').replaceAll("\\s+", " ");
                 Set<String> existing = new LinkedHashSet<>(serviceDAO.getDistinctCategories());
                 existing.addAll(getCustomCategories(request.getServletContext()));
-                boolean isDuplicate = existing.stream().anyMatch(c -> c.equalsIgnoreCase(normalized));
+                boolean isDuplicate = existing.stream()
+                        .anyMatch(c -> c != null && c.trim().replace('_', ' ').replaceAll("\\s+", " ").equalsIgnoreCase(cmpNew));
                 if (isDuplicate) {
                     response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=duplicate");
                     return;
                 }
-                getCustomCategories(request.getServletContext()).add(normalized);
+                getCustomCategories(request.getServletContext()).add(cleaned);
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?catSuccess=1");
                 return;
             }
@@ -69,18 +71,22 @@ public class ManagerServiceController extends HttpServlet {
                     response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=empty");
                     return;
                 }
-                String normalizedNew = newName.trim().replaceAll("\\s+", "_");
+                String cleanedNew = newName.trim().replaceAll("\\s+", " ");
+                String cmpNew = cleanedNew.replace('_', ' ').replaceAll("\\s+", " ");
+                String cmpOld = oldName.trim().replace('_', ' ').replaceAll("\\s+", " ");
                 Set<String> existing = new LinkedHashSet<>(serviceDAO.getDistinctCategories());
                 existing.addAll(getCustomCategories(request.getServletContext()));
-                boolean isDuplicate = existing.stream().anyMatch(c -> !c.equalsIgnoreCase(oldName) && c.equalsIgnoreCase(normalizedNew));
+                boolean isDuplicate = existing.stream()
+                        .filter(c -> c != null && !c.trim().replace('_', ' ').replaceAll("\\s+", " ").equalsIgnoreCase(cmpOld))
+                        .anyMatch(c -> c.trim().replace('_', ' ').replaceAll("\\s+", " ").equalsIgnoreCase(cmpNew));
                 if (isDuplicate) {
                     response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=duplicate");
                     return;
                 }
-                serviceDAO.renameCategory(oldName, normalizedNew);
+                serviceDAO.renameCategory(oldName, cleanedNew);
                 Set<String> custom = getCustomCategories(request.getServletContext());
                 if (custom.remove(oldName)) {
-                    custom.add(normalizedNew);
+                    custom.add(cleanedNew);
                 }
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?catUpdated=1");
                 return;
@@ -108,9 +114,21 @@ public class ManagerServiceController extends HttpServlet {
                 return;
             }
 
+            String rawServiceName = request.getParameter("serviceName");
+            String serviceName = rawServiceName != null ? rawServiceName.trim() : "";
+            if (serviceName.isEmpty()) {
+                response.sendRedirect(request.getContextPath() + "/manager/catalog?error=empty_name");
+                return;
+            }
+            String rawServiceType = request.getParameter("serviceType");
+            String serviceType = rawServiceType != null ? rawServiceType.trim() : "";
+            if (serviceType.isEmpty()) {
+                response.sendRedirect(request.getContextPath() + "/manager/catalog?error=empty_type");
+                return;
+            }
             Service s = new Service();
-            s.setServiceName(request.getParameter("serviceName"));
-            s.setServiceType(request.getParameter("serviceType"));
+            s.setServiceName(serviceName);
+            s.setServiceType(serviceType);
             s.setDescription(request.getParameter("description"));
             BigDecimal basePrice = new BigDecimal(request.getParameter("basePrice"));
             if (basePrice.compareTo(BigDecimal.ZERO) <= 0) {

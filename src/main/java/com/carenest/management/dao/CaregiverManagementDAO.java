@@ -230,6 +230,19 @@ public class CaregiverManagementDAO {
         }
     }
 
+    public boolean hasActiveShifts(int caregiverId) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM Bookings WHERE caregiver_id = ? AND booking_status IN ("
+                + "'CONFIRMED','IN_PROGRESS','WAIT_REPORT','PENDING_FINAL_PAYMENT',"
+                + "'READY_TO_CHECKOUT','CHECKIN_PENDING_OVERRIDE','WAIT_REPLACEMENT_CONFIRM')";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
+    }
+
     public void deleteCaregiverAccount(int caregiverId) throws SQLException {
         String delServicesSql = "DELETE FROM CaregiverServices WHERE caregiver_id = ?";
         String delCaregiverSql = "DELETE FROM Caregivers WHERE caregiver_id = ?";
