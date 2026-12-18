@@ -41,6 +41,7 @@ DROP TABLE IF EXISTS CareRecipients;
 DROP TABLE IF EXISTS SystemRules;
 DROP TABLE IF EXISTS Users;
 DROP TABLE IF EXISTS CaregiverCertificates;
+DROP TABLE IF EXISTS CaregiverViolations;
 
 SET FOREIGN_KEY_CHECKS = 1;
 
