@@ -44,6 +44,12 @@ public class PaymentDAO {
                 """, id, id).isEmpty();
     }
 
+    public static void cancelPendingVnpay(int bookingId) throws SQLException {
+        try (var c = DbContext.getConnection()) {
+            update(c, "UPDATE Payments SET status='CANCELLED' WHERE booking_id=? AND channel='VNPAY' AND status='PENDING'", bookingId);
+        }
+    }
+
     public int createPayment(Payment p, String expectedStatus) throws SQLException {
         String sql = """
                 INSERT INTO Payments (booking_id, payer_user_id, gateway_txn_ref, amount, channel, status, expires_at)
@@ -58,8 +64,14 @@ public class PaymentDAO {
             c.setAutoCommit(false);
             try (var ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
                 int id = p.getBookingId();
-                if (rows(c, "SELECT booking_id FROM Bookings WHERE booking_id=? FOR UPDATE", id).isEmpty()
-                        || !canChangePayment(c, id)) {
+                if (rows(c, "SELECT booking_id FROM Bookings WHERE booking_id=? FOR UPDATE", id).isEmpty()) {
+                    c.rollback();
+                    return -1;
+                }
+                if ("VNPAY".equals(p.getChannel())) {
+                    update(c, "UPDATE Payments SET status='CANCELLED' WHERE booking_id=? AND channel='VNPAY' AND status='PENDING'", id);
+                }
+                if (!canChangePayment(c, id)) {
                     c.rollback();
                     return -1;
                 }

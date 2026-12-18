@@ -198,6 +198,39 @@ public class BookingController extends HttpServlet {
         }
         LocalDateTime endTime = startTime.plusMinutes(Math.round(service.getDurationHours() * 60));
 
+        String rawPickupAddress = request.getParameter("pickupAddress");
+        String pickupAddress = rawPickupAddress != null ? rawPickupAddress.trim() : "";
+        if (pickupAddress.isEmpty()) {
+            request.setAttribute("error", "Vui lòng nhập địa chỉ chăm sóc hợp lệ (không để trống hoặc chỉ chứa khoảng trắng).");
+            doGet(request, response);
+            return;
+        }
+        if (pickupAddress.length() > 255) {
+            request.setAttribute("error", "Địa chỉ chăm sóc không được vượt quá 255 ký tự.");
+            doGet(request, response);
+            return;
+        }
+
+        String contactName = request.getParameter("contactName") != null ? request.getParameter("contactName").trim() : "";
+        String contactPhone = request.getParameter("contactPhone") != null ? request.getParameter("contactPhone").trim() : "";
+        String contactEmail = request.getParameter("contactEmail") != null ? request.getParameter("contactEmail").trim() : "";
+        if (contactName.isEmpty()) {
+            contactName = user.getFullName();
+        }
+        if (contactPhone.isEmpty()) {
+            contactPhone = user.getPhone();
+        }
+        if (!contactPhone.matches("^0\\d{9}$")) {
+            request.setAttribute("error", "Số điện thoại liên hệ phải gồm 10 chữ số và bắt đầu bằng số 0.");
+            doGet(request, response);
+            return;
+        }
+        if (!contactEmail.isEmpty() && !contactEmail.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            request.setAttribute("error", "Email liên hệ không hợp lệ.");
+            doGet(request, response);
+            return;
+        }
+
         CareRecipient recipient;
         if ("FAMILY".equalsIgnoreCase(user.getRole())) {
             int recipientId = Integer.parseInt(request.getParameter("recipientId"));
@@ -205,9 +238,8 @@ public class BookingController extends HttpServlet {
         } else {
             recipient = bookingDAO.getRecipientByElderlyUser(user.getUserId());
             if (recipient == null) {
-                String address = request.getParameter("pickupAddress");
                 recipient = bookingDAO.createDefaultRecipientForElderly(
-                        user.getUserId(), user.getFullName(), user.getPhone(), address);
+                        user.getUserId(), contactName, contactPhone, pickupAddress);
             }
         }
         if (recipient == null) {
@@ -228,8 +260,7 @@ public class BookingController extends HttpServlet {
         if (isInstant) {
             b.setSearchExpiresAt(now.plusMinutes(bookingDAO.getInstantSearchTimeoutMinutes()));
         }
-        String pickupAddress = request.getParameter("pickupAddress");
-        b.setPickupAddress(pickupAddress != null && !pickupAddress.isBlank() ? pickupAddress.trim() : recipient.getAddress());
+        b.setPickupAddress(pickupAddress);
         Double reqLat = GeoUtil.parseCoordinate(request.getParameter("pickupLat"));
         Double reqLng = GeoUtil.parseCoordinate(request.getParameter("pickupLng"));
         boolean hasBrowserGps = GeoUtil.isValidCoordinates(reqLat, reqLng);
@@ -334,9 +365,10 @@ public class BookingController extends HttpServlet {
             }
         }
         if (later) {
+            com.carenest.payment.dao.PaymentDAO.cancelPendingVnpay(bookingId);
             Booking b = bookingDAO.activateBookingAfterPaymentChoice(bookingId, false);
             if ("appointments".equals(request.getParameter("from"))) {
-                response.sendRedirect(request.getContextPath() + "/customer/appointments");
+                response.sendRedirect(request.getContextPath() + "/customer/appointments?payment=pay_later_success");
             } else {
                 forwardConfirmView(request, response, b, serviceDAO.getServiceById(b.getServiceId()));
             }

@@ -13,7 +13,7 @@
 <div class="grid sm:grid-cols-2 gap-4">
   <div class="sm:col-span-2">
     <label for="${prefix}FullName" class="block text-sm font-semibold text-slate-600 mb-1">Họ và tên <span class="text-red-500">*</span></label>
-    <input id="${prefix}FullName" name="fullName" type="text" required pattern=".*\S.*" title="Họ và tên không được chỉ chứa khoảng trắng" ${staffPolicy ? 'minlength="2" maxlength="100"' : ''}
+    <input id="${prefix}FullName" name="fullName" type="text" required maxlength="100" pattern=".*\S.*" title="Họ và tên không được chỉ chứa khoảng trắng" ${staffPolicy ? 'minlength="2"' : ''}
            value="<c:out value='${fullName}'/>"
            class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
   </div>
@@ -25,7 +25,7 @@
   </div>
   <div>
     <label for="${prefix}Email" class="block text-sm font-semibold text-slate-600 mb-1">Email <span class="text-red-500">*</span></label>
-    <input id="${prefix}Email" name="email" type="email" required ${staffPolicy ? 'maxlength="100"' : ''} autocomplete="off"
+    <input id="${prefix}Email" name="email" type="email" required maxlength="100" autocomplete="off"
            value="<c:out value='${email}'/>"
            class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
   </div>

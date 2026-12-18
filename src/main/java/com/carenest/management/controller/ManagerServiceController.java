@@ -51,16 +51,19 @@ public class ManagerServiceController extends HttpServlet {
                     return;
                 }
                 String cleaned = newCategory.trim().replaceAll("\\s+", " ");
+                if (cleaned.length() > 100) {
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=too_long");
+                    return;
+                }
                 String cmpNew = cleaned.replace('_', ' ').replaceAll("\\s+", " ");
                 Set<String> existing = new LinkedHashSet<>(serviceDAO.getDistinctCategories());
-                existing.addAll(getCustomCategories(request.getServletContext()));
                 boolean isDuplicate = existing.stream()
                         .anyMatch(c -> c != null && c.trim().replace('_', ' ').replaceAll("\\s+", " ").equalsIgnoreCase(cmpNew));
                 if (isDuplicate) {
                     response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=duplicate");
                     return;
                 }
-                getCustomCategories(request.getServletContext()).add(cleaned);
+                serviceDAO.createCategory(cleaned);
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?catSuccess=1");
                 return;
             }
@@ -72,10 +75,13 @@ public class ManagerServiceController extends HttpServlet {
                     return;
                 }
                 String cleanedNew = newName.trim().replaceAll("\\s+", " ");
+                if (cleanedNew.length() > 100) {
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=too_long");
+                    return;
+                }
                 String cmpNew = cleanedNew.replace('_', ' ').replaceAll("\\s+", " ");
                 String cmpOld = oldName.trim().replace('_', ' ').replaceAll("\\s+", " ");
                 Set<String> existing = new LinkedHashSet<>(serviceDAO.getDistinctCategories());
-                existing.addAll(getCustomCategories(request.getServletContext()));
                 boolean isDuplicate = existing.stream()
                         .filter(c -> c != null && !c.trim().replace('_', ' ').replaceAll("\\s+", " ").equalsIgnoreCase(cmpOld))
                         .anyMatch(c -> c.trim().replace('_', ' ').replaceAll("\\s+", " ").equalsIgnoreCase(cmpNew));
@@ -84,10 +90,6 @@ public class ManagerServiceController extends HttpServlet {
                     return;
                 }
                 serviceDAO.renameCategory(oldName, cleanedNew);
-                Set<String> custom = getCustomCategories(request.getServletContext());
-                if (custom.remove(oldName)) {
-                    custom.add(cleanedNew);
-                }
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?catUpdated=1");
                 return;
             }
@@ -98,7 +100,7 @@ public class ManagerServiceController extends HttpServlet {
                         response.sendRedirect(request.getContextPath() + "/manager/catalog?catInUse=1");
                         return;
                     }
-                    getCustomCategories(request.getServletContext()).remove(catName);
+                    serviceDAO.deleteCategory(catName);
                 }
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?catDeleted=1");
                 return;
@@ -116,7 +118,7 @@ public class ManagerServiceController extends HttpServlet {
 
             String rawServiceName = request.getParameter("serviceName");
             String serviceName = rawServiceName != null ? rawServiceName.trim() : "";
-            if (serviceName.isEmpty()) {
+            if (serviceName.isEmpty() || serviceName.length() > 150) {
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?error=empty_name");
                 return;
             }
@@ -126,24 +128,54 @@ public class ManagerServiceController extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?error=empty_type");
                 return;
             }
-            Service s = new Service();
-            s.setServiceName(serviceName);
-            s.setServiceType(serviceType);
-            s.setDescription(request.getParameter("description"));
-            BigDecimal basePrice = new BigDecimal(request.getParameter("basePrice"));
-            if (basePrice.compareTo(BigDecimal.ZERO) <= 0) {
+            String rawDescription = request.getParameter("description");
+            String description = rawDescription != null ? rawDescription.trim() : "";
+            if (description.isEmpty() || description.length() > 2000) {
+                response.sendRedirect(request.getContextPath() + "/manager/catalog?error=empty_description");
+                return;
+            }
+            BigDecimal basePrice;
+            try {
+                basePrice = new BigDecimal(request.getParameter("basePrice").trim());
+            } catch (Exception e) {
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_price");
                 return;
             }
+            if (basePrice.compareTo(BigDecimal.ZERO) <= 0 || basePrice.compareTo(new BigDecimal("100000000")) > 0) {
+                response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_price");
+                return;
+            }
+            double durationHours;
+            try {
+                durationHours = Double.parseDouble(request.getParameter("durationHours").trim());
+            } catch (Exception e) {
+                response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_duration");
+                return;
+            }
+            if (Double.isNaN(durationHours) || Double.isInfinite(durationHours) || durationHours <= 0 || durationHours > 24) {
+                response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_duration");
+                return;
+            }
+
+            Integer excludeId = "update".equals(action) ? Integer.parseInt(request.getParameter("serviceId")) : null;
+            if (serviceDAO.existsByName(serviceName, excludeId)) {
+                response.sendRedirect(request.getContextPath() + "/manager/catalog?error=duplicate_name");
+                return;
+            }
+
+            Service s = new Service();
+            s.setServiceName(serviceName);
+            s.setServiceType(serviceType);
+            s.setDescription(description);
             s.setBasePrice(basePrice);
-            s.setDurationHours(Double.parseDouble(request.getParameter("durationHours")));
+            s.setDurationHours(durationHours);
             s.setTargetConditions(request.getParameter("targetConditions"));
             String feeStr = request.getParameter("lateCancelFeePct");
-            s.setLateCancelFeePct(feeStr != null && !feeStr.isBlank() ? Integer.parseInt(feeStr) : 20);
+            s.setLateCancelFeePct(feeStr != null && !feeStr.isBlank() ? Integer.parseInt(feeStr) : ("update".equals(action) ? 0 : 20));
             s.setActive(!"false".equals(request.getParameter("isActive")));
 
             if ("update".equals(action)) {
-                s.setServiceId(Integer.parseInt(request.getParameter("serviceId")));
+                s.setServiceId(excludeId);
                 serviceDAO.updateService(s);
             } else {
                 serviceDAO.createService(s);

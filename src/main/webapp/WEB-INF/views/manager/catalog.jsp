@@ -24,16 +24,20 @@
         <c:if test="${param.catInUse == '1'}">showManagerToast('Không thể xóa danh mục đang có dịch vụ. Vui lòng chuyển hoặc xóa dịch vụ trước.', 'warning');</c:if>
         <c:if test="${param.catError == 'empty'}">showManagerToast('Tên danh mục không được để trống hoặc chỉ chứa khoảng trắng.', 'error');</c:if>
         <c:if test="${param.catError == 'duplicate'}">showManagerToast('Tên danh mục đã tồn tại. Vui lòng chọn tên khác.', 'error');</c:if>
-        <c:if test="${param.error == 'empty_name'}">showManagerToast('Tên dịch vụ không được để trống hoặc chỉ chứa khoảng trắng.', 'error');</c:if>
-        <c:if test="${param.error == 'empty_type'}">showManagerToast('Vui lòng chọn danh mục cho dịch vụ.', 'error');</c:if>
         <c:if test="${param.success == '1'}">showManagerToast('Lưu dịch vụ thành công!', 'success');</c:if>
-        <c:if test="${param.error == 'invalid_price'}">showManagerToast('Giá dịch vụ phải lớn hơn 0 VNĐ.', 'error');</c:if>
+        <c:if test="${param.catError == 'too_long'}">showManagerToast('Tên danh mục không được vượt quá 100 ký tự.', 'error');</c:if>
+<c:if test="${param.error == 'invalid_price'}">showManagerToast('Giá dịch vụ phải lớn hơn 0 và không vượt quá 100.000.000 VNĐ.', 'error');</c:if>
+<c:if test="${param.error == 'empty_name'}">showManagerToast('Tên dịch vụ không được để trống và tối đa 150 ký tự.', 'error');</c:if>
+<c:if test="${param.error == 'empty_type'}">showManagerToast('Vui lòng chọn danh mục cho dịch vụ.', 'error');</c:if>
+<c:if test="${param.error == 'invalid_duration'}">showManagerToast('Thời lượng dịch vụ phải lớn hơn 0 và tối đa 24 giờ.', 'error');</c:if>
+<c:if test="${param.error == 'empty_description'}">showManagerToast('Mô tả dịch vụ không được để trống và tối đa 2000 ký tự.', 'error');</c:if>
+<c:if test="${param.error == 'duplicate_name'}">showManagerToast('Tên dịch vụ đã tồn tại. Vui lòng chọn tên khác.', 'error');</c:if>
         <c:if test="${param.deleted == '1'}">showManagerToast('Đã xóa dịch vụ thành công!', 'success');</c:if>
         <c:if test="${param.deleteError == 'in_use'}">showManagerToast('Không thể xóa dịch vụ đang có đơn đặt hoặc đã gán cho Caregiver. Bạn có thể chuyển trạng thái sang "Tạm ngưng".', 'warning');</c:if>
       });
     </script>
 
-    <c:set var="showServicesTab" value="${param.tab == 'services' or param.success == '1' or param.deleted == '1' or param.deleteError == 'in_use' or param.error == 'invalid_price'}" />
+    <c:set var="showServicesTab" value="${param.tab == 'services' or param.success == '1' or param.deleted == '1' or param.deleteError == 'in_use' or param.error == 'invalid_price' or param.error == 'empty_name' or param.error == 'empty_type' or param.error == 'invalid_duration' or param.error == 'empty_description' or param.error == 'duplicate_name'}" />
 
     <div class="flex flex-wrap gap-2 bg-slate-100 p-1.5 rounded-2xl w-fit">
       <button type="button" id="tabBtnCategories" onclick="switchCatalogTab('categories', this)"
@@ -55,7 +59,8 @@
           <input type="hidden" name="action" value="create_category" />
           <div class="flex-1 min-w-[240px]">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Tên danh mục mới</label>
-            <input type="text" name="categoryName" required placeholder="VD: Phục hồi chức năng"
+            <input type="text" name="categoryName" required maxlength="100" placeholder="VD: Phục hồi chức năng"
+                 onchange="this.value = this.value.trim()"
                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
           </div>
           <button type="submit" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
@@ -84,11 +89,12 @@
                 <tr class="hover:bg-slate-50/70 transition">
                   <td class="px-4 py-3 whitespace-nowrap text-slate-500 font-medium">${catSt.count}</td>
                   <td class="px-4 py-3 font-semibold text-slate-800">
-                    <span id="catText_${catSt.index}">${cat.replace('_', ' ')}</span>
+                    <span id="catText_${catSt.index}"><c:out value="${cat.replace('_', ' ')}"/></span>
                     <form id="catForm_${catSt.index}" action="${pageContext.request.contextPath}/manager/services" method="POST" class="hidden flex items-center gap-2">
                       <input type="hidden" name="action" value="rename_category" />
-                      <input type="hidden" name="oldCategoryName" value="${cat}" />
-                      <input type="text" name="newCategoryName" value="${cat.replace('_', ' ')}" required
+                      <input type="hidden" name="oldCategoryName" value="<c:out value='${cat}'/>" />
+                      <input type="text" name="newCategoryName" value="<c:out value='${cat.replace("_", " ")}'/>" required maxlength="100"
+                             onchange="this.value = this.value.trim()"
                              class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-800 w-52" />
                       <button type="submit" class="px-2.5 py-1 rounded-lg bg-brand-600 text-white hover:bg-brand-700 text-xs font-semibold">
                         Lưu
@@ -110,9 +116,10 @@
                       <i class="fa-solid fa-pen mr-1"></i> Sửa
                     </button>
                     <form action="${pageContext.request.contextPath}/manager/services" method="POST" class="inline"
-                          onsubmit="return confirm('Xóa danh mục ${cat.replace('_', ' ')}?');">
+                          data-name="<c:out value='${cat.replace("_", " ")}'/>"
+                          onsubmit="return confirm('Xóa danh mục ' + (this.dataset.name || '') + '?');">
                       <input type="hidden" name="action" value="delete_category" />
-                      <input type="hidden" name="categoryName" value="${cat}" />
+                      <input type="hidden" name="categoryName" value="<c:out value='${cat}'/>" />
                       <button type="submit" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 text-xs font-semibold">
                         <i class="fa-solid fa-trash mr-1"></i> Xóa
                       </button>
@@ -293,17 +300,18 @@
           </div>
           <div class="col-span-12 sm:col-span-7">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Tên dịch vụ</label>
-            <input id="modalServiceName" type="text" name="serviceName" required
+            <input id="modalServiceName" type="text" name="serviceName" required maxlength="150"
+                   onchange="this.value = this.value.trim()"
                    class="w-full h-[38px] rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div class="col-span-12 sm:col-span-4">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Giá dịch vụ (VNĐ)</label>
-            <input id="modalBasePrice" type="number" name="basePrice" min="1000" step="1000" required
+            <input id="modalBasePrice" type="number" name="basePrice" min="1" max="100000000" step="1" required
                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div class="col-span-12 sm:col-span-4">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Thời gian làm (giờ)</label>
-            <input id="modalDuration" type="number" name="durationHours" min="0.01" step="any" required
+            <input id="modalDuration" type="number" name="durationHours" min="0.01" max="24" step="any" required
                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div class="col-span-12 sm:col-span-4">
@@ -315,7 +323,8 @@
           </div>
           <div class="col-span-12">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Mô tả dịch vụ</label>
-            <textarea id="modalDescription" name="description" rows="3" required
+            <textarea id="modalDescription" name="description" rows="3" required maxlength="2000"
+                      onchange="this.value = this.value.trim()"
                       placeholder="Mô tả chi tiết công việc, phạm vi chăm sóc..."
                       class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
           </div>
@@ -366,7 +375,7 @@
       document.getElementById('modalServiceId').value = d.id || '';
       document.getElementById('modalServiceType').value = d.type || '';
       document.getElementById('modalServiceName').value = d.name || '';
-      document.getElementById('modalBasePrice').value = d.price || '';
+      document.getElementById('modalBasePrice').value = d.price ? Math.round(Number(d.price)) : '';
       document.getElementById('modalDuration').value = d.duration || '';
       document.getElementById('modalIsActive').value = d.active || 'true';
       document.getElementById('modalDescription').value = d.desc || '';

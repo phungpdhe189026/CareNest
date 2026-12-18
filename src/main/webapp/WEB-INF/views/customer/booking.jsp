@@ -110,10 +110,12 @@
                     </button>
                   </div>
                 </div>
-                <input type="text" id="pickupAddressInput" name="pickupAddress" required
-                       value="${selfRecipient != null ? selfRecipient.address : ''}"
+                <input type="text" id="pickupAddressInput" name="pickupAddress" required maxlength="255"
+                       value="${not empty param.pickupAddress ? param.pickupAddress : (selfRecipient != null ? selfRecipient.address : '')}"
                        placeholder="Nhập địa chỉ chăm sóc..."
-                       onchange="geocodeBookingAddress()"
+                       oninvalid="this.setCustomValidity('Vui lòng nhập địa chỉ chăm sóc hợp lệ')"
+                       oninput="this.setCustomValidity('')"
+                       onchange="this.value = this.value.trim(); geocodeBookingAddress()"
                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
                 <input type="hidden" id="bookingPickupLat" name="pickupLat" value="" />
                 <input type="hidden" id="bookingPickupLng" name="pickupLng" value="" />

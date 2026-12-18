@@ -11,6 +11,38 @@
   <%@ include file="/WEB-INF/jspf/navbar.jspf" %>
 
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8 space-y-6">
+    <c:if test="${param.claimed == '1'}">
+      <div id="claimSuccessToast" class="fixed top-20 right-4 z-50 max-w-md rounded-2xl bg-emerald-600 text-white px-4 py-3 text-sm font-semibold flex items-center justify-between gap-3 shadow-xl">
+        <span><i class="fa-solid fa-circle-check mr-1.5"></i> Đã nhận đơn thành công! Ca làm việc đã được thêm vào danh sách của bạn.</span>
+        <button type="button" onclick="this.parentElement.remove()" class="text-white/80 hover:text-white text-base font-bold">&times;</button>
+      </div>
+      <script>
+        setTimeout(function () {
+          var t = document.getElementById('claimSuccessToast');
+          if (t) t.remove();
+        }, 4500);
+      </script>
+    </c:if>
+    <c:if test="${not empty param.acceptError}">
+      <div id="acceptErrorToast" class="fixed top-20 right-4 z-50 max-w-md rounded-2xl bg-rose-600 text-white px-4 py-3 text-sm font-semibold flex items-center justify-between gap-3 shadow-xl">
+        <span><i class="fa-solid fa-circle-exclamation mr-1.5"></i>
+          <c:choose>
+            <c:when test="${param.acceptError == 'overlap'}">Không thể nhận đơn: Bạn đã có ca làm việc trùng khung giờ này.</c:when>
+            <c:when test="${param.acceptError == 'taken'}">Đơn này đã được Caregiver khác nhận trước.</c:when>
+            <c:when test="${param.acceptError == 'suspended'}">Tài khoản của bạn đang bị đình chỉ nhận đơn mới.</c:when>
+            <c:when test="${param.acceptError == 'busy'}">Bạn đang trong ca chưa Check-out nên không thể nhận thêm đơn.</c:when>
+            <c:otherwise>Không thể nhận đơn này (<c:out value="${param.acceptError}"/>).</c:otherwise>
+          </c:choose>
+        </span>
+        <button type="button" onclick="this.parentElement.remove()" class="text-white/80 hover:text-white text-base font-bold">&times;</button>
+      </div>
+      <script>
+        setTimeout(function () {
+          var t = document.getElementById('acceptErrorToast');
+          if (t) t.remove();
+        }, 5500);
+      </script>
+    </c:if>
     <!-- Tab 1: Ca được phân công -->
     <div id="tab-assigned" class="shift-panel space-y-6">
     <div id="assignedOnlySection" class="space-y-6">
@@ -333,9 +365,11 @@
                       </c:otherwise>
                     </c:choose>
 
-                    <span class="px-3 py-1 rounded-full border text-xs font-semibold ${s.paymentStatus == 'PAID' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-orange-50 text-orange-700 border-orange-200'}">
-                      ${s.paymentDisplay}
-                    </span>
+                    <c:if test="${s.bookingStatus != 'RELEASED'}">
+                      <span class="px-3 py-1 rounded-full border text-xs font-semibold ${s.paymentStatus == 'PAID' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-orange-50 text-orange-700 border-orange-200'}">
+                        ${s.paymentDisplay}
+                      </span>
+                    </c:if>
                     <c:if test="${s.earlyCheckedInMinutes > 30}">
                       <span class="px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-xs font-bold">
                         <i class="fa-solid fa-clock-rotate-left mr-1"></i>Check-in sớm ${s.earlyCheckedInMinutes} phút
@@ -433,7 +467,7 @@
 
                 <!-- Cột phải: Xem bệnh án + Vòng đời Check-in -> Báo cáo sau ca -> (Chờ trả sau) -> Check-out -->
                 <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 lg:w-56 shrink-0 justify-end">
-                  <c:if test="${s.bookingStatus != 'CANCELLED' && s.bookingStatus != 'WAIT_REPORT' && s.bookingStatus != 'PENDING_FINAL_PAYMENT' && s.bookingStatus != 'READY_TO_CHECKOUT' && s.bookingStatus != 'COMPLETED'}">
+                  <c:if test="${s.bookingStatus != 'CANCELLED' && s.bookingStatus != 'RELEASED' && s.bookingStatus != 'WAIT_REPORT' && s.bookingStatus != 'PENDING_FINAL_PAYMENT' && s.bookingStatus != 'READY_TO_CHECKOUT' && s.bookingStatus != 'COMPLETED'}">
                     <c:choose>
                       <c:when test="${canViewHealthProfile}">
                         <a href="${pageContext.request.contextPath}/caregiver/health-profile?bookingId=${s.bookingId}"
@@ -769,7 +803,7 @@
           </label>
         </div>
         <div id="otherCgCancelReasonWrap" class="hidden">
-          <textarea id="otherCgCancelReasonInput" rows="3" placeholder="Điền lý do hủy khác..."
+          <textarea id="otherCgCancelReasonInput" rows="3" maxlength="255" placeholder="Điền lý do hủy khác..."
                     class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500"></textarea>
         </div>
         <div class="flex justify-end gap-2 pt-2">
