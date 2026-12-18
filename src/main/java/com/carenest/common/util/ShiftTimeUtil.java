@@ -98,4 +98,22 @@ public final class ShiftTimeUtil {
             default -> "Thanh toán";
         };
     }
+
+    /**
+     * Translates system {@code Bookings.cancel_reason} machine codes to readable Vietnamese text
+     * while preserving free-text reasons entered by users or staff.
+     */
+    public static String formatCancelReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            return "Không có";
+        }
+        return switch (reason.trim().toUpperCase()) {
+            case "NO_CAREGIVER_FOUND_TIMEOUT" -> "Hết thời gian tìm điều dưỡng phù hợp";
+            case "NO_CAREGIVER_AVAILABLE" -> "Hiện chưa có điều dưỡng sẵn sàng cho lịch này";
+            case "PAYMENT_TIMEOUT" -> "Quá hạn thanh toán";
+            case "CUSTOMER_CANCELLED" -> "Khách hàng hủy lịch";
+            case "STAFF_CANCELLED" -> "Điều phối viên hủy lịch";
+            default -> reason.trim();
+        };
+    }
 }

@@ -289,7 +289,7 @@ public class ShiftIncidentTicketDAO {
      */
     public int countPendingStaffIncidents() throws SQLException {
         String sql = "SELECT "
-                + "(SELECT COUNT(*) FROM Bookings WHERE booking_status = 'CANCELLED' AND payment_status = 'REFUND_REQUIRED') "
+                + "(SELECT COUNT(*) FROM Bookings WHERE booking_status = 'CANCELLED' AND payment_status IN ('PAID', 'REFUND_REQUIRED')) "
                 + "+ (SELECT COUNT(*) FROM SupportTickets t WHERE " + ticketTypesPredicate()
                 + " AND t.status IN ('OPEN', 'IN_PROGRESS'))";
         try (Connection conn = DbContext.getConnection();

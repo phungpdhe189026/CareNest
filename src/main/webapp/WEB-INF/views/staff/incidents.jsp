@@ -32,6 +32,12 @@
       </div>
     </c:if>
 
+    <c:set var="pendingRefundCount" value="0" />
+    <c:forEach var="inc" items="${incidents}">
+      <c:if test="${inc.paymentStatus == 'REFUND_REQUIRED' || inc.paymentStatus == 'PAID'}">
+        <c:set var="pendingRefundCount" value="${pendingRefundCount + 1}" />
+      </c:if>
+    </c:forEach>
     <c:set var="openTicketsCount" value="0" />
     <c:forEach var="tk" items="${evvTickets}">
       <c:if test="${tk.status != 'RESOLVED'}">
@@ -43,6 +49,9 @@
     <div class="flex flex-wrap gap-2 bg-slate-200/70 p-1.5 rounded-2xl w-fit">
       <button type="button" data-tab="pending" onclick="switchIncidentTab('pending', this)" class="inc-tab px-4 py-2 rounded-xl text-sm font-bold transition bg-white text-brand-700 shadow-sm">
         <i class="fa-solid fa-circle-exclamation mr-1.5"></i> Xử lý sự cố hoàn tiền
+        <c:if test="${pendingRefundCount > 0}">
+          <span class="ml-1.5 px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs">${pendingRefundCount}</span>
+        </c:if>
       </button>
       <button type="button" data-tab="tickets" onclick="switchIncidentTab('tickets', this)" class="inc-tab px-4 py-2 rounded-xl text-sm font-bold transition text-slate-600 hover:text-slate-900">
         <i class="fa-solid fa-user-clock mr-1.5"></i> Sự cố Check-in / Check-out
@@ -87,7 +96,7 @@
                     <span><i class="fa-solid fa-money-bill-wave mr-1 text-slate-400"></i> Tổng tiền: <strong><fmt:formatNumber value="${inc.totalAmount}" type="number" maxFractionDigits="0" /> VNĐ</strong></span>
                   </div>
                   <div class="text-xs text-slate-500">
-                    <span><strong>Lý do hủy:</strong> ${not empty inc.cancelReason ? inc.cancelReason : 'Không có'}</span>
+                    <span><strong>Lý do hủy:</strong> <c:out value="${not empty inc.cancelReasonDisplay ? inc.cancelReasonDisplay : (not empty inc.cancelReason ? inc.cancelReason : 'Không có')}" /></span>
                     <span class="ml-4"><strong>Thời gian hủy:</strong> <c:choose><c:when test="${not empty inc.cancelledAt}"><fmt:formatDate value="${inc.cancelledAt}" pattern="HH:mm dd/MM/yyyy" /></c:when><c:otherwise>--</c:otherwise></c:choose></span>
                   </div>
                 </div>
