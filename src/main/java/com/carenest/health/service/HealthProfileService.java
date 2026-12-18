@@ -135,6 +135,20 @@ public class HealthProfileService {
     }
 
     /**
+     * Kiểm tra PDF đã được lưu trong hồ sơ thuộc tài khoản hiện tại hay chưa.
+     * Service kiểm tra vai trò và dữ liệu đầu vào trước khi giao phép so sánh cho DAO,
+     * nhờ đó Controller quét PDF không cần gọi thẳng lớp truy cập database.
+     */
+    public boolean hasDuplicateHealthPdf(int userId, String role, byte[] pdfBytes) throws SQLException {
+        requireCustomerRole(role);
+        if (userId < 1 || pdfBytes == null || pdfBytes.length == 0) {
+            throw new IllegalArgumentException("Thông tin PDF hoặc tài khoản không hợp lệ.");
+        }
+        // DAO chỉ tìm bản trùng trong phạm vi hồ sơ mà vai trò/tài khoản này sở hữu hoặc được quản lý.
+        return profileDAO.hasDuplicateHealthPdf(userId, role, pdfBytes);
+    }
+
+    /**
      * Kiểm tra dữ liệu/quyền và gọi DAO tạo hoặc cập nhật hồ sơ.
      * Trả thông báo lỗi để Controller đưa lại lên form; trả null nếu lưu thành công.
      */

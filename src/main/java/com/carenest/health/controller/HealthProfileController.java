@@ -24,8 +24,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * Bộ điều khiển theo mô hình MVC cho các luồng hồ sơ sức khỏe.
  *
- * <p>{@code /customer/health} phục vụ người cao tuổi xem/tạo/sửa hồ sơ của mình;
- * {@code /family/recipients} phục vụ người thân quản lý hồ sơ người phụ thuộc;
+ * <p>{@code /customer/health} phục vụ khách hàng xem/tạo/sửa hồ sơ của mình;
  * {@code /caregiver/health-profile} chỉ đọc hồ sơ của khách hàng thuộc ca được
  * phân công. Bộ điều khiển chọn JSP theo đường dẫn và không trả đối tượng database trực tiếp cho View.</p>
  *
@@ -38,7 +37,7 @@ import java.nio.charset.StandardCharsets;
  * truy vấn cơ sở dữ liệu ở DAO, còn JSP chỉ hiển thị DTO và thu thập dữ liệu biểu mẫu.</p>
  */
 @WebServlet(name = "HealthProfileController", urlPatterns = {
-    "/customer/health", "/caregiver/health-profile", "/family/recipients"
+    "/customer/health", "/caregiver/health-profile"
 })
 @MultipartConfig(maxFileSize = 5L * 1024 * 1024, maxRequestSize = 7L * 1024 * 1024)
 public class HealthProfileController extends HttpServlet {
@@ -55,15 +54,9 @@ public class HealthProfileController extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        // Phân luồng theo route trước: điều dưỡng chỉ xem hồ sơ gắn với ca, FAMILY quản lý hồ sơ phụ thuộc.
+        // Điều dưỡng có route chỉ đọc riêng; khách hàng đi tiếp vào trang hồ sơ của tài khoản hiện tại.
         if ("/caregiver/health-profile".equals(request.getServletPath())) {
             showAssignedCaregiverProfile(request, response);
-            return;
-        }
-        // Route FAMILY dùng logic sở hữu riêng, không đi tiếp vào luồng hồ sơ cá nhân của ELDERLY.
-        if ("/family/recipients".equals(request.getServletPath())) {
-            // Trang người phụ thuộc có JSP và quyền truy cập riêng của FAMILY.
-            showFamilyRecipients(request, response);
             return;
         }
         // Danh tính luôn lấy từ session; không tin userId/role do trình duyệt truyền trong URL.
@@ -119,12 +112,6 @@ public class HealthProfileController extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        // POST ở URL người phụ thuộc chuyển sang nhánh riêng để mọi thao tác gắn với chủ tài khoản FAMILY.
-        if ("/family/recipients".equals(request.getServletPath())) {
-            // POST ở route này tạo/sửa/xóa hồ sơ phụ thuộc, không phải hồ sơ cá nhân ELDERLY.
-            saveFamilyRecipient(request, response);
-            return;
-        }
         // Chỉ nhận POST từ tài khoản đã đăng nhập; quyền cụ thể còn được kiểm tra ở Service.
         UserSessionDTO user = currentUser(request, response);
         if (user == null) return;
@@ -282,139 +269,6 @@ public class HealthProfileController extends HttpServlet {
         } catch (SQLException e) {
             throw new ServletException("Unable to load assigned care health profile", e);
         }
-    }
-
-    // Chuẩn bị danh sách và form tạo/sửa hồ sơ phụ thuộc do người thân quản lý.
-    private void showFamilyRecipients(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        // Không tin role gửi từ form; đọc role từ session đăng nhập.
-        UserSessionDTO user = sessionUser(request, response);
-        if (user == null) return;
-        if (!"FAMILY".equalsIgnoreCase(user.getRole())) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return;
-        }
-        try {
-            // Danh sách chỉ chứa hồ sơ phụ thuộc thuộc tài khoản FAMILY trong session.
-            request.setAttribute("recipientProfiles", profileService.findFamilyDependents(
-                    user.getUserId(), user.getRole()));
-            // action=new chỉ dựng DTO rỗng; chưa có ghi dữ liệu cho tới khi người dùng gửi POST.
-            if ("new".equals(request.getParameter("action"))) {
-                request.setAttribute("recipientProfile", new HealthProfileDTO());
-            } else if ("edit".equals(request.getParameter("action"))) {
-                // Service tìm theo cả recipientId lẫn familyUserId để ngăn sửa hồ sơ của tài khoản khác.
-                HealthProfileDTO profile = profileService.findFamilyDependent(parseId(request.getParameter("id")),
-                        user.getUserId(), user.getRole());
-                if (profile == null) {
-                    response.sendRedirect(request.getContextPath() + "/family/recipients?result=notFound");
-                    return;
-                }
-                request.setAttribute("recipientProfile", profile);
-            }
-            request.getRequestDispatcher("/WEB-INF/views/family/recipients.jsp").forward(request, response);
-        } catch (NumberFormatException e) {
-            response.sendRedirect(request.getContextPath() + "/family/recipients?result=notFound");
-        } catch (SQLException e) {
-            throw new ServletException("Unable to load dependent profiles", e);
-        }
-    }
-
-    // Xử lý tạo, sửa hoặc xóa hồ sơ phụ thuộc; mọi thao tác đều giới hạn trong tài khoản FAMILY hiện tại.
-    private void saveFamilyRecipient(HttpServletRequest request, HttpServletResponse response)
-            throws IOException, ServletException {
-        // Xác minh đăng nhập và vai trò trước mọi thao tác thay đổi hồ sơ.
-        UserSessionDTO user = sessionUser(request, response);
-        if (user == null) return;
-        if (!"FAMILY".equalsIgnoreCase(user.getRole())) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return;
-        }
-        request.setCharacterEncoding("UTF-8");
-        try {
-            // Xóa là thao tác riêng, chỉ cần ID; không dựng DTO hay đọc nội dung form hồ sơ.
-            if ("delete".equals(request.getParameter("action"))) {
-                // Service/DAO chỉ xóa nếu hồ sơ đúng chủ sở hữu và chưa được booking/SOS sử dụng.
-                int recipientId = parseId(request.getParameter("recipientId"));
-                boolean deleted = profileService.deleteFamilyDependent(recipientId, user.getUserId(), user.getRole());
-                response.sendRedirect(request.getContextPath() + "/family/recipients?result="
-                        + (deleted ? "deleted" : "inUse"));
-                return;
-            }
-            // Chỉ action=update mới được coi là sửa; mọi form tạo mới sẽ đi theo nhánh tạo.
-            boolean editing = "update".equals(request.getParameter("action"));
-            // Tạo DTO từ dữ liệu form rồi chuyển qua Service để kiểm tra và lưu.
-            HealthProfileDTO profile = readFamilyRecipient(request, editing);
-            // Tệp PDF được gửi cùng form, kiểm tra kích thước/chữ ký rồi gắn vào DTO để lưu với hồ sơ.
-            Part pdfPart = request.getPart("healthPdf");
-            if (pdfPart != null && pdfPart.getSize() > 0) {
-                if (pdfPart.getSize() > MAX_PDF_BYTES) {
-                    request.getSession(true).setAttribute("dependentFormError", "Tệp PDF không được vượt quá 5 MB.");
-                    response.sendRedirect(request.getContextPath() + "/family/recipients?result=invalid");
-                    return;
-                }
-                byte[] pdfBytes;
-                try (var input = pdfPart.getInputStream()) { pdfBytes = input.readAllBytes(); }
-                if (pdfBytes.length < 5 || pdfBytes.length > MAX_PDF_BYTES
-                        || pdfBytes[0] != '%' || pdfBytes[1] != 'P' || pdfBytes[2] != 'D'
-                        || pdfBytes[3] != 'F' || pdfBytes[4] != '-') {
-                    request.getSession(true).setAttribute("dependentFormError", "Tệp đã chọn không phải PDF hợp lệ.");
-                    response.sendRedirect(request.getContextPath() + "/family/recipients?result=invalid");
-                    return;
-                }
-                profile.setHealthPdf(pdfBytes);
-                String submittedName = pdfPart.getSubmittedFileName();
-                String safeName = submittedName == null ? "phieu-kham.pdf" : submittedName.replace('\\', '/');
-                safeName = safeName.substring(safeName.lastIndexOf('/') + 1).replaceAll("[\\r\\n\\\"/]+", "_");
-                profile.setHealthPdfFileName(safeName.length() > 255
-                        ? safeName.substring(safeName.length() - 255) : safeName);
-            }
-            // Service xác thực dữ liệu và quyền sở hữu trước khi gọi DAO ghi hồ sơ người phụ thuộc.
-            String error = profileService.saveFamilyDependent(profile, user.getUserId(), user.getRole(), editing);
-            if (error != null) request.getSession(true).setAttribute("dependentFormError", error);
-            response.sendRedirect(request.getContextPath() + "/family/recipients?result="
-                    + (error == null ? (editing ? "updated" : "created") : "invalid"));
-        } catch (DateTimeParseException | NumberFormatException e) {
-            // Ngày hoặc ID không đúng định dạng: giữ thông báo trong session rồi quay lại màn hồ sơ.
-            request.getSession(true).setAttribute("dependentFormError", "Ngày sinh hoặc số điện thoại chưa hợp lệ.");
-            response.sendRedirect(request.getContextPath() + "/family/recipients?result=invalid");
-        } catch (SQLException | IllegalArgumentException e) {
-            // Lỗi database hoặc lỗi nghiệp vụ ngoài dự kiến cần được ghi log đầy đủ.
-            throw new ServletException("Unable to save dependent profile", e);
-        }
-    }
-
-    private HealthProfileDTO readFamilyRecipient(HttpServletRequest request, boolean editing) {
-        // Chuyển form phụ thuộc thành cùng kiểu DTO hồ sơ sức khỏe, để phần lưu/validation dùng chung Service.
-        HealthProfileDTO profile = new HealthProfileDTO();
-        // ID chỉ được đưa vào DTO khi form sửa; Service xác minh lại ID thuộc tài khoản FAMILY hiện tại.
-        if (editing) profile.setRecipientId(parseId(request.getParameter("recipientId")));
-        // Chuyển ngày sinh sang kiểu ngày; giá trị trống là null, giá trị sai định dạng được xử lý tại catch.
-        profile.setFullName(trim(request.getParameter("fullName")));
-        String dob = trim(request.getParameter("dob"));
-        profile.setDob(dob.isEmpty() ? null : LocalDate.parse(dob));
-        // Chuẩn hóa trường tùy chọn trước khi gán; chuỗi rỗng được lưu thành null.
-        profile.setGender(trimToNull(request.getParameter("gender")));
-        profile.setHomePhone(trimToNull(request.getParameter("homePhone")));
-        profile.setAddress(trim(request.getParameter("address")));
-        profile.setChronicConditions(trimToNull(request.getParameter("chronicConditions")));
-        profile.setAllergies(trimToNull(request.getParameter("allergies")));
-        profile.setHealthNotes(trimToNull(request.getParameter("healthNotes")));
-        profile.setNearestHospitalName(trimToNull(request.getParameter("nearestHospitalName")));
-        profile.setNearestHospitalPhone(trimToNull(request.getParameter("nearestHospitalPhone")));
-        // Phần khám chi tiết sử dụng cùng bộ ánh xạ với hồ sơ cá nhân của người cao tuổi.
-        profile.setExamination(readExamination(request));
-        return profile;
-    }
-
-    private UserSessionDTO sessionUser(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        // Hàm dùng chung để lấy session; không tạo session mới nếu chưa đăng nhập.
-        UserSessionDTO user = request.getSession(false) == null ? null
-                : (UserSessionDTO) request.getSession(false).getAttribute("currentUser");
-        if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
-            return null;
-        }
-        return user;
     }
 
     // Lấy người dùng từ session và giới hạn quyền UC-05 cho FAMILY/ELDERLY.
