@@ -122,6 +122,8 @@
                   data-experience="${cg.experienceYears}"
                   data-expiry="${cg.licenseExpiryDate}"
                   data-address="<c:out value='${cg.baseAddress}'/>"
+                  data-bio="<c:out value='${cg.bio}'/>"
+                  data-license-number="<c:out value='${cg.licenseNumber}'/>"
                   data-services="<c:out value='${cg.services}'/>"
                   data-bio="<c:out value='${cg.bio}'/>"
                   data-rating="${cg.ratingAvg}"
@@ -145,6 +147,8 @@
                   data-license="<c:out value='${cg.licenseNumber}'/>"
                   data-expiry="${cg.licenseExpiryDate}"
                   data-address="<c:out value='${cg.baseAddress}'/>"
+                  data-bio="<c:out value='${cg.bio}'/>"
+                  data-license-number="<c:out value='${cg.licenseNumber}'/>"
                   data-service-ids="${cg.serviceIds}"
                   data-contract-type="${cg.contractType}"
                   data-cert-entries="<c:out value='${cg.certificateEntries}'/>"
@@ -445,7 +449,9 @@
       age: data.age, phone: data.phone, email: data.email, password: '',
       experienceYears: data.experience || '0',
       contractType: data.contractType || 'LABOR_CONTRACT',
-      baseAddress: data.address
+      baseAddress: data.address,
+      licenseNumber: data.licenseNumber,
+      bio: data.bio
     };
     Object.entries(fields).forEach(function ([name, value]) {
       const el = form.elements.namedItem(name);
@@ -516,4 +522,54 @@
     modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
   }
+
+  (function () {
+    const err = '<c:out value="${param.error}"/>';
+    const errMap = {
+      empty_fullname: 'Họ và tên không được để trống.',
+      invalid_phone: 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.',
+      short_password: 'Mật khẩu phải có ít nhất 6 ký tự.',
+      empty_address: 'Địa chỉ làm việc không được để trống.',
+      invalid_age: 'Tuổi Caregiver phải từ 18 đến 75.',
+      invalid_experience: 'Số năm kinh nghiệm phải từ 0 đến (Tuổi - 18).',
+      invalid_expiry: 'Ngày hết hạn chứng chỉ không hợp lệ.',
+      expired_license: 'Ngày hết hạn chứng chỉ phải lớn hơn hoặc bằng ngày hiện tại.',
+      missing_cert: 'Caregiver phải có ít nhất 1 chứng chỉ hợp lệ.',
+      invalid_file: 'File chứng chỉ không hợp lệ (chỉ chấp nhận PDF, JPG, PNG).',
+      file_too_large: 'Dung lượng file chứng chỉ vượt quá giới hạn 10 MB.',
+      invalid_length: 'Thông tin nhập vào vượt quá độ dài cho phép.'
+    };
+    if (err && errMap[err] && typeof showManagerToast === 'function') {
+      showManagerToast(errMap[err], 'error');
+    }
+    <c:if test="${not empty sessionScope.caregiverFormFlash}">
+      const flash = {
+        action: '<c:out value="${sessionScope.caregiverFormFlash.action}"/>',
+        caregiverId: '<c:out value="${sessionScope.caregiverFormFlash.caregiverId}"/>',
+        fullName: '<c:out value="${sessionScope.caregiverFormFlash.fullName}"/>',
+        phone: '<c:out value="${sessionScope.caregiverFormFlash.phone}"/>',
+        email: '<c:out value="${sessionScope.caregiverFormFlash.email}"/>',
+        gender: '<c:out value="${sessionScope.caregiverFormFlash.gender}"/>',
+        age: '<c:out value="${sessionScope.caregiverFormFlash.age}"/>',
+        experienceYears: '<c:out value="${sessionScope.caregiverFormFlash.experienceYears}"/>',
+        licenseNumber: '<c:out value="${sessionScope.caregiverFormFlash.licenseNumber}"/>',
+        bio: '<c:out value="${sessionScope.caregiverFormFlash.bio}"/>',
+        baseAddress: '<c:out value="${sessionScope.caregiverFormFlash.baseAddress}"/>',
+        contractType: '<c:out value="${sessionScope.caregiverFormFlash.contractType}"/>'
+      };
+      const prefix = flash.action === 'update' ? 'modalCg' : 'cg';
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+      setVal(prefix + 'FullName', flash.fullName);
+      setVal(prefix + 'Phone', flash.phone);
+      setVal(prefix + 'Email', flash.email);
+      setVal(prefix + 'Gender', flash.gender);
+      setVal(prefix + 'Age', flash.age);
+      setVal(prefix + 'Experience', flash.experienceYears);
+      setVal(prefix + 'LicenseNumber', flash.licenseNumber);
+      setVal(prefix + 'Bio', flash.bio);
+      setVal(prefix + 'BaseAddress', flash.baseAddress);
+      setVal(prefix + 'ContractType', flash.contractType);
+      <c:remove var="caregiverFormFlash" scope="session"/>
+    </c:if>
+  })();
 </script>

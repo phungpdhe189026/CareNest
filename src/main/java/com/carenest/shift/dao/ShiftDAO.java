@@ -158,7 +158,7 @@ public class ShiftDAO {
                 + "JOIN Services s ON b.service_id = s.service_id "
                 + "LEFT JOIN BookingExcludedCaregivers bec ON b.booking_id = bec.booking_id AND bec.caregiver_id = ? "
                 + "WHERE (b.caregiver_id = ? OR bec.caregiver_id IS NOT NULL) "
-                + "ORDER BY b.start_time ASC, COALESCE(b.checkin_time, b.start_time) ASC, b.booking_id ASC";
+                + "ORDER BY ABS(TIMESTAMPDIFF(SECOND, NOW(), b.start_time)) ASC, b.start_time DESC, b.booking_id DESC";
         boolean canViewHealthProfile = Caregiver.isLaborContract(getCaregiverContractType(caregiverId));
         List<CaregiverShiftDTO> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
@@ -168,11 +168,13 @@ public class ShiftDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     CaregiverShiftDTO dto = mapShiftDto(rs);
-                    dto.setCheckinTime(rs.getTimestamp("checkin_time"));
-                    dto.setCheckinMethod(rs.getString("checkin_method"));
-                    dto.setEarlyCheckinReason(rs.getString("early_checkin_reason"));
-                    dto.setCheckoutTime(rs.getTimestamp("checkout_time"));
-                    dto.setHasReport(rs.getBoolean("has_report"));
+                    if (!"RELEASED".equals(dto.getBookingStatus())) {
+                        dto.setCheckinTime(rs.getTimestamp("checkin_time"));
+                        dto.setCheckinMethod(rs.getString("checkin_method"));
+                        dto.setEarlyCheckinReason(rs.getString("early_checkin_reason"));
+                        dto.setCheckoutTime(rs.getTimestamp("checkout_time"));
+                        dto.setHasReport(rs.getBoolean("has_report"));
+                    }
                     if (!canViewHealthProfile) {
                         dto.setChronicConditions(null);
                         dto.setHealthNotes(null);
@@ -180,7 +182,6 @@ public class ShiftDAO {
                     list.add(dto);
                 }
             }
-            list.sort(Comparator.comparing(CaregiverShiftDTO::getDistanceKm, Comparator.nullsLast(Comparator.naturalOrder())));
             return list;
         }
     }

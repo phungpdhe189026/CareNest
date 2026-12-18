@@ -27,6 +27,11 @@
         <i class="fa-solid fa-circle-check mr-1.5"></i> Giao dịch thanh toán đã hoàn tất thành công!
       </div>
     </c:if>
+    <c:if test="${param.payment == 'pay_later_success'}">
+      <div class="appt-toast pointer-events-auto shadow-lg rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+        <i class="fa-solid fa-circle-check mr-1.5"></i> Đã chuyển đơn sang hình thức Thanh toán sau (Pay Later) thành công!
+      </div>
+    </c:if>
     <c:if test="${param.booking == 'duplicate'}">
       <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900" role="status">
         Phiếu đặt lịch đã được gửi hoặc hết hiệu lực. Hãy kiểm tra lịch hẹn trước khi đặt lại.

@@ -42,9 +42,9 @@
     </div>
     <div id="${prefix}LicenseFilesWrap" class="space-y-2">
       <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
-        <input id="${prefix}LicenseFile" type="file" name="licenseFiles" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="${prefix}LicenseFileHint"
+        <input id="${prefix}LicenseFile" type="file" name="licenseFiles" accept=".pdf,.jpg,.jpeg,.png" ${creating ? 'required' : ''} aria-describedby="${prefix}LicenseFileHint"
                class="w-full sm:flex-1 rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100" />
-        <input type="date" name="licenseExpiryDates" ${creating ? 'required' : ''} title="Ngày hết hạn chứng chỉ"
+        <input type="date" name="licenseExpiryDates" ${creating ? 'required' : ''} min="<%= java.time.LocalDate.now().toString() %>" title="Ngày hết hạn chứng chỉ"
                class="w-full sm:w-44 rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white" />
       </div>
     </div>
@@ -66,7 +66,15 @@
   </div>
   <div class="sm:col-span-2 lg:col-span-3">
     <label for="${prefix}BaseAddress" class="block text-sm font-semibold text-slate-600 mb-1">Địa chỉ làm việc <span class="text-red-500">*</span></label>
-    <input id="${prefix}BaseAddress" type="text" name="baseAddress" required placeholder="VD: Hà Nội" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+    <input id="${prefix}BaseAddress" type="text" name="baseAddress" required maxlength="255" pattern=".*\S.*" title="Địa chỉ làm việc không được để trống" placeholder="VD: Hà Nội" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+  </div>
+  <div>
+    <label for="${prefix}LicenseNumber" class="block text-sm font-semibold text-slate-600 mb-1">Số chứng chỉ / Giấy phép</label>
+    <input id="${prefix}LicenseNumber" type="text" name="licenseNumber" maxlength="50" placeholder="VD: CCHN-2024-001" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+  </div>
+  <div class="sm:col-span-2">
+    <label for="${prefix}Bio" class="block text-sm font-semibold text-slate-600 mb-1">Giới thiệu / Tiểu sử</label>
+    <textarea id="${prefix}Bio" name="bio" rows="2" maxlength="1000" placeholder="Kinh nghiệm chăm sóc, chuyên môn..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"></textarea>
   </div>
 </div>
 <div>
