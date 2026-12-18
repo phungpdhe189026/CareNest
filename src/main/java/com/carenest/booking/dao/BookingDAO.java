@@ -450,17 +450,58 @@ public class BookingDAO {
     }
 
     private void expire(Connection c, String condition, String reason) throws SQLException {
-        for (var row : rows(c, "SELECT booking_id FROM Bookings WHERE " + condition + " LIMIT 100")) {
-            int id = (int) row.get("booking_id");
+        for (var row : rows(c, "SELECT booking_id, booking_code, creator_user_id, payer_user_id, total_amount, payment_status "
+                + "FROM Bookings WHERE " + condition + " LIMIT 100")) {
+            int id = ((Number) row.get("booking_id")).intValue();
             c.setAutoCommit(false);
             try {
                 int changed = update(c, "UPDATE Bookings SET booking_status='CANCELLED', cancelled_at=NOW(), "
                         + "cancel_reason=?, payment_status=IF(payment_status='PAID' AND total_amount>0,'REFUND_REQUIRED','UNPAID') "
                         + "WHERE booking_id=? AND " + condition, reason, id);
-                if (changed == 1) LoyaltyService.settle(c, BOOKING, id);
+                if (changed == 1) {
+                    LoyaltyService.settle(c, BOOKING, id);
+                    if ("NO_CAREGIVER_FOUND_TIMEOUT".equals(reason) || "PAYMENT_TIMEOUT".equals(reason)) {
+                        insertAutoCancelNotifications(c, id, row, reason);
+                    }
+                }
                 c.commit();
             } catch (SQLException | RuntimeException ex) { c.rollback(); throw ex; }
             finally { c.setAutoCommit(true); }
+        }
+    }
+
+    private void insertAutoCancelNotifications(Connection c, int bookingId, Map<String, Object> row, String reason)
+            throws SQLException {
+        java.util.Set<Integer> userIds = new java.util.LinkedHashSet<>();
+        if (row.get("creator_user_id") instanceof Number n1) {
+            userIds.add(n1.intValue());
+        }
+        if (row.get("payer_user_id") instanceof Number n2) {
+            userIds.add(n2.intValue());
+        }
+        if (userIds.isEmpty()) {
+            return;
+        }
+        String code = String.valueOf(row.get("booking_code"));
+        boolean refundNeeded = "PAID".equals(row.get("payment_status"))
+                && row.get("total_amount") instanceof java.math.BigDecimal amt
+                && amt.signum() > 0;
+        String title = "NO_CAREGIVER_FOUND_TIMEOUT".equals(reason)
+                ? "Không tìm thấy điều dưỡng cho đơn #" + code
+                : "Đơn #" + code + " đã tự động hủy";
+        String msg = "Đơn #" + code + " đã bị hủy: " + ShiftTimeUtil.formatCancelReason(reason) + "."
+                + (refundNeeded ? " Nhân viên CSKH sẽ hỗ trợ hoàn tiền ngoài hệ thống cho bạn." : "");
+        String sql = "INSERT INTO Notifications (user_id, booking_id, noti_type, title, message, action_url) "
+                + "VALUES (?, ?, 'BOOKING_CANCELLED', ?, ?, '/customer/appointments')";
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int uid : userIds) {
+                ps.setInt(1, uid);
+                ps.setInt(2, bookingId);
+                ps.setString(3, title.length() <= 150 ? title : title.substring(0, 150));
+                ps.setString(4, msg.length() <= 500 ? msg : msg.substring(0, 500));
+                ps.addBatch();
+            }
+            ps.executeBatch();
         }
     }
 
@@ -814,7 +855,9 @@ public class BookingDAO {
                 row.put("gatewayPaid", rs.getBigDecimal("gateway_paid"));
                 row.put("paymentMethod", rs.getString("payment_method"));
                 row.put("paymentStatus", rs.getString("payment_status"));
-                row.put("cancelReason", rs.getString("cancel_reason"));
+                String cancelReason = rs.getString("cancel_reason");
+                row.put("cancelReason", cancelReason);
+                row.put("cancelReasonDisplay", ShiftTimeUtil.formatCancelReason(cancelReason));
                 row.put("cancelledAt", rs.getTimestamp("cancelled_at"));
                 row.put("serviceName", rs.getString("service_name"));
                 row.put("customerName", rs.getString("customer_name"));

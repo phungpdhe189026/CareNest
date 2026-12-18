@@ -12,7 +12,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.sql.SQLException;
-import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -49,10 +48,8 @@ public class NotificationServlet extends HttpServlet {
             }
 
             if ("FAMILY".equals(role) || "ELDERLY".equals(role)) {
-                LocalDateTime lastReadAt = (LocalDateTime) session.getAttribute("customerNotifReadAt");
-                List<NotificationFeedItem> items = telemetrySosService.loadCustomerNotificationFeed(
-                        user.getUserId(), lastReadAt);
-                long unreadCount = items.stream().filter(i -> !i.isRead()).count();
+                int unreadCount = telemetrySosService.countUnreadNotifications(user.getUserId());
+                List<NotificationFeedItem> items = telemetrySosService.loadCustomerNotificationFeed(user.getUserId());
                 Map<String, Object> payload = new HashMap<>();
                 payload.put("unreadCount", unreadCount);
                 payload.put("items", items);
@@ -81,7 +78,6 @@ public class NotificationServlet extends HttpServlet {
             response.getWriter().write("{\"error\":\"unauthorized\"}");
             return;
         }
-        session.setAttribute("customerNotifReadAt", LocalDateTime.now());
         try {
             telemetrySosService.markAllNotificationsRead(user.getUserId());
             response.getWriter().write("{\"ok\":true}");

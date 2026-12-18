@@ -83,7 +83,10 @@ public class Notification implements Serializable {
         if (notiType.equals("PAYMENT_REFUND_REQUIRED")) {
             return "Chờ hoàn tiền";
         }
-        if (notiType.startsWith("STAFF_")) {
+        if (notiType.equals("BOOKING_CANCELLED")) {
+            return "Đơn đã hủy";
+        }
+        if (notiType.startsWith("BOOKING_") || notiType.startsWith("STAFF_")) {
             return "Cập nhật lịch";
         }
         return "Thông báo";

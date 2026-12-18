@@ -22,11 +22,7 @@ public class IncidentService {
     }
 
     public boolean resolveIncident(int bookingId) throws SQLException {
-        if (bookingId <= 0) {
-            return false;
-        }
-        bookingDAO.markIncidentResolved(bookingId);
-        return true;
+        return bookingId > 0 && bookingDAO.markIncidentResolved(bookingId);
     }
 
     public List<Map<String, Object>> listShiftIncidentTickets() throws SQLException {

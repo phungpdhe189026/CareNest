@@ -220,7 +220,23 @@
                 if (!this.open) return;
                 fetch('${pageContext.request.contextPath}/api/notifications/mark-read', { method: 'POST' })
                   .then(response => {
-                    if (response.ok) document.getElementById('customerNotifBadge').classList.add('hidden');
+                    if (!response.ok) return;
+                    const badge = document.getElementById('customerNotifBadge');
+                    if (badge) {
+                      badge.textContent = '0';
+                      badge.classList.add('hidden');
+                    }
+                    const list = document.getElementById('customerNotifList');
+                    if (list) {
+                      list.querySelectorAll('.notif-item.unread').forEach(item => {
+                        item.classList.remove('unread', 'bg-brand-50/30');
+                      });
+                      list.querySelectorAll('.unread-dot').forEach(dot => dot.remove());
+                      list.querySelectorAll('.notif-time').forEach(tm => {
+                        tm.classList.remove('text-brand-600', 'font-semibold');
+                        tm.classList.add('text-slate-400');
+                      });
+                    }
                   }).catch(() => {});
               });
             </script>
