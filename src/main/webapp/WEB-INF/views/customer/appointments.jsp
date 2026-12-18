@@ -48,8 +48,18 @@
       </div>
     </c:if>
     <c:if test="${param.payment == 'failed'}">
-      <div class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
         <i class="fa-solid fa-circle-exclamation mr-1.5"></i> Thanh toán không thành công. Bạn có thể thử lại.
+      </div>
+    </c:if>
+    <c:if test="${not empty param.error}">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium">
+        <i class="fa-solid fa-circle-exclamation mr-1.5"></i>
+        <c:choose>
+          <c:when test="${param.error == 'invalid_state'}">Trạng thái đơn hàng hoặc yêu cầu thanh toán không hợp lệ.</c:when>
+          <c:when test="${param.error == 'invalid_booking'}">Mã đơn đặt lịch không hợp lệ hoặc không tồn tại.</c:when>
+          <c:otherwise>Đã xảy ra lỗi. Vui lòng thử lại.</c:otherwise>
+        </c:choose>
       </div>
     </c:if>
     <c:if test="${param.rescanned == 'matched'}">
@@ -396,7 +406,7 @@
           </label>
         </div>
         <div id="otherCancelReasonWrap" class="hidden">
-          <textarea id="otherCancelReasonInput" rows="3" placeholder="Điền lý do hủy khác..."
+          <textarea id="otherCancelReasonInput" rows="3" maxlength="255" placeholder="Điền lý do hủy khác..."
                     class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500"></textarea>
         </div>
         <div class="flex justify-end gap-2 pt-2">

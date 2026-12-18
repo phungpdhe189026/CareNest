@@ -38,6 +38,15 @@
         <span>Đã cập nhật trạng thái sẵn sàng nhận ca của nhân viên.</span>
       </div>
     </c:if>
+    <c:if test="${not empty param.error}">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700 font-medium flex items-center gap-2">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <span><c:choose>
+          <c:when test="${param.error == 'invalid_input'}">Dữ liệu hoặc mã nhân viên không hợp lệ.</c:when>
+          <c:otherwise>Thao tác không thành công. Vui lòng thử lại.</c:otherwise>
+        </c:choose></span>
+      </div>
+    </c:if>
 
     <!-- KPI Cards -->
     <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">

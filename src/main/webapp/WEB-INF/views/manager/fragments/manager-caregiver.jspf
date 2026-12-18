@@ -193,7 +193,7 @@
                              formAction="${caregiverPostUrl}" formId="${caregiverCreating ? 'caregiverForm' : 'editCaregiverModalForm'}" multipart="true"
                              submitLabel="${caregiverCreating ? 'Thêm nhân sự' : 'Lưu cập nhật'}">
       <input type="hidden" name="action" value="${caregiverFormMode == 'create' ? 'create' : 'update'}" />
-      <input type="hidden" name="caregiverId" value="" />
+      <input type="hidden" id="modalCgId" name="caregiverId" value="" />
       <employee:employee-fields prefix="${caregiverFormPrefix}" creating="${caregiverCreating}" initialPassword="${caregiverCreating ? 'AnTam2026' : ''}" />
       <employee:caregiver-fields prefix="${caregiverFormPrefix}" creating="${caregiverCreating}" services="${services}" />
     </employee:employee-modal>
@@ -288,6 +288,12 @@
     <c:if test="${param.error == 'duplicate_email'}">showManagerToast('Email đã được sử dụng bởi tài khoản khác.', 'error');</c:if>
     <c:if test="${param.error == 'duplicate'}">showManagerToast('Số điện thoại hoặc Email đã tồn tại trong hệ thống.', 'error');</c:if>
     <c:if test="${param.error == 'missing_cert'}">showManagerToast('Vui lòng upload ít nhất 1 chứng chỉ hành nghề khi tạo tài khoản mới.', 'error');</c:if>
+    <c:if test="${param.error == 'active_shift_in_progress'}">showManagerToast('Không thể khóa tài khoản Caregiver đang có ca thực hiện (IN_PROGRESS / WAIT_REPORT). Vui lòng xử lý ca trước.', 'warning');</c:if>
+    <c:if test="${param.error == 'invalid_email'}">showManagerToast('Email không hợp lệ hoặc vượt quá 100 ký tự.', 'error');</c:if>
+    <c:if test="${param.error == 'invalid_license_number'}">showManagerToast('Số chứng chỉ không được vượt quá 50 ký tự.', 'error');</c:if>
+    <c:if test="${param.error == 'invalid_coordinates'}">showManagerToast('Tọa độ địa chỉ không hợp lệ.', 'error');</c:if>
+    <c:if test="${param.error == 'invalid_input'}">showManagerToast('Dữ liệu gửi lên không hợp lệ.', 'error');</c:if>
+    <c:if test="${param.error == 'server_error'}">showManagerToast('Có lỗi hệ thống xảy ra. Vui lòng thử lại.', 'error');</c:if>
   });
 
   function openViolationsModal(btn) {
@@ -558,6 +564,12 @@
         contractType: '<c:out value="${sessionScope.caregiverFormFlash.contractType}"/>'
       };
       const prefix = flash.action === 'update' ? 'modalCg' : 'cg';
+      if (flash.action === 'update') {
+        const editModal = document.getElementById('editCaregiverModal');
+        if (editModal) editModal.classList.remove('hidden');
+        const idInput = document.getElementById('modalCgId');
+        if (idInput && flash.caregiverId) idInput.value = flash.caregiverId;
+      }
       const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
       setVal(prefix + 'FullName', flash.fullName);
       setVal(prefix + 'Phone', flash.phone);

@@ -50,7 +50,15 @@ public class BookingController extends HttpServlet {
             String action = request.getParameter("action");
             String bookingIdParam = request.getParameter("bookingId");
             if ("status".equals(action) && bookingIdParam != null && !bookingIdParam.isBlank()) {
-                int bookingId = Integer.parseInt(bookingIdParam.trim());
+                int bookingId;
+                try {
+                    bookingId = Integer.parseInt(bookingIdParam.trim());
+                } catch (NumberFormatException e) {
+                    response.setContentType("application/json; charset=UTF-8");
+                    response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    response.getWriter().write("{\"error\":\"invalid_booking_id\"}");
+                    return;
+                }
                 Booking b = bookingDAO.getBookingById(bookingId);
                 response.setContentType("application/json; charset=UTF-8");
                 if (!isOwner(b, user)) {
@@ -80,11 +88,16 @@ public class BookingController extends HttpServlet {
                 return;
             }
             if (bookingIdParam != null && !bookingIdParam.isBlank()) {
-                int bookingId = Integer.parseInt(bookingIdParam.trim());
-                Booking b = bookingDAO.getBookingById(bookingId);
-                if (isOwner(b, user)) {
-                    Service service = bookingService.getActiveServiceById(b.getServiceId());
-                    forwardConfirmView(request, response, b, service);
+                try {
+                    int bookingId = Integer.parseInt(bookingIdParam.trim());
+                    Booking b = bookingDAO.getBookingById(bookingId);
+                    if (isOwner(b, user)) {
+                        Service service = bookingService.getActiveServiceById(b.getServiceId());
+                        forwardConfirmView(request, response, b, service);
+                        return;
+                    }
+                } catch (NumberFormatException ignored) {
+                    response.sendRedirect(request.getContextPath() + "/customer/appointments?error=invalid_booking");
                     return;
                 }
             }
@@ -153,6 +166,21 @@ public class BookingController extends HttpServlet {
 
     private void handleCreateBooking(HttpServletRequest request, HttpServletResponse response, UserSessionDTO user)
             throws SQLException, ServletException, IOException {
+        int serviceId;
+        try {
+            serviceId = Integer.parseInt(request.getParameter("serviceId"));
+        } catch (Exception e) {
+            request.setAttribute("error", "Vui lòng chọn dịch vụ hợp lệ.");
+            doGet(request, response);
+            return;
+        }
+        Service service = bookingService.getActiveServiceById(serviceId);
+        if (service == null) {
+            request.setAttribute("error", "Dịch vụ không tồn tại hoặc đã tạm ngưng.");
+            doGet(request, response);
+            return;
+        }
+
         String code = request.getParameter("bookingCode");
         HttpSession session = request.getSession();
         synchronized (session) {
@@ -160,13 +188,6 @@ public class BookingController extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + "/customer/appointments?booking=duplicate");
                 return;
             }
-        }
-        int serviceId = Integer.parseInt(request.getParameter("serviceId"));
-        Service service = serviceDAO.getServiceById(serviceId);
-        if (service == null) {
-            request.setAttribute("error", "Dịch vụ không tồn tại.");
-            doGet(request, response);
-            return;
         }
 
         String rawMode = request.getParameter("bookingMode");
@@ -233,8 +254,21 @@ public class BookingController extends HttpServlet {
 
         CareRecipient recipient;
         if ("FAMILY".equalsIgnoreCase(user.getRole())) {
-            int recipientId = Integer.parseInt(request.getParameter("recipientId"));
+            int recipientId;
+            try {
+                recipientId = Integer.parseInt(request.getParameter("recipientId"));
+            } catch (Exception e) {
+                request.setAttribute("error", "Vui lòng chọn người thân cần chăm sóc.");
+                doGet(request, response);
+                return;
+            }
             recipient = bookingDAO.getRecipientById(recipientId);
+            if (recipient == null || recipient.getGuardianUserId() == null
+                    || recipient.getGuardianUserId() != user.getUserId()) {
+                request.setAttribute("error", "Không tìm thấy hồ sơ người thân hợp lệ.");
+                doGet(request, response);
+                return;
+            }
         } else {
             recipient = bookingDAO.getRecipientByElderlyUser(user.getUserId());
             if (recipient == null) {
@@ -321,8 +355,11 @@ public class BookingController extends HttpServlet {
         int bookingId = Integer.parseInt(request.getParameter("bookingId"));
         String from = request.getParameter("from");
         String reason = request.getParameter("reason");
-        boolean cancelled = bookingDAO.cancelBooking(bookingId, user.getUserId(),
-                (reason != null && !reason.isBlank()) ? reason.trim() : "Customer cancelled");
+        String safeReason = (reason != null && !reason.isBlank()) ? reason.trim() : "Customer cancelled";
+        if (safeReason.length() > 255) {
+            safeReason = safeReason.substring(0, 255);
+        }
+        boolean cancelled = bookingDAO.cancelBooking(bookingId, user.getUserId(), safeReason);
         Booking after = bookingDAO.getBookingById(bookingId);
         boolean refundRequired = cancelled && after != null && "REFUND_REQUIRED".equals(after.getPaymentStatus());
         String target = "appointments".equals(from) ? "/customer/appointments" : "/customer/booking";

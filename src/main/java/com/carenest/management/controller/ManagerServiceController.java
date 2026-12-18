@@ -55,15 +55,16 @@ public class ManagerServiceController extends HttpServlet {
                     response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=too_long");
                     return;
                 }
-                String cmpNew = cleaned.replace('_', ' ').replaceAll("\\s+", " ");
-                Set<String> existing = new LinkedHashSet<>(serviceDAO.getDistinctCategories());
-                boolean isDuplicate = existing.stream()
-                        .anyMatch(c -> c != null && c.trim().replace('_', ' ').replaceAll("\\s+", " ").equalsIgnoreCase(cmpNew));
-                if (isDuplicate) {
+                if (serviceDAO.categoryExists(cleaned, null)) {
                     response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=duplicate");
                     return;
                 }
-                serviceDAO.createCategory(cleaned);
+                try {
+                    serviceDAO.createCategory(cleaned);
+                } catch (SQLIntegrityConstraintViolationException ex) {
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=duplicate");
+                    return;
+                }
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?catSuccess=1");
                 return;
             }
@@ -79,17 +80,20 @@ public class ManagerServiceController extends HttpServlet {
                     response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=too_long");
                     return;
                 }
-                String cmpNew = cleanedNew.replace('_', ' ').replaceAll("\\s+", " ");
-                String cmpOld = oldName.trim().replace('_', ' ').replaceAll("\\s+", " ");
-                Set<String> existing = new LinkedHashSet<>(serviceDAO.getDistinctCategories());
-                boolean isDuplicate = existing.stream()
-                        .filter(c -> c != null && !c.trim().replace('_', ' ').replaceAll("\\s+", " ").equalsIgnoreCase(cmpOld))
-                        .anyMatch(c -> c.trim().replace('_', ' ').replaceAll("\\s+", " ").equalsIgnoreCase(cmpNew));
-                if (isDuplicate) {
+                if (serviceDAO.categoryExists(cleanedNew, oldName)) {
                     response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=duplicate");
                     return;
                 }
-                serviceDAO.renameCategory(oldName, cleanedNew);
+                try {
+                    int updated = serviceDAO.renameCategory(oldName, cleanedNew);
+                    if (updated <= 0) {
+                        response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=not_found");
+                        return;
+                    }
+                } catch (SQLIntegrityConstraintViolationException ex) {
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=duplicate");
+                    return;
+                }
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?catUpdated=1");
                 return;
             }
@@ -106,7 +110,13 @@ public class ManagerServiceController extends HttpServlet {
                 return;
             }
             if ("delete".equals(action)) {
-                int serviceId = Integer.parseInt(request.getParameter("serviceId"));
+                int serviceId;
+                try {
+                    serviceId = Integer.parseInt(request.getParameter("serviceId"));
+                } catch (Exception e) {
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_input");
+                    return;
+                }
                 try {
                     serviceDAO.deleteService(serviceId);
                     response.sendRedirect(request.getContextPath() + "/manager/catalog?deleted=1");
@@ -128,6 +138,10 @@ public class ManagerServiceController extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?error=empty_type");
                 return;
             }
+            if (serviceType.length() > 100 || !serviceDAO.categoryExists(serviceType, null)) {
+                response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_type");
+                return;
+            }
             String rawDescription = request.getParameter("description");
             String description = rawDescription != null ? rawDescription.trim() : "";
             if (description.isEmpty() || description.length() > 2000) {
@@ -141,7 +155,9 @@ public class ManagerServiceController extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_price");
                 return;
             }
-            if (basePrice.compareTo(BigDecimal.ZERO) <= 0 || basePrice.compareTo(new BigDecimal("100000000")) > 0) {
+            if (basePrice.compareTo(BigDecimal.ZERO) <= 0
+                    || basePrice.compareTo(new BigDecimal("99999999.99")) > 0
+                    || basePrice.scale() > 2) {
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_price");
                 return;
             }
@@ -152,12 +168,20 @@ public class ManagerServiceController extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_duration");
                 return;
             }
-            if (Double.isNaN(durationHours) || Double.isInfinite(durationHours) || durationHours <= 0 || durationHours > 24) {
+            if (Double.isNaN(durationHours) || Double.isInfinite(durationHours) || durationHours < 0.25 || durationHours > 24) {
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_duration");
                 return;
             }
 
-            Integer excludeId = "update".equals(action) ? Integer.parseInt(request.getParameter("serviceId")) : null;
+            Integer excludeId = null;
+            if ("update".equals(action)) {
+                try {
+                    excludeId = Integer.parseInt(request.getParameter("serviceId"));
+                } catch (Exception e) {
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_input");
+                    return;
+                }
+            }
             if (serviceDAO.existsByName(serviceName, excludeId)) {
                 response.sendRedirect(request.getContextPath() + "/manager/catalog?error=duplicate_name");
                 return;
@@ -171,7 +195,20 @@ public class ManagerServiceController extends HttpServlet {
             s.setDurationHours(durationHours);
             s.setTargetConditions(request.getParameter("targetConditions"));
             String feeStr = request.getParameter("lateCancelFeePct");
-            s.setLateCancelFeePct(feeStr != null && !feeStr.isBlank() ? Integer.parseInt(feeStr) : ("update".equals(action) ? 0 : 20));
+            int lateCancelFeePct = "update".equals(action) ? 0 : 20;
+            if (feeStr != null && !feeStr.isBlank()) {
+                try {
+                    lateCancelFeePct = Integer.parseInt(feeStr.trim());
+                } catch (NumberFormatException e) {
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_fee");
+                    return;
+                }
+                if (lateCancelFeePct < 0 || lateCancelFeePct > 100) {
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_fee");
+                    return;
+                }
+            }
+            s.setLateCancelFeePct(lateCancelFeePct);
             s.setActive(!"false".equals(request.getParameter("isActive")));
 
             if ("update".equals(action)) {
@@ -181,8 +218,10 @@ public class ManagerServiceController extends HttpServlet {
                 serviceDAO.createService(s);
             }
             response.sendRedirect(request.getContextPath() + "/manager/catalog?success=1");
-        } catch (SQLException | NumberFormatException e) {
-            throw new ServletException("Failed to save category/service", e);
+        } catch (NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_input");
+        } catch (SQLException e) {
+            response.sendRedirect(request.getContextPath() + "/manager/catalog?error=server_error");
         }
     }
 

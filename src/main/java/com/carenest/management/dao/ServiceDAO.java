@@ -78,9 +78,26 @@ public class ServiceDAO {
         }
     }
 
+    public boolean categoryExists(String categoryName, String excludeCategoryName) throws SQLException {
+        ensureCategoriesTable();
+        String sql = (excludeCategoryName == null || excludeCategoryName.isBlank())
+                ? "SELECT 1 FROM ServiceCategories WHERE LOWER(TRIM(category_name)) = LOWER(TRIM(?)) LIMIT 1"
+                : "SELECT 1 FROM ServiceCategories WHERE LOWER(TRIM(category_name)) = LOWER(TRIM(?)) AND LOWER(TRIM(category_name)) <> LOWER(TRIM(?)) LIMIT 1";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, categoryName);
+            if (excludeCategoryName != null && !excludeCategoryName.isBlank()) {
+                ps.setString(2, excludeCategoryName);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     public void createCategory(String name) throws SQLException {
         ensureCategoriesTable();
-        String sql = "INSERT IGNORE INTO ServiceCategories (category_name) VALUES (?)";
+        String sql = "INSERT INTO ServiceCategories (category_name) VALUES (?)";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, name);

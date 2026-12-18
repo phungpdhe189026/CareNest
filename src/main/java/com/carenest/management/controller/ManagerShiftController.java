@@ -48,7 +48,10 @@ public class ManagerShiftController extends HttpServlet {
                 int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
                 liveShiftService.toggleCaregiverAvailability(caregiverId);
             }
-        } catch (SQLException | NumberFormatException e) {
+        } catch (NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/manager/shifts?error=invalid_input");
+            return;
+        } catch (SQLException e) {
             throw new ServletException("Failed to process manager live shift action: " + action, e);
         }
 

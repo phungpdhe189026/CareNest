@@ -57,7 +57,9 @@ public class StaffReviewTicketController extends HttpServlet {
             } else {
                 response.sendRedirect(baseRedirect);
             }
-        } catch (SQLException | NumberFormatException e) {
+        } catch (NumberFormatException e) {
+            response.sendRedirect(baseRedirect + "?replied=0");
+        } catch (SQLException e) {
             throw new ServletException("Failed to process staff review action: " + action, e);
         }
     }

@@ -71,10 +71,16 @@ public class ManagerCaregiverController extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        String action = request.getParameter("action");
         try {
+            String action = request.getParameter("action");
             if ("delete".equals(action)) {
-                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                int caregiverId;
+                try {
+                    caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                } catch (NumberFormatException e) {
+                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_input");
+                    return;
+                }
                 if (caregiverDAO.hasActiveShifts(caregiverId)) {
                     response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&deleteError=has_active_shifts");
                     return;
@@ -82,18 +88,26 @@ public class ManagerCaregiverController extends HttpServlet {
                 try {
                     caregiverDAO.deleteCaregiverAccount(caregiverId);
                     response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&deleted=1");
-                } catch (IllegalStateException ex) {
-            response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=file_too_large");
-        } catch (SQLIntegrityConstraintViolationException ex) {
+                } catch (SQLIntegrityConstraintViolationException ex) {
                     response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&deleteError=in_use");
                 }
                 return;
             }
 
             if ("toggle_status".equals(action)) {
-                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                int caregiverId;
+                try {
+                    caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                } catch (Exception e) {
+                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_input");
+                    return;
+                }
                 String targetStatus = request.getParameter("targetStatus");
                 String normalized = "BLOCKED".equalsIgnoreCase(targetStatus) ? "BLOCKED" : "ACTIVE";
+                if ("BLOCKED".equals(normalized) && caregiverDAO.hasActiveShift(caregiverId)) {
+                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=active_shift_in_progress");
+                    return;
+                }
                 caregiverDAO.toggleCaregiverStatus(caregiverId, normalized);
                 response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&statusUpdated=1");
                 return;
@@ -126,7 +140,13 @@ public class ManagerCaregiverController extends HttpServlet {
             List<Integer> serviceIds = parseServiceIds(request.getParameterValues("serviceIds"));
 
             if ("update_services".equals(action)) {
-                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                int caregiverId;
+                try {
+                    caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                } catch (Exception e) {
+                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_input");
+                    return;
+                }
                 caregiverDAO.updateCaregiverServices(caregiverId, serviceIds);
                 response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&updated=1");
                 return;
@@ -134,35 +154,41 @@ public class ManagerCaregiverController extends HttpServlet {
 
             String fullName = request.getParameter("fullName") != null ? request.getParameter("fullName").trim() : "";
             String phone = request.getParameter("phone") != null ? request.getParameter("phone").trim() : "";
+            String email = request.getParameter("email") != null ? request.getParameter("email").trim() : "";
             String baseAddress = request.getParameter("baseAddress") != null ? request.getParameter("baseAddress").trim() : "";
+            String licenseNumber = request.getParameter("licenseNumber") != null ? request.getParameter("licenseNumber").trim() : "";
             String rawPassword = request.getParameter("password");
             boolean hasPassword = rawPassword != null && !rawPassword.isBlank();
 
-            if (fullName.isEmpty()) {
-                saveFormFlash(request);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=empty_fullname");
+            if (fullName.isEmpty() || fullName.length() > 100) {
+                redirectWithFormError(request, response, action, "empty_fullname");
                 return;
             }
             if (!phone.matches("^0\\d{9}$")) {
-                saveFormFlash(request);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_phone");
+                redirectWithFormError(request, response, action, "invalid_phone");
+                return;
+            }
+            if (email.isEmpty() || email.length() > 100 || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+                redirectWithFormError(request, response, action, "invalid_email");
                 return;
             }
             if ((!"update".equals(action) && !hasPassword) || (hasPassword && rawPassword.length() < 6)) {
-                saveFormFlash(request);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=short_password");
+                redirectWithFormError(request, response, action, "short_password");
                 return;
             }
-            if (baseAddress.isEmpty()) {
-                saveFormFlash(request);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=empty_address");
+            if (baseAddress.isEmpty() || baseAddress.length() > 255) {
+                redirectWithFormError(request, response, action, "empty_address");
+                return;
+            }
+            if (licenseNumber.length() > 50) {
+                redirectWithFormError(request, response, action, "invalid_license_number");
                 return;
             }
 
             User user = new User();
             user.setFullName(fullName);
             user.setPhone(phone);
-            user.setEmail(request.getParameter("email"));
+            user.setEmail(email);
             if (hasPassword) {
                 user.setPasswordHash(PasswordUtil.hashPassword(rawPassword));
             }
@@ -174,13 +200,11 @@ public class ManagerCaregiverController extends HttpServlet {
                 String ageStr = request.getParameter("age");
                 parsedAge = Integer.parseInt(ageStr != null ? ageStr.trim() : "");
             } catch (NumberFormatException e) {
-                saveFormFlash(request);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_age");
+                redirectWithFormError(request, response, action, "invalid_age");
                 return;
             }
             if (parsedAge < 18 || parsedAge > 75) {
-                saveFormFlash(request);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_age");
+                redirectWithFormError(request, response, action, "invalid_age");
                 return;
             }
             cg.setAge(parsedAge);
@@ -190,17 +214,15 @@ public class ManagerCaregiverController extends HttpServlet {
                 String expStr = request.getParameter("experienceYears");
                 expYears = Integer.parseInt(expStr != null ? expStr.trim() : "");
             } catch (NumberFormatException e) {
-                saveFormFlash(request);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_experience");
+                redirectWithFormError(request, response, action, "invalid_experience");
                 return;
             }
             if (expYears < 0 || expYears > parsedAge - 18) {
-                saveFormFlash(request);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_experience");
+                redirectWithFormError(request, response, action, "invalid_experience");
                 return;
             }
             cg.setExperienceYears(expYears);
-            cg.setLicenseNumber(request.getParameter("licenseNumber"));
+            cg.setLicenseNumber(licenseNumber);
             String contractType = request.getParameter("contractType");
             cg.setContractType("COLLABORATOR_CONTRACT".equals(contractType) ? "COLLABORATOR_CONTRACT" : "LABOR_CONTRACT");
 
@@ -220,20 +242,12 @@ public class ManagerCaregiverController extends HttpServlet {
                 }
             }
 
-            List<String> newUrls;
-            try {
-                newUrls = saveCertificateFiles(request);
-            } catch (IllegalArgumentException ex) {
-                saveFormFlash(request);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_file");
-                return;
-            }
             String[] newExpiries = request.getParameterValues("licenseExpiryDates");
-            for (int i = 0; i < newUrls.size(); i++) {
-                String exp = (newExpiries != null && i < newExpiries.length && newExpiries[i] != null && !newExpiries[i].isBlank())
-                        ? newExpiries[i].trim()
-                        : LocalDate.now().plusYears(1).toString();
-                certificates.add(new String[]{newUrls.get(i), exp});
+            try {
+                saveCertificateFilesWithExpiries(request, newExpiries, certificates);
+            } catch (IllegalArgumentException ex) {
+                redirectWithFormError(request, response, action, "invalid_file");
+                return;
             }
 
             List<String> allUrls = new ArrayList<>();
@@ -245,13 +259,11 @@ public class ManagerCaregiverController extends HttpServlet {
                 try {
                     d = LocalDate.parse(cert[1]);
                 } catch (Exception e) {
-                    saveFormFlash(request);
-                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_expiry");
+                    redirectWithFormError(request, response, action, "invalid_expiry");
                     return;
                 }
                 if (d.isBefore(today)) {
-                    saveFormFlash(request);
-                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=expired_license");
+                    redirectWithFormError(request, response, action, "expired_license");
                     return;
                 }
                 if (earliestExpiry == null || d.isBefore(earliestExpiry)) {
@@ -263,24 +275,40 @@ public class ManagerCaregiverController extends HttpServlet {
             if (earliestExpiry != null) {
                 cg.setLicenseExpiryDate(earliestExpiry);
             } else if (fallbackExpiry != null && !fallbackExpiry.isBlank()) {
-                cg.setLicenseExpiryDate(LocalDate.parse(fallbackExpiry));
+                try {
+                    cg.setLicenseExpiryDate(LocalDate.parse(fallbackExpiry.trim()));
+                } catch (Exception e) {
+                    redirectWithFormError(request, response, action, "invalid_expiry");
+                    return;
+                }
             } else {
                 cg.setLicenseExpiryDate(LocalDate.now().plusYears(1));
             }
-            cg.setBaseAddress(request.getParameter("baseAddress"));
+            cg.setBaseAddress(baseAddress);
             String latStr = request.getParameter("baseLat");
             String lngStr = request.getParameter("baseLng");
-            cg.setBaseLat(latStr != null && !latStr.isBlank() ? Double.parseDouble(latStr) : 10.762622);
-            cg.setBaseLng(lngStr != null && !lngStr.isBlank() ? Double.parseDouble(lngStr) : 106.660172);
+            try {
+                cg.setBaseLat(latStr != null && !latStr.isBlank() ? Double.parseDouble(latStr.trim()) : 10.762622);
+                cg.setBaseLng(lngStr != null && !lngStr.isBlank() ? Double.parseDouble(lngStr.trim()) : 106.660172);
+            } catch (NumberFormatException e) {
+                redirectWithFormError(request, response, action, "invalid_coordinates");
+                return;
+            }
 
             if (certificates.isEmpty()) {
-                saveFormFlash(request);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=missing_cert");
+                redirectWithFormError(request, response, action, "missing_cert");
                 return;
             }
 
             if ("update".equals(action)) {
-                user.setUserId(Integer.parseInt(request.getParameter("caregiverId")));
+                int caregiverId;
+                try {
+                    caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                } catch (NumberFormatException e) {
+                    redirectWithFormError(request, response, action, "invalid_input");
+                    return;
+                }
+                user.setUserId(caregiverId);
                 caregiverDAO.updateCaregiverAccount(user, cg, serviceIds, hasPassword, certificates);
                 response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&updated=1");
                 return;
@@ -291,14 +319,14 @@ public class ManagerCaregiverController extends HttpServlet {
         } catch (IllegalStateException ex) {
             response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=file_too_large");
         } catch (SQLIntegrityConstraintViolationException ex) {
-            saveFormFlash(request);
             String msg = ex.getMessage() != null ? ex.getMessage().toLowerCase() : "";
             String errCode = msg.contains("phone") ? "duplicate_phone"
                     : (msg.contains("email") ? "duplicate_email" : "duplicate");
-            String modeParam = !"update".equals(request.getParameter("action")) ? "&mode=create" : "";
-            response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver" + modeParam + "&error=" + errCode);
+            redirectWithFormError(request, response, request.getParameter("action"), errCode);
+        } catch (NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_input");
         } catch (SQLException | IllegalArgumentException e) {
-            throw new ServletException("Failed to manage caregiver account", e);
+            response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=server_error");
         }
     }
 
@@ -307,11 +335,23 @@ public class ManagerCaregiverController extends HttpServlet {
         if (rawIds != null) {
             for (String s : rawIds) {
                 if (s != null && !s.isBlank()) {
-                    ids.add(Integer.parseInt(s.trim()));
+                    try {
+                        ids.add(Integer.parseInt(s.trim()));
+                    } catch (NumberFormatException ignored) {
+                    }
                 }
             }
         }
         return ids;
+    }
+
+    private void redirectWithFormError(HttpServletRequest request, HttpServletResponse response,
+                                       String action, String errorCode) throws IOException {
+        saveFormFlash(request);
+        String modeParam = "update".equals(action)
+                ? "&mode=edit&editId=" + (request.getParameter("caregiverId") != null ? request.getParameter("caregiverId") : "")
+                : "&mode=create";
+        response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver" + modeParam + "&error=" + errorCode);
     }
 
     private void saveFormFlash(HttpServletRequest request) {
@@ -331,19 +371,25 @@ public class ManagerCaregiverController extends HttpServlet {
         request.getSession().setAttribute("caregiverFormFlash", flash);
     }
 
-    private List<String> saveCertificateFiles(HttpServletRequest request) throws IOException, ServletException {
-        List<String> savedUrls = new ArrayList<>();
+    private void saveCertificateFilesWithExpiries(HttpServletRequest request, String[] newExpiries,
+                                                  List<String[]> certificates) throws IOException, ServletException {
         String uploadDir = request.getServletContext().getRealPath("/uploads/certificates");
         if (uploadDir == null) {
-            return savedUrls;
+            return;
         }
         File dir = new File(uploadDir);
         if (!dir.exists()) {
             dir.mkdirs();
         }
+        int fileInputIndex = 0;
+        int savedCount = 0;
         for (Part filePart : request.getParts()) {
             String fieldName = filePart.getName();
-            if ((!"licenseFiles".equals(fieldName) && !"licenseFile".equals(fieldName)) || filePart.getSize() <= 0) {
+            if (!"licenseFiles".equals(fieldName) && !"licenseFile".equals(fieldName)) {
+                continue;
+            }
+            int currentIdx = fileInputIndex++;
+            if (filePart.getSize() <= 0) {
                 continue;
             }
             String submitted = Paths.get(filePart.getSubmittedFileName()).getFileName().toString();
@@ -364,10 +410,13 @@ public class ManagerCaregiverController extends HttpServlet {
                     throw new IllegalArgumentException("invalid_file");
                 }
             }
-            String safeName = System.currentTimeMillis() + "_" + savedUrls.size() + "_" + submitted.replaceAll("[^a-zA-Z0-9._-]", "_");
+            String safeName = System.currentTimeMillis() + "_" + (savedCount++) + "_" + submitted.replaceAll("[^a-zA-Z0-9._-]", "_");
             filePart.write(uploadDir + File.separator + safeName);
-            savedUrls.add("/uploads/certificates/" + safeName);
+            String exp = (newExpiries != null && currentIdx < newExpiries.length
+                    && newExpiries[currentIdx] != null && !newExpiries[currentIdx].isBlank())
+                    ? newExpiries[currentIdx].trim()
+                    : LocalDate.now().plusYears(1).toString();
+            certificates.add(new String[]{"/uploads/certificates/" + safeName, exp});
         }
-        return savedUrls;
     }
 }

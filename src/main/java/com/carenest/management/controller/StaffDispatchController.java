@@ -27,7 +27,15 @@ public class StaffDispatchController extends HttpServlet {
             throws ServletException, IOException {
         try {
             if ("candidates".equals(request.getParameter("ajax"))) {
-                int bookingId = Integer.parseInt(request.getParameter("bookingId"));
+                int bookingId;
+                try {
+                    bookingId = Integer.parseInt(request.getParameter("bookingId"));
+                } catch (NumberFormatException e) {
+                    response.setContentType("application/json; charset=UTF-8");
+                    response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                    response.getWriter().write("{\"error\":\"invalid_booking_id\"}");
+                    return;
+                }
                 String json = dispatchService.getCandidatesJson(bookingId);
                 response.setContentType("application/json; charset=UTF-8");
                 response.getWriter().write(json);
@@ -127,7 +135,9 @@ public class StaffDispatchController extends HttpServlet {
             } else {
                 response.sendRedirect(baseRedirect);
             }
-        } catch (SQLException | NumberFormatException e) {
+        } catch (NumberFormatException e) {
+            response.sendRedirect(baseRedirect + "&error=invalid_input");
+        } catch (SQLException e) {
             throw new ServletException("Failed to process staff dispatch action: " + action, e);
         }
     }

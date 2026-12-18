@@ -263,6 +263,9 @@ public class CaregiverManagementDAO {
             conn.setAutoCommit(false);
             try {
                 for (String sql : cleanupSqls) {
+                    if (sql.contains("CaregiverShiftNotes") && !tableExists(conn, "CaregiverShiftNotes")) {
+                        continue;
+                    }
                     try (PreparedStatement ps = conn.prepareStatement(sql)) {
                         ps.setInt(1, caregiverId);
                         ps.executeUpdate();
@@ -275,6 +278,12 @@ public class CaregiverManagementDAO {
             } finally {
                 conn.setAutoCommit(true);
             }
+        }
+    }
+
+    private boolean tableExists(Connection conn, String tableName) throws SQLException {
+        try (ResultSet rs = conn.getMetaData().getTables(conn.getCatalog(), null, tableName, new String[]{"TABLE"})) {
+            return rs.next();
         }
     }
 
@@ -387,6 +396,17 @@ public class CaregiverManagementDAO {
             }
         }
         return list;
+    }
+
+    public boolean hasActiveShift(int caregiverId) throws SQLException {
+        String sql = "SELECT 1 FROM Bookings WHERE caregiver_id = ? AND booking_status IN ('IN_PROGRESS', 'WAIT_REPORT') LIMIT 1";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
     }
 
     public void toggleCaregiverStatus(int caregiverId, String status) throws SQLException {
