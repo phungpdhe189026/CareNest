@@ -257,6 +257,9 @@
                       <c:when test="${s.bookingStatus == 'COMPLETED'}">
                         <span class="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-bold">Đã Check-out hoàn tất</span>
                       </c:when>
+                      <c:when test="${s.bookingStatus == 'RELEASED'}">
+                        <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">Đã nhả ca</span>
+                      </c:when>
                       <c:when test="${s.bookingStatus == 'CANCELLED'}">
                         <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">Đã hủy</span>
                       </c:when>
@@ -327,8 +330,10 @@
                   </c:if>
 
                   <c:if test="${not empty s.cancelReason}">
-                    <div class="rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs text-rose-700">
-                      <i class="fa-solid fa-circle-info mr-1"></i> <strong>Lý do hủy:</strong> <c:out value="${s.cancelReason}" />
+                    <div class="rounded-2xl ${s.bookingStatus == 'RELEASED' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-rose-50 border-rose-200 text-rose-700'} border px-3.5 py-2 text-xs">
+                      <i class="fa-solid fa-circle-info mr-1"></i>
+                      <strong>${s.bookingStatus == 'RELEASED' ? 'Lý do nhả ca:' : 'Lý do hủy:'}</strong>
+                      <c:out value="${s.cancelReason}" />
                     </div>
                   </c:if>
 
@@ -598,7 +603,7 @@
         assignedPanel.classList.remove('hidden');
         document.querySelectorAll('.shift-card').forEach(card => {
           const s = card.dataset.status;
-          const isHist = (s === 'COMPLETED' || s === 'CANCELLED');
+          const isHist = (s === 'COMPLETED' || s === 'CANCELLED' || s === 'RELEASED');
           card.style.display = (tab === 'history' ? isHist : !isHist) ? '' : 'none';
         });
       }

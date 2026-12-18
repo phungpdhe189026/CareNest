@@ -144,7 +144,7 @@ public class ShiftDAO {
 
     public List<CaregiverShiftDTO> getShiftsByCaregiverId(int caregiverId) throws SQLException {
         String sql = "SELECT b.booking_id, b.booking_code, b.booking_mode, "
-                + "CASE WHEN bec.caregiver_id IS NOT NULL THEN 'CANCELLED' ELSE b.booking_status END AS booking_status, "
+                + "CASE WHEN bec.caregiver_id IS NOT NULL THEN 'RELEASED' ELSE b.booking_status END AS booking_status, "
                 + "COALESCE(bec.cancel_reason, b.cancel_reason) AS cancel_reason, "
                 + "b.payment_method, b.payment_status, "
                 + "b.start_time, b.end_time, b.checkin_time, b.checkin_method, b.checkout_time, "

@@ -24,6 +24,8 @@
         <c:if test="${param.catInUse == '1'}">showManagerToast('Không thể xóa danh mục đang có dịch vụ. Vui lòng chuyển hoặc xóa dịch vụ trước.', 'warning');</c:if>
         <c:if test="${param.catError == 'empty'}">showManagerToast('Tên danh mục không được để trống hoặc chỉ chứa khoảng trắng.', 'error');</c:if>
         <c:if test="${param.catError == 'duplicate'}">showManagerToast('Tên danh mục đã tồn tại. Vui lòng chọn tên khác.', 'error');</c:if>
+        <c:if test="${param.error == 'empty_name'}">showManagerToast('Tên dịch vụ không được để trống hoặc chỉ chứa khoảng trắng.', 'error');</c:if>
+        <c:if test="${param.error == 'empty_type'}">showManagerToast('Vui lòng chọn danh mục cho dịch vụ.', 'error');</c:if>
         <c:if test="${param.success == '1'}">showManagerToast('Lưu dịch vụ thành công!', 'success');</c:if>
         <c:if test="${param.error == 'invalid_price'}">showManagerToast('Giá dịch vụ phải lớn hơn 0 VNĐ.', 'error');</c:if>
         <c:if test="${param.deleted == '1'}">showManagerToast('Đã xóa dịch vụ thành công!', 'success');</c:if>
@@ -283,6 +285,7 @@
           <div class="col-span-12 sm:col-span-5">
             <label class="block text-xs font-semibold text-slate-600 mb-1">Danh mục</label>
             <select id="modalServiceType" name="serviceType" required class="w-full h-[38px] rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="">-- Chọn danh mục --</option>
               <c:forEach var="cat" items="${categories}">
                 <option value="${cat}">${cat.replace('_', ' ')}</option>
               </c:forEach>
@@ -374,6 +377,18 @@
     function closeServiceModal() {
       document.getElementById('serviceModal').classList.add('hidden');
     }
+
+    document.getElementById('serviceModalForm')?.addEventListener('submit', function (e) {
+      const nameInput = document.getElementById('modalServiceName');
+      if (nameInput) {
+        nameInput.value = nameInput.value.trim();
+        if (!nameInput.value) {
+          e.preventDefault();
+          showManagerToast('Tên dịch vụ không được để trống hoặc chỉ chứa khoảng trắng.', 'error');
+          nameInput.focus();
+        }
+      }
+    });
 
     function toggleServiceFilters() {
       const body = document.getElementById('serviceFiltersBody');

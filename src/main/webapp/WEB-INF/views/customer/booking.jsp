@@ -137,8 +137,8 @@
               </div>
             </div>
 
-        <div class="sm:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
+        <div class="sm:col-span-2 grid grid-cols-1 md:grid-cols-5 gap-4">
+          <div class="md:col-span-2">
             <label class="block text-sm font-semibold text-slate-700 mb-1.5">Danh mục</label>
             <select id="categoryFilter" onchange="filterServices()"
                     class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
@@ -149,14 +149,14 @@
             </select>
           </div>
 
-          <div class="col-span-full">
+          <div class="md:col-span-3">
             <label class="block text-sm font-semibold text-slate-700 mb-1.5">Gói dịch vụ chăm sóc</label>
             <select id="serviceSelect" name="serviceId" required onchange="updateBookingSummary()"
                     class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
               <option value="">-- Chọn dịch vụ --</option>
               <c:forEach var="s" items="${services}">
-                <option value="${s.serviceId}" data-type="${s.serviceType}" data-price="${s.basePrice}" data-duration="${s.durationHours}" data-desc="<c:out value='${s.description}'/>">
-                  ${s.serviceName} (Dự kiến ~<c:choose><c:when test="${s.durationHours < 1}"><fmt:formatNumber value="${s.durationHours * 60}" maxFractionDigits="0" /> phút</c:when><c:otherwise><fmt:formatNumber value="${s.durationHours}" maxFractionDigits="2" /> giờ</c:otherwise></c:choose> - <fmt:formatNumber value="${s.basePrice}" type="number" groupingUsed="true" maxFractionDigits="0" /> VNĐ)
+                <option value="${s.serviceId}" data-type="${s.serviceType}" data-price="${s.basePrice}" data-duration="${s.durationHours}" data-desc="<c:out value='${s.description}'/>" ${param.serviceId == s.serviceId ? 'selected' : ''}>
+                  ${s.serviceName} ( ~<c:choose><c:when test="${s.durationHours < 1}"><fmt:formatNumber value="${s.durationHours * 60}" maxFractionDigits="0" /> phút</c:when><c:otherwise><fmt:formatNumber value="${s.durationHours}" maxFractionDigits="2" /> giờ</c:otherwise></c:choose> - <fmt:formatNumber value="${s.basePrice}" type="number" groupingUsed="true" maxFractionDigits="0" /> VNĐ)
                 </option>
               </c:forEach>
             </select>
@@ -227,8 +227,40 @@
   </main>
 
   <script>
+    (function restoreFormState() {
+      const savedMode = '<c:out value="${param.bookingMode}" />';
+      if (savedMode === 'SCHEDULED' || savedMode === 'INSTANT') {
+        const radio = document.querySelector('input[name="bookingModeRadio"][value="' + savedMode + '"]');
+        if (radio) radio.checked = true;
+      }
+      const savedRecipient = '<c:out value="${param.recipientId}" />';
+      if (savedRecipient) {
+        const recSel = document.getElementById('recipientSelect');
+        if (recSel) recSel.value = savedRecipient;
+      }
+      const savedAddr = '<c:out value="${param.pickupAddress}" />';
+      if (savedAddr) {
+        const addrInput = document.getElementById('bookingPickupAddress');
+        if (addrInput) addrInput.value = savedAddr;
+      }
+      const savedLat = '<c:out value="${param.pickupLat}" />';
+      const savedLng = '<c:out value="${param.pickupLng}" />';
+      if (savedLat && savedLng) {
+        const latEl = document.getElementById('bookingPickupLat');
+        const lngEl = document.getElementById('bookingPickupLng');
+        if (latEl) latEl.value = savedLat;
+        if (lngEl) lngEl.value = savedLng;
+      }
+      const savedPay = '<c:out value="${param.paymentMethod}" />';
+      if (savedPay) {
+        const payRadio = document.querySelector('input[name="paymentMethod"][value="' + savedPay + '"]');
+        if (payRadio) payRadio.checked = true;
+      }
+    })();
+
     (function initStartDateTime() {
       const dateInput = document.getElementById('startDateInput');
+      const clockInput = document.getElementById('startClockInput');
       if (!dateInput) return;
       const now = new Date();
       const yyyy = now.getFullYear();
@@ -236,9 +268,42 @@
       const dd = String(now.getDate()).padStart(2, '0');
       const todayStr = yyyy + '-' + mm + '-' + dd;
       dateInput.min = todayStr;
-      dateInput.value = todayStr;
+
+      const savedStart = '<c:out value="${param.startTime}" />';
+      if (savedStart && savedStart.includes('T')) {
+        const parts = savedStart.split('T');
+        dateInput.value = parts[0];
+        if (clockInput && parts[1]) clockInput.value = parts[1].substring(0, 5);
+      } else {
+        dateInput.value = todayStr;
+      }
       updateHourOptions();
       toggleBookingMode();
+      if (typeof updateBookingSummary === 'function') updateBookingSummary();
+
+      const form = document.querySelector('form[action*="/customer/booking"]');
+      if (form) {
+        form.addEventListener('submit', function (e) {
+          const mode = document.getElementById('bookingModeHidden')?.value || 'INSTANT';
+          if (mode === 'SCHEDULED') {
+            if (typeof syncStartTime === 'function') syncStartTime();
+            const dVal = dateInput.value;
+            const tVal = clockInput ? clockInput.value : '';
+            if (!dVal || !tVal) {
+              e.preventDefault();
+              alert('Vui lòng chọn đầy đủ ngày và giờ bắt đầu cho lịch đặt trước.');
+              return;
+            }
+            const selected = new Date(dVal + 'T' + tVal);
+            const minAllowed = new Date(Date.now() + 5 * 60 * 1000);
+            if (isNaN(selected.getTime()) || selected.getTime() < minAllowed.getTime()) {
+              e.preventDefault();
+              alert('Lịch đặt trước cần cách hiện tại ít nhất 5 phút. Vui lòng chọn giờ hợp lệ hoặc chọn Đặt ngay.');
+              if (clockInput) clockInput.focus();
+            }
+          }
+        });
+      }
     })();
 
     function toggleBookingMode() {
