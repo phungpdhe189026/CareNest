@@ -39,8 +39,31 @@ public class StaffReviewTicketDAO {
         return kpis;
     }
 
-    public List<Map<String, Object>> searchReviews(String ratingFilter, String replyFilter, String keyword)
+    public int countReviews(String ratingFilter, String replyFilter, String keyword) throws SQLException {
+        List<Object> params = new ArrayList<>();
+        String where = buildReviewWhere(ratingFilter, replyFilter, keyword, params);
+        String sql = "SELECT COUNT(*) "
+                + "FROM Reviews r "
+                + "JOIN Bookings b ON r.booking_id = b.booking_id "
+                + "JOIN Services s ON b.service_id = s.service_id "
+                + "JOIN Users cust ON r.customer_user_id = cust.user_id "
+                + "JOIN Users cg ON r.caregiver_id = cg.user_id "
+                + where;
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
+    public List<Map<String, Object>> searchReviews(
+            String ratingFilter, String replyFilter, String keyword, int page, int pageSize)
             throws SQLException {
+        List<Object> params = new ArrayList<>();
+        String where = buildReviewWhere(ratingFilter, replyFilter, keyword, params);
+
         StringBuilder sql = new StringBuilder(
                 "SELECT r.review_id, r.booking_id, r.rating, r.comment, r.is_auto_hidden, r.hidden_reason, "
                 + "r.staff_reply, r.replied_at, r.created_at, "
@@ -53,38 +76,16 @@ public class StaffReviewTicketDAO {
                 + "JOIN Services s ON b.service_id = s.service_id "
                 + "JOIN Users cust ON r.customer_user_id = cust.user_id "
                 + "JOIN Users cg ON r.caregiver_id = cg.user_id "
-                + "LEFT JOIN Users stf ON r.replied_by_staff_id = stf.user_id "
-                + "WHERE 1=1 ");
-
-        List<Object> params = new ArrayList<>();
-        if ("LOW".equals(ratingFilter)) {
-            sql.append("AND r.rating <= 3 ");
-        } else if ("HIGH".equals(ratingFilter)) {
-            sql.append("AND r.rating >= 4 ");
-        }
-
-        if ("UNREPLIED".equals(replyFilter)) {
-            sql.append("AND (r.staff_reply IS NULL OR TRIM(r.staff_reply) = '') ");
-        } else if ("REPLIED".equals(replyFilter)) {
-            sql.append("AND r.staff_reply IS NOT NULL AND TRIM(r.staff_reply) != '' ");
-        }
-
-        if (keyword != null && !keyword.isBlank()) {
-            String like = "%" + keyword.trim() + "%";
-            sql.append("AND (cust.full_name LIKE ? OR cg.full_name LIKE ? OR b.booking_code LIKE ? OR COALESCE(r.comment, '') LIKE ?) ");
-            for (int i = 0; i < 4; i++) {
-                params.add(like);
-            }
-        }
-
-        sql.append("ORDER BY r.rating ASC, r.created_at DESC");
+                + "LEFT JOIN Users stf ON r.replied_by_staff_id = stf.user_id ");
+        sql.append(where);
+        sql.append("ORDER BY r.rating ASC, r.created_at DESC LIMIT ? OFFSET ?");
+        params.add(pageSize);
+        params.add((page - 1) * pageSize);
 
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql.toString())) {
-            for (int i = 0; i < params.size(); i++) {
-                ps.setString(i + 1, String.valueOf(params.get(i)));
-            }
+            bindParams(ps, params);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = new HashMap<>();
@@ -108,6 +109,41 @@ public class StaffReviewTicketDAO {
             }
         }
         return list;
+    }
+
+    private String buildReviewWhere(String ratingFilter, String replyFilter, String keyword, List<Object> params) {
+        StringBuilder sql = new StringBuilder("WHERE 1=1 ");
+        if ("LOW".equals(ratingFilter)) {
+            sql.append("AND r.rating <= 3 ");
+        } else if ("HIGH".equals(ratingFilter)) {
+            sql.append("AND r.rating >= 4 ");
+        }
+
+        if ("UNREPLIED".equals(replyFilter)) {
+            sql.append("AND (r.staff_reply IS NULL OR TRIM(r.staff_reply) = '') ");
+        } else if ("REPLIED".equals(replyFilter)) {
+            sql.append("AND r.staff_reply IS NOT NULL AND TRIM(r.staff_reply) != '' ");
+        }
+
+        if (keyword != null && !keyword.isBlank()) {
+            String like = "%" + keyword.trim() + "%";
+            sql.append("AND (cust.full_name LIKE ? OR cg.full_name LIKE ? OR b.booking_code LIKE ? OR COALESCE(r.comment, '') LIKE ?) ");
+            for (int i = 0; i < 4; i++) {
+                params.add(like);
+            }
+        }
+        return sql.toString();
+    }
+
+    private void bindParams(PreparedStatement ps, List<Object> params) throws SQLException {
+        for (int i = 0; i < params.size(); i++) {
+            Object val = params.get(i);
+            if (val instanceof Integer iv) {
+                ps.setInt(i + 1, iv);
+            } else {
+                ps.setString(i + 1, String.valueOf(val));
+            }
+        }
     }
 
     public boolean replyReview(int reviewId, int staffId, String staffReply) throws SQLException {

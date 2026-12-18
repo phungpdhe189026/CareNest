@@ -553,6 +553,7 @@ public class BookingDAO {
                 + "(b.payment_deadline_at IS NULL OR b.payment_deadline_at > NOW()) AS within_deadline, "
                 + "b.start_time, b.end_time, b.search_expires_at, b.pickup_address, b.total_amount, b.cancel_reason, b.payer_user_id, b.creator_user_id, "
                 + "b.evv_otp, b.checkin_method, b.checkin_time, b.early_checkin_reason, b.checkout_time, "
+                + "CASE WHEN b.booking_status = 'COMPLETED' AND COALESCE(b.checkout_time, b.end_time) < DATE_SUB(NOW(), INTERVAL 24 HOUR) THEN 0 ELSE 1 END AS can_report_incident, "
                 + "(SELECT st.status FROM SupportTickets st WHERE st.booking_id = b.booking_id AND st.ticket_type IN ('EVV_MISMATCH','SHIFT_INCIDENT') ORDER BY st.ticket_id DESC LIMIT 1) AS incident_status, "
                 + "(SELECT st.description FROM SupportTickets st WHERE st.booking_id = b.booking_id AND st.ticket_type IN ('EVV_MISMATCH','SHIFT_INCIDENT') ORDER BY st.ticket_id DESC LIMIT 1) AS incident_desc, "
                 + "(SELECT st.staff_reply FROM SupportTickets st WHERE st.booking_id = b.booking_id AND st.ticket_type IN ('EVV_MISMATCH','SHIFT_INCIDENT') ORDER BY st.ticket_id DESC LIMIT 1) AS incident_reply, "
@@ -603,6 +604,7 @@ public class BookingDAO {
                     row.put("checkinMethodDisplay", ShiftTimeUtil.formatCheckinMethod(checkinMethod));
                     row.put("earlyCheckinReason", rs.getString("early_checkin_reason"));
                     row.put("incidentStatus", rs.getString("incident_status"));
+                    row.put("canReportIncident", rs.getInt("can_report_incident") == 1);
                     row.put("incidentDesc", rs.getString("incident_desc"));
                     row.put("incidentReply", rs.getString("incident_reply"));
                     row.put("checkinTime", ci != null ? ci.toLocalDateTime().toString().replace('T', ' ') : null);

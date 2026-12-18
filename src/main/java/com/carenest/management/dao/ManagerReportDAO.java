@@ -423,6 +423,102 @@ public class ManagerReportDAO {
         };
     }
 
+    /**
+     * Computes device sales KPIs (revenue, order count, quantity sold) from {@code DeviceOrders}
+     * within the selected date range and optional district filter.
+     */
+    public Map<String, Object> getDevicePeriodKpis(LocalDate fromDate, LocalDate toDate, String district)
+            throws SQLException {
+        Map<String, Object> map = new HashMap<>();
+        map.put("deviceRevenue", BigDecimal.ZERO);
+        map.put("paidDeviceOrders", 0);
+        map.put("soldDeviceQty", 0);
+        map.put("totalDeviceOrders", 0);
+
+        StringBuilder sql = new StringBuilder(
+                "SELECT "
+                + "COUNT(*) AS total_orders, "
+                + "COALESCE(SUM(CASE WHEN order_status != 'CANCELLED' AND (payment_status = 'PAID' OR order_status = 'DELIVERED') THEN 1 ELSE 0 END), 0) AS paid_orders, "
+                + "COALESCE(SUM(CASE WHEN order_status != 'CANCELLED' AND (payment_status = 'PAID' OR order_status = 'DELIVERED') THEN quantity ELSE 0 END), 0) AS sold_qty, "
+                + "COALESCE(SUM(CASE WHEN order_status != 'CANCELLED' AND (payment_status = 'PAID' OR order_status = 'DELIVERED') THEN total_amount ELSE 0 END), 0) AS device_rev "
+                + "FROM DeviceOrders "
+                + "WHERE DATE(created_at) BETWEEN ? AND ? ");
+        List<Object> params = new ArrayList<>();
+        params.add(Date.valueOf(fromDate));
+        params.add(Date.valueOf(toDate));
+        if (district != null && !district.isBlank() && !"ALL".equals(district)) {
+            sql.append("AND delivery_address LIKE ? ");
+            params.add("%" + district + "%");
+        }
+
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    BigDecimal rev = rs.getBigDecimal("device_rev");
+                    map.put("deviceRevenue", rev != null ? rev : BigDecimal.ZERO);
+                    map.put("paidDeviceOrders", rs.getInt("paid_orders"));
+                    map.put("soldDeviceQty", rs.getInt("sold_qty"));
+                    map.put("totalDeviceOrders", rs.getInt("total_orders"));
+                }
+            }
+        }
+        return map;
+    }
+
+    /**
+     * Lists sold/paid device orders in the selected period for the Manager Device Sales Report table.
+     */
+    public List<Map<String, Object>> getSoldDeviceOrders(LocalDate fromDate, LocalDate toDate, String district, int limit)
+            throws SQLException {
+        StringBuilder sql = new StringBuilder(
+                "SELECT device_order_id, order_code, device_name, model, quantity, total_amount, "
+                + "receiver_name, receiver_phone, delivery_address, order_status, payment_method, payment_status, "
+                + "created_at, delivered_at "
+                + "FROM DeviceOrders "
+                + "WHERE DATE(created_at) BETWEEN ? AND ? "
+                + "  AND order_status != 'CANCELLED' "
+                + "  AND (payment_status = 'PAID' OR order_status = 'DELIVERED') ");
+        List<Object> params = new ArrayList<>();
+        params.add(Date.valueOf(fromDate));
+        params.add(Date.valueOf(toDate));
+        if (district != null && !district.isBlank() && !"ALL".equals(district)) {
+            sql.append("AND delivery_address LIKE ? ");
+            params.add("%" + district + "%");
+        }
+        sql.append("ORDER BY created_at DESC LIMIT ?");
+        params.add(Math.max(1, limit));
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new HashMap<>();
+                    row.put("deviceOrderId", rs.getInt("device_order_id"));
+                    row.put("orderCode", rs.getString("order_code"));
+                    row.put("deviceName", rs.getString("device_name"));
+                    row.put("model", rs.getString("model"));
+                    row.put("quantity", rs.getInt("quantity"));
+                    BigDecimal amt = rs.getBigDecimal("total_amount");
+                    row.put("totalAmount", amt != null ? amt : BigDecimal.ZERO);
+                    row.put("receiverName", rs.getString("receiver_name"));
+                    row.put("receiverPhone", rs.getString("receiver_phone"));
+                    row.put("deliveryAddress", rs.getString("delivery_address"));
+                    row.put("orderStatus", rs.getString("order_status"));
+                    row.put("paymentMethod", rs.getString("payment_method"));
+                    row.put("paymentStatus", rs.getString("payment_status"));
+                    row.put("createdAt", rs.getTimestamp("created_at"));
+                    row.put("deliveredAt", rs.getTimestamp("delivered_at"));
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
     private void bindParams(PreparedStatement ps, List<Object> params) throws SQLException {
         for (int i = 0; i < params.size(); i++) {
             Object val = params.get(i);

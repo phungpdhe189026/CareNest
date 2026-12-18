@@ -26,7 +26,8 @@ public class StaffReviewTicketController extends HttpServlet {
             Map<String, Object> model = service.loadDashboard(
                     request.getParameter("ratingFilter"),
                     request.getParameter("replyFilter"),
-                    request.getParameter("rq"));
+                    request.getParameter("rq"),
+                    request.getParameter("page"));
             model.forEach(request::setAttribute);
         } catch (SQLException e) {
             throw new ServletException("Failed to load staff reviews", e);

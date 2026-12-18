@@ -1,21 +1,64 @@
 package com.carenest.management.service;
 
 import com.carenest.booking.dao.BookingDAO;
+import com.carenest.common.service.NotificationService;
+import com.carenest.common.util.DbTransaction;
+import com.carenest.management.dao.CaregiverViolationDAO;
 import com.carenest.management.dao.ShiftIncidentTicketDAO;
-import com.carenest.management.dao.ShiftIncidentTicketDAO.SubmitOutcome;
+import com.carenest.management.dao.ShiftIncidentTicketDAO.TicketLockSnapshot;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Service layer for Staff Payment Incidents &amp; Customer EVV/Shift Incident Tickets (/staff/incidents, /customer/report-incident).
+ * Service layer for Staff Payment Incidents &amp; Customer EVV/Shift Incident Tickets
+ * ({@code /staff/incidents}, {@code /customer/report-incident}).
  */
 public class IncidentService {
 
     public static final int MIN_OTHER_INCIDENT_DETAIL_LENGTH = 5;
+    private static final int MAX_TICKET_DESCRIPTION_LEN = 1000;
+    private static final int MAX_STAFF_REPLY_LEN = 1000;
+    private static final String DEFAULT_STAFF_REPLY =
+            "CSKH đã tiếp nhận, kiểm tra và xử lý sự cố với điều dưỡng.";
 
-    private final BookingDAO bookingDAO = new BookingDAO();
-    private final ShiftIncidentTicketDAO ticketDAO = new ShiftIncidentTicketDAO();
+    @FunctionalInterface
+    interface ViolationRecorder {
+        void recordInTx(Connection conn, int caregiverId, Integer bookingId, int ticketId,
+                        String violationType, String actionTaken, Integer suspendDays,
+                        String reason, int staffId) throws SQLException;
+    }
+
+    private final BookingDAO bookingDAO;
+    private final ShiftIncidentTicketDAO ticketDAO;
+    private final NotificationService notificationService;
+    private final ViolationRecorder violationRecorder;
+    private final DbTransaction tx;
+
+    public IncidentService() {
+        this(
+                new BookingDAO(),
+                new ShiftIncidentTicketDAO(),
+                new NotificationService(),
+                new CaregiverViolationDAO()::recordViolationInTx,
+                new DbTransaction());
+    }
+
+    IncidentService(BookingDAO bookingDAO, ShiftIncidentTicketDAO ticketDAO,
+                    NotificationService notificationService, ViolationRecorder violationRecorder) {
+        this(bookingDAO, ticketDAO, notificationService, violationRecorder, new DbTransaction());
+    }
+
+    IncidentService(BookingDAO bookingDAO, ShiftIncidentTicketDAO ticketDAO,
+                    NotificationService notificationService, ViolationRecorder violationRecorder,
+                    DbTransaction tx) {
+        this.bookingDAO = bookingDAO;
+        this.ticketDAO = ticketDAO;
+        this.notificationService = notificationService;
+        this.violationRecorder = violationRecorder;
+        this.tx = tx;
+    }
 
     public List<Map<String, Object>> getCancelledPaidIncidents() throws SQLException {
         return bookingDAO.getCancelledPaidBookings();
@@ -30,9 +73,13 @@ public class IncidentService {
     }
 
     public boolean resolveShiftIncidentTicket(int ticketId, int staffId, String reply) throws SQLException {
-        return ticketId > 0 && staffId > 0 && ticketDAO.resolveTicket(ticketId, staffId, reply);
+        return resolveShiftIncidentTicketWithPenalty(ticketId, staffId, reply, false, null, null, null, null);
     }
 
+    /**
+     * Resolves an open/in-progress incident ticket inside one transaction, optionally recording a
+     * caregiver penalty via {@link CaregiverViolationDAO} and notifying the customer.
+     */
     public boolean resolveShiftIncidentTicketWithPenalty(
             int ticketId,
             int staffId,
@@ -45,31 +92,36 @@ public class IncidentService {
         if (ticketId <= 0 || staffId <= 0) {
             return false;
         }
-        String violationType = "CUSTOMER_COMPLAINT";
-        if (rawViolationType != null) {
-            switch (rawViolationType.trim().toUpperCase()) {
-                case "NO_SHOW", "FAKE_EVV", "LATE_CANCEL", "CUSTOMER_COMPLAINT" ->
-                    violationType = rawViolationType.trim().toUpperCase();
-                default -> { }
+        String cleanReply = normalizeReply(reply);
+        String violationType = normalizeViolationType(rawViolationType);
+        String actionTaken = normalizeActionTaken(rawActionTaken);
+        Integer suspendDays = parsePositiveIntOrNull(rawSuspendDays);
+
+        return tx.run(conn -> {
+            TicketLockSnapshot snap = ticketDAO.lockTicketForResolve(conn, ticketId);
+            if (snap == null || (!"OPEN".equals(snap.status()) && !"IN_PROGRESS".equals(snap.status()))) {
+                conn.rollback();
+                return false;
             }
-        }
-        String actionTaken = "WARNING";
-        if (rawActionTaken != null) {
-            switch (rawActionTaken.trim().toUpperCase()) {
-                case "WARNING", "TEMP_SUSPEND", "PERMANENT_BLOCK" ->
-                    actionTaken = rawActionTaken.trim().toUpperCase();
-                default -> { }
+            if (!ticketDAO.markTicketResolved(conn, ticketId, staffId, cleanReply)) {
+                conn.rollback();
+                return false;
             }
-        }
-        Integer suspendDays = null;
-        if (rawSuspendDays != null && !rawSuspendDays.isBlank()) {
-            try {
-                int parsed = Integer.parseInt(rawSuspendDays.trim());
-                if (parsed > 0) suspendDays = parsed;
-            } catch (NumberFormatException ignored) { }
-        }
-        return ticketDAO.resolveTicketWithOptionalPenalty(
-                ticketId, staffId, reply, recordViolation, violationType, actionTaken, suspendDays, violationReason);
+            if (recordViolation && snap.caregiverId() != null && snap.caregiverId() > 0) {
+                String finalReason = (violationReason != null && !violationReason.isBlank())
+                        ? violationReason.trim()
+                        : cleanReply;
+                violationRecorder.recordInTx(
+                        conn, snap.caregiverId(), snap.bookingId(), ticketId,
+                        violationType, actionTaken, suspendDays, finalReason, staffId);
+            }
+            String codeLabel = snap.bookingCode() != null ? ("#" + snap.bookingCode()) : "";
+            notificationService.notifyUser(
+                    conn, snap.customerUserId(), snap.bookingId(), "TICKET_RESOLVED",
+                    "CSKH đã xử lý sự cố đơn " + codeLabel,
+                    truncate(cleanReply, 450), "/customer/appointments");
+            return true;
+        });
     }
 
     public int countPendingStaffIncidents() throws SQLException {
@@ -77,7 +129,8 @@ public class IncidentService {
     }
 
     /**
-     * Validates incident report inputs and records a customer EVV/shift ticket via {@link ShiftIncidentTicketDAO}.
+     * Validates incident report inputs, creates an EVV/shift ticket in {@code SupportTickets},
+     * and notifies active {@code STAFF} users inside one transaction.
      */
     public CustomerIncidentResult submitCustomerIncident(Integer bookingId, int customerUserId,
                                                        String category, String details) throws SQLException {
@@ -105,13 +158,74 @@ public class IncidentService {
             return new CustomerIncidentResult(false, "missing_details");
         }
 
-        String description = cleanDetails.isEmpty() ? baseSummary : (baseSummary + " — " + cleanDetails);
-        SubmitOutcome outcome = ticketDAO.submitCustomerIncident(bookingId, customerUserId, ticketType, description);
-        return switch (outcome) {
-            case CREATED -> new CustomerIncidentResult(true, null);
-            case ALREADY_OPEN -> new CustomerIncidentResult(false, "already_open");
-            case NOT_ELIGIBLE -> new CustomerIncidentResult(false, "not_eligible");
+        String rawDesc = cleanDetails.isEmpty() ? baseSummary : (baseSummary + " — " + cleanDetails);
+        String cleanDesc = truncate(rawDesc, MAX_TICKET_DESCRIPTION_LEN);
+        String resolvedType = "SHIFT_INCIDENT".equals(ticketType) ? "SHIFT_INCIDENT" : "EVV_MISMATCH";
+
+        return tx.run(conn -> {
+            String bookingCode = ticketDAO.lockEligibleBookingCode(conn, bookingId, customerUserId);
+            if (bookingCode == null) {
+                conn.rollback();
+                return new CustomerIncidentResult(false, "not_eligible");
+            }
+            if (ticketDAO.hasOpenIncidentTicket(conn, bookingId)) {
+                conn.rollback();
+                return new CustomerIncidentResult(false, "already_open");
+            }
+            ticketDAO.insertTicket(conn, bookingId, customerUserId, resolvedType, cleanDesc);
+            notificationService.notifyActiveStaff(
+                    conn, bookingId, "EVV_INCIDENT_REPORTED",
+                    "Sự cố mới ở đơn #" + bookingCode,
+                    "Khách hàng báo cáo sự cố Check-in/Check-out: " + truncate(cleanDesc, 220),
+                    "/staff/incidents?tab=tickets");
+            return new CustomerIncidentResult(true, null);
+        });
+    }
+
+    private String normalizeReply(String reply) {
+        String clean = (reply != null && !reply.isBlank()) ? reply.trim() : DEFAULT_STAFF_REPLY;
+        return truncate(clean, MAX_STAFF_REPLY_LEN);
+    }
+
+    private String normalizeViolationType(String rawViolationType) {
+        if (rawViolationType == null) {
+            return "CUSTOMER_COMPLAINT";
+        }
+        String upper = rawViolationType.trim().toUpperCase();
+        return switch (upper) {
+            case "NO_SHOW", "FAKE_EVV", "LATE_CANCEL", "CUSTOMER_COMPLAINT" -> upper;
+            default -> "CUSTOMER_COMPLAINT";
         };
+    }
+
+    private String normalizeActionTaken(String rawActionTaken) {
+        if (rawActionTaken == null) {
+            return "WARNING";
+        }
+        String upper = rawActionTaken.trim().toUpperCase();
+        return switch (upper) {
+            case "WARNING", "TEMP_SUSPEND", "PERMANENT_BLOCK" -> upper;
+            default -> "WARNING";
+        };
+    }
+
+    private Integer parsePositiveIntOrNull(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            int parsed = Integer.parseInt(raw.trim());
+            return parsed > 0 ? parsed : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private static String truncate(String text, int maxLen) {
+        if (text == null) {
+            return "";
+        }
+        return text.length() <= maxLen ? text : text.substring(0, maxLen);
     }
 
     public record CustomerIncidentResult(boolean created, String errorCode) {

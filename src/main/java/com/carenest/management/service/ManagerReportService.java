@@ -34,9 +34,14 @@ public class ManagerReportService {
         FilterCriteria f = buildCriteria(rawParams);
         String preset = resolvePresetLabel(rawParams.get("preset"), f.fromDate, f.toDate);
 
-        // Current & Previous Period KPIs
+        // Current & Previous Period KPIs (Services + Device Sales)
         Map<String, Object> summary = reportDAO.getPeriodKpis(f);
         enrichDerivedRates(summary);
+        Map<String, Object> curDeviceKpis = reportDAO.getDevicePeriodKpis(f.fromDate, f.toDate, f.district);
+        summary.putAll(curDeviceKpis);
+        BigDecimal curServiceRev = (BigDecimal) summary.getOrDefault("grossRevenue", BigDecimal.ZERO);
+        BigDecimal curDeviceRev = (BigDecimal) curDeviceKpis.getOrDefault("deviceRevenue", BigDecimal.ZERO);
+        summary.put("totalCombinedRevenue", curServiceRev.add(curDeviceRev));
 
         long spanDays = Math.max(1, ChronoUnit.DAYS.between(f.fromDate, f.toDate) + 1);
         FilterCriteria prevFilter = new FilterCriteria();
@@ -48,7 +53,15 @@ public class ManagerReportService {
 
         Map<String, Object> prevSummary = reportDAO.getPeriodKpis(prevFilter);
         enrichDerivedRates(prevSummary);
+        Map<String, Object> prevDeviceKpis = reportDAO.getDevicePeriodKpis(prevFilter.fromDate, prevFilter.toDate, prevFilter.district);
+        prevSummary.putAll(prevDeviceKpis);
+        BigDecimal prevServiceRev = (BigDecimal) prevSummary.getOrDefault("grossRevenue", BigDecimal.ZERO);
+        BigDecimal prevDeviceRev = (BigDecimal) prevDeviceKpis.getOrDefault("deviceRevenue", BigDecimal.ZERO);
+        prevSummary.put("totalCombinedRevenue", prevServiceRev.add(prevDeviceRev));
+
         computePopDeltas(summary, prevSummary);
+
+        List<Map<String, Object>> deviceOrders = reportDAO.getSoldDeviceOrders(f.fromDate, f.toDate, f.district, 50);
 
         // Charts
         List<Map<String, Object>> timeSeries = reportDAO.getTimeSeriesData(f);
@@ -111,6 +124,7 @@ public class ManagerReportService {
         model.put("caregiverOptions", reportDAO.getActiveCaregiverOptions());
         model.put("summary", summary);
         model.put("rows", rows);
+        model.put("deviceOrders", deviceOrders);
 
         model.put("trendLabelsJson", gson.toJson(trendLabels));
         model.put("trendCompletedJson", gson.toJson(trendCompleted));
@@ -130,13 +144,12 @@ public class ManagerReportService {
 
         StringBuilder sb = new StringBuilder();
         sb.append('\uFEFF'); // UTF-8 BOM for Excel
-        sb.append("MaCa,CheDo,ThoiGianBatDau,ThoiGianKetThucDuKien,CheckinThucTe,CheckoutThucTe,NguoiCaoTuoi,NguoiGiamHo,SDTLienHe,Caregiver,GoiDichVu,TrangThaiCa,CanhBaoSucKhoe,TongTien,ThuLaoCaregiver,HoaHong,TTThanhToan,DanhGiaSao\n");
+        sb.append("MaCa,CheDo,ThoiGianBatDau,ThoiGianKetThucDuKien,CheckinThucTe,CheckoutThucTe,NguoiCaoTuoi,NguoiGiamHo,SDTLienHe,Caregiver,GoiDichVu,TrangThaiCa,TongTien,ThuLaoCaregiver,HoaHong,TTThanhToan,DanhGiaSao\n");
         for (Map<String, Object> r : rows) {
             Timestamp startTs = (Timestamp) r.get("startTime");
             Timestamp endTs = (Timestamp) r.get("endTime");
             Timestamp checkinTs = (Timestamp) r.get("checkinTime");
             Timestamp checkoutTs = (Timestamp) r.get("checkoutTime");
-            boolean abnormal = Boolean.TRUE.equals(r.get("abnormal"));
             Object rating = r.get("reviewRating");
 
             sb.append(csvCell(r.get("bookingCode"))).append(',')
@@ -151,7 +164,6 @@ public class ManagerReportService {
               .append(csvCell(r.get("caregiverName"))).append(',')
               .append(csvCell(r.get("serviceName"))).append(',')
               .append(csvCell(r.get("bookingStatus"))).append(',')
-              .append(csvCell(abnormal ? "Bat thuong" : "On dinh")).append(',')
               .append(csvCell(r.get("totalAmount"))).append(',')
               .append(csvCell(r.get("caregiverPayout"))).append(',')
               .append(csvCell(r.get("commission"))).append(',')
@@ -250,9 +262,12 @@ public class ManagerReportService {
         cur.put("popRevenuePct", pctChange(
                 ((BigDecimal) cur.get("grossRevenue")).doubleValue(),
                 ((BigDecimal) prev.get("grossRevenue")).doubleValue()));
-        cur.put("popAbnormalDiff",
-                ((Number) cur.get("abnormalCount")).intValue()
-                - ((Number) prev.get("abnormalCount")).intValue());
+        cur.put("popDeviceRevenuePct", pctChange(
+                ((BigDecimal) cur.get("deviceRevenue")).doubleValue(),
+                ((BigDecimal) prev.get("deviceRevenue")).doubleValue()));
+        cur.put("popCombinedRevenuePct", pctChange(
+                ((BigDecimal) cur.get("totalCombinedRevenue")).doubleValue(),
+                ((BigDecimal) prev.get("totalCombinedRevenue")).doubleValue()));
         cur.put("popRatingDiff", round1(
                 ((BigDecimal) cur.get("avgRating")).doubleValue()
                 - ((BigDecimal) prev.get("avgRating")).doubleValue()));
@@ -274,7 +289,7 @@ public class ManagerReportService {
             return "ALL";
         }
         return switch (raw.trim()) {
-            case "COMPLETED", "IN_PROGRESS", "CANCELLED", "ABNORMAL_HEALTH", "LOW_RATING", "ALL" -> raw.trim();
+            case "COMPLETED", "IN_PROGRESS", "CANCELLED", "LOW_RATING", "ALL" -> raw.trim();
             default -> "ALL";
         };
     }

@@ -40,7 +40,7 @@
     </c:if>
 
     <!-- KPI Cards -->
-    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         <div class="flex items-center justify-between">
           <div class="text-xs font-semibold text-slate-500">Đang trong ca (Online)</div>
@@ -82,11 +82,24 @@
           ${kpis.availableCaregivers} <span class="text-sm font-semibold text-slate-400">/ ${kpis.totalCaregivers} người</span>
         </div>
       </div>
+
+      <div class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-semibold text-slate-500">Đang bật nhận đơn</div>
+          <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
+            <i class="fa-solid fa-tower-broadcast"></i>
+          </span>
+        </div>
+        <div class="text-2xl font-extrabold text-emerald-700 mt-2">
+          ${kpis.onlineReadyCaregivers} <span class="text-sm font-semibold text-slate-400">/ ${kpis.totalCaregivers} người</span>
+        </div>
+      </div>
     </div>
 
     <!-- Thanh tìm kiếm & Bộ lọc -->
-    <form action="${pageContext.request.contextPath}/manager/shifts" method="GET"
+    <form id="liveShiftFilterForm" action="${pageContext.request.contextPath}/manager/shifts" method="GET"
           class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <input type="hidden" name="page" id="pageInput" value="1" />
       <!-- Quick Status Tabs -->
       <div class="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-4">
         <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">Trạng thái nhanh:</span>
@@ -190,7 +203,9 @@
     <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
         <h2 class="text-base font-bold text-slate-900">Danh sách nhân viên theo ca làm việc</h2>
-        <span class="text-xs font-semibold text-slate-500">Tìm thấy <strong class="text-slate-800">${shifts.size()}</strong> kết quả</span>
+        <span class="text-xs font-semibold text-slate-500">
+          Hiển thị <strong class="text-slate-800">${startItem}&ndash;${endItem}</strong> / <strong class="text-slate-800">${totalRows}</strong> bản ghi (20 bản ghi/trang)
+        </span>
       </div>
 
       <c:choose>
@@ -215,7 +230,7 @@
               </thead>
               <tbody class="divide-y divide-slate-100">
                 <c:forEach var="s" items="${shifts}">
-                  <tr class="hover:bg-slate-50/70 transition">
+                  <tr class="transition ${s.alertTone == 'DANGER' ? 'bg-rose-50/40 hover:bg-rose-50/75' : (s.alertTone == 'WARN' ? 'bg-amber-50/40 hover:bg-amber-50/75' : 'hover:bg-slate-50/70')}">
                     <td class="px-6 py-4">
                       <div class="font-bold text-slate-900"><c:out value="${s.caregiverName}" /></div>
                       <div class="text-xs text-slate-500 mt-0.5">
@@ -292,16 +307,54 @@
                           <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">${s.bookingStatus}</span>
                         </c:otherwise>
                       </c:choose>
+                      <c:if test="${not empty s.alertLabel}">
+                        <div class="mt-1.5">
+                          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${s.alertTone == 'DANGER' ? 'bg-rose-600 text-white shadow-xs' : 'bg-amber-100 text-amber-900 border border-amber-300'}">
+                            <i class="fa-solid ${s.alertTone == 'DANGER' ? 'fa-triangle-exclamation' : 'fa-stopwatch'}"></i>
+                            <c:out value="${s.alertLabel}" />
+                          </span>
+                        </div>
+                      </c:if>
                     </td>
                   </tr>
                 </c:forEach>
               </tbody>
             </table>
           </div>
+          <c:if test="${totalPages > 1}">
+            <div class="px-6 py-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div class="text-xs text-slate-500">
+                Hiển thị <strong>${startItem}&ndash;${endItem}</strong> / <strong>${totalRows}</strong> bản ghi &bull; Trang <strong>${page}</strong>/${totalPages}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <c:if test="${page > 1}">
+                  <button type="button" onclick="goToPage(${page - 1})"
+                          class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">&laquo; Trước</button>
+                </c:if>
+                <c:forEach var="p" begin="1" end="${totalPages}">
+                  <c:if test="${p == 1 || p == totalPages || (p >= page - 2 && p <= page + 2)}">
+                    <button type="button" onclick="goToPage(${p})"
+                            class="px-3 py-1.5 rounded-xl border text-xs font-bold transition ${p == page ? 'bg-brand-600 text-white border-brand-600' : 'border-slate-200 text-slate-700 hover:bg-slate-100'}">${p}</button>
+                  </c:if>
+                </c:forEach>
+                <c:if test="${page < totalPages}">
+                  <button type="button" onclick="goToPage(${page + 1})"
+                          class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700">Sau &raquo;</button>
+                </c:if>
+              </div>
+            </div>
+          </c:if>
         </c:otherwise>
       </c:choose>
     </div>
   </main>
+
+  <script>
+    function goToPage(p) {
+      document.getElementById('pageInput').value = p;
+      document.getElementById('liveShiftFilterForm').submit();
+    }
+  </script>
 
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>
 </body>

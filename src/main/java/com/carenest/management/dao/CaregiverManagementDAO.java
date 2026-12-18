@@ -246,23 +246,27 @@ public class CaregiverManagementDAO {
     }
 
     public void deleteCaregiverAccount(int caregiverId) throws SQLException {
-        String delServicesSql = "DELETE FROM CaregiverServices WHERE caregiver_id = ?";
-        String delCaregiverSql = "DELETE FROM Caregivers WHERE caregiver_id = ?";
-        String delUserSql = "DELETE FROM Users WHERE user_id = ? AND role = 'CAREGIVER'";
+        String[] cleanupSqls = {
+            "UPDATE Bookings SET caregiver_id = NULL WHERE caregiver_id = ?",
+            "DELETE FROM BookingExcludedCaregivers WHERE caregiver_id = ?",
+            "DELETE FROM PostShiftReports WHERE caregiver_id = ?",
+            "DELETE FROM CaregiverShiftNotes WHERE caregiver_id = ?",
+            "DELETE FROM Reviews WHERE caregiver_id = ?",
+            "DELETE FROM CaregiverViolations WHERE caregiver_id = ?",
+            "DELETE FROM CaregiverCertificates WHERE caregiver_id = ?",
+            "DELETE FROM CaregiverServices WHERE caregiver_id = ?",
+            "DELETE FROM Notifications WHERE user_id = ?",
+            "DELETE FROM Caregivers WHERE caregiver_id = ?",
+            "DELETE FROM Users WHERE user_id = ? AND role = 'CAREGIVER'"
+        };
         try (Connection conn = DbContext.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                try (PreparedStatement ps1 = conn.prepareStatement(delServicesSql)) {
-                    ps1.setInt(1, caregiverId);
-                    ps1.executeUpdate();
-                }
-                try (PreparedStatement ps2 = conn.prepareStatement(delCaregiverSql)) {
-                    ps2.setInt(1, caregiverId);
-                    ps2.executeUpdate();
-                }
-                try (PreparedStatement ps3 = conn.prepareStatement(delUserSql)) {
-                    ps3.setInt(1, caregiverId);
-                    ps3.executeUpdate();
+                for (String sql : cleanupSqls) {
+                    try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                        ps.setInt(1, caregiverId);
+                        ps.executeUpdate();
+                    }
                 }
                 conn.commit();
             } catch (SQLException ex) {

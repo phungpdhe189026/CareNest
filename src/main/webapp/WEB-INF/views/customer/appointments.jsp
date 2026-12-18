@@ -12,8 +12,8 @@
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-extrabold text-slate-900">Lịch sử &amp; Đơn chăm sóc</h1>
-        <p class="text-sm text-slate-500">Theo dõi trạng thái quét Điều dưỡng, quá trình thực hiện ca và thanh toán sau ca (Pay Later).</p>
+        <h1 class="text-2xl font-extrabold text-slate-900">Lịch hẹn</h1>
+        <p class="text-sm text-slate-500">Theo dõi trạng thái ca chắm sóc.</p>
       </div>
       <a href="${pageContext.request.contextPath}/customer/booking"
          class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition inline-flex items-center gap-2">
@@ -101,7 +101,7 @@
         <c:choose>
           <c:when test="${param.incidentError == 'already_open'}">Đơn này đã có phản ánh đang chờ tổng đài xử lý.</c:when>
           <c:when test="${param.incidentError == 'missing_details'}">Vui lòng mô tả thêm chi tiết sự cố (tối thiểu 5 ký tự).</c:when>
-          <c:when test="${param.incidentError == 'not_eligible'}">Chỉ gửi được phản ánh cho các lịch chăm sóc đã bắt đầu hoặc đã kết thúc.</c:when>
+          <c:when test="${param.incidentError == 'not_eligible'}">Chỉ gửi được phản ánh cho ca đang diễn ra hoặc trong vòng 24 giờ sau khi hoàn thành.</c:when>
           <c:otherwise>Không thể gửi báo cáo sự cố lúc này. Vui lòng thử lại.</c:otherwise>
         </c:choose>
       </div>
@@ -309,7 +309,7 @@
                     </a>
                   </c:if>
 
-                  <c:if test="${(b.bookingStatus == 'IN_PROGRESS' || b.bookingStatus == 'WAIT_REPORT' || b.bookingStatus == 'PENDING_FINAL_PAYMENT' || b.bookingStatus == 'READY_TO_CHECKOUT' || b.bookingStatus == 'COMPLETED') && (b.incidentStatus != 'OPEN' && b.incidentStatus != 'IN_PROGRESS')}">
+                  <c:if test="${(b.bookingStatus == 'IN_PROGRESS' || b.bookingStatus == 'WAIT_REPORT' || b.bookingStatus == 'PENDING_FINAL_PAYMENT' || b.bookingStatus == 'READY_TO_CHECKOUT' || b.bookingStatus == 'COMPLETED') && b.canReportIncident && (b.incidentStatus != 'OPEN' && b.incidentStatus != 'IN_PROGRESS')}">
                     <button type="button" onclick="openIncidentModal('${b.bookingId}', '${b.bookingCode}', '${b.bookingStatus}')"
                             class="px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold transition">
                       <i class="fa-solid fa-triangle-exclamation mr-1"></i> Báo cáo sự cố

@@ -282,7 +282,7 @@
                             <div>
                               <label class="block text-[11px] font-semibold text-slate-600 mb-1">Loại vi phạm</label>
                               <select name="violationType" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium">
-                                <option value="FAKE_EVV" ${t.ticketType == 'EVV_MISMATCH' ? 'selected' : ''}>Gian lận Check-in / Check-out </option>
+                                <option value="FAKE_EVV" ${t.ticketType == 'EVV_MISMATCH' ? 'selected' : ''}>Gian lận Check-in / Check-out</option>
                                 <option value="NO_SHOW">Bỏ ca / Không đến </option>
                                 <option value="CUSTOMER_COMPLAINT" ${t.ticketType != 'EVV_MISMATCH' ? 'selected' : ''}>Thái độ / Quy trình kém</option>
                               </select>

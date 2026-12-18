@@ -278,6 +278,7 @@
     <c:if test="${param.statusUpdated == '1'}">showManagerToast('Cập nhật trạng thái tài khoản Caregiver thành công!', 'success');</c:if>
     <c:if test="${param.violationRevoked == '1'}">showManagerToast('Đã gỡ vi phạm (gỡ oan) và cập nhật lại số lần vi phạm của điều dưỡng!', 'success');</c:if>
     <c:if test="${param.suspensionLifted == '1'}">showManagerToast('Đã mở tạm đình chỉ nhận ca sớm cho điều dưỡng!', 'success');</c:if>
+    <c:if test="${param.deleteError == 'has_active_shifts'}">showManagerToast('Không thể xóa tài khoản Caregiver vì đang có ca đang thực hiện hoặc chưa hoàn tất.', 'warning');</c:if>
     <c:if test="${param.deleteError == 'in_use'}">showManagerToast('Không thể xóa Caregiver đang có ca/đơn hàng liên quan.', 'warning');</c:if>
     <c:if test="${param.error == 'duplicate_phone'}">showManagerToast('Số điện thoại đã được sử dụng bởi tài khoản khác.', 'error');</c:if>
     <c:if test="${param.error == 'duplicate_email'}">showManagerToast('Email đã được sử dụng bởi tài khoản khác.', 'error');</c:if>
