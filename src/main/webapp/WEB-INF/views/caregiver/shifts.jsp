@@ -447,7 +447,7 @@
                   <span class="font-mono text-xs font-bold text-slate-500">#${job.bookingCode}</span>
                   <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">Đặt trước</span>
                   <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${job.paymentStatus == 'PAID' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                    ${job.paymentStatus == 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán'}
+                    ${job.paymentStatus == 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán (Trả sau)'}
                   </span>
                 </div>
                 <div class="text-lg font-extrabold text-slate-900">${job.serviceName} &bull; ${job.recipientDisplay}</div>

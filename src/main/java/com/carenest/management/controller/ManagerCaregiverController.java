@@ -59,9 +59,9 @@ public class ManagerCaregiverController extends HttpServlet {
                 int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
                 try {
                     caregiverDAO.deleteCaregiverAccount(caregiverId);
-                    response.sendRedirect(request.getContextPath() + "/manager/caregivers?deleted=1");
+                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&deleted=1");
                 } catch (SQLIntegrityConstraintViolationException ex) {
-                    response.sendRedirect(request.getContextPath() + "/manager/caregivers?deleteError=in_use");
+                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&deleteError=in_use");
                 }
                 return;
             }
@@ -80,7 +80,7 @@ public class ManagerCaregiverController extends HttpServlet {
             if ("update_services".equals(action)) {
                 int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
                 caregiverDAO.updateCaregiverServices(caregiverId, serviceIds);
-                response.sendRedirect(request.getContextPath() + "/manager/caregivers?updated=1");
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&updated=1");
                 return;
             }
 
@@ -155,6 +155,11 @@ public class ManagerCaregiverController extends HttpServlet {
             cg.setBaseLat(latStr != null && !latStr.isBlank() ? Double.parseDouble(latStr) : 10.762622);
             cg.setBaseLng(lngStr != null && !lngStr.isBlank() ? Double.parseDouble(lngStr) : 106.660172);
 
+            if (!"update".equals(action) && certificates.isEmpty()) {
+                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=missing_cert");
+                return;
+            }
+
             if ("update".equals(action)) {
                 user.setUserId(Integer.parseInt(request.getParameter("caregiverId")));
                 caregiverDAO.updateCaregiverAccount(user, cg, serviceIds, hasPassword, certificates);
@@ -164,6 +169,11 @@ public class ManagerCaregiverController extends HttpServlet {
 
             caregiverDAO.createCaregiverAccount(user, cg, serviceIds, certificates);
             response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&created=1");
+        } catch (SQLIntegrityConstraintViolationException ex) {
+            String msg = ex.getMessage() != null ? ex.getMessage().toLowerCase() : "";
+            String errCode = msg.contains("phone") ? "duplicate_phone"
+                    : (msg.contains("email") ? "duplicate_email" : "duplicate");
+            response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=" + errCode);
         } catch (SQLException | IllegalArgumentException e) {
             throw new ServletException("Failed to manage caregiver account", e);
         }

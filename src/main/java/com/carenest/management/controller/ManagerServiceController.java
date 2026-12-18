@@ -46,46 +46,64 @@ public class ManagerServiceController extends HttpServlet {
         try {
             if ("create_category".equals(action)) {
                 String newCategory = request.getParameter("categoryName");
-                if (newCategory != null && !newCategory.isBlank()) {
-                    String normalized = newCategory.trim().replaceAll("\\s+", "_");
-                    getCustomCategories(request.getServletContext()).add(normalized);
+                if (newCategory == null || newCategory.trim().isEmpty()) {
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=empty");
+                    return;
                 }
-                response.sendRedirect(request.getContextPath() + "/manager/services?catSuccess=1");
+                String normalized = newCategory.trim().replaceAll("\\s+", "_");
+                Set<String> existing = new LinkedHashSet<>(serviceDAO.getDistinctCategories());
+                existing.addAll(getCustomCategories(request.getServletContext()));
+                boolean isDuplicate = existing.stream().anyMatch(c -> c.equalsIgnoreCase(normalized));
+                if (isDuplicate) {
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=duplicate");
+                    return;
+                }
+                getCustomCategories(request.getServletContext()).add(normalized);
+                response.sendRedirect(request.getContextPath() + "/manager/catalog?catSuccess=1");
                 return;
             }
             if ("rename_category".equals(action)) {
                 String oldName = request.getParameter("oldCategoryName");
                 String newName = request.getParameter("newCategoryName");
-                if (oldName != null && newName != null && !newName.isBlank()) {
-                    String normalizedNew = newName.trim().replaceAll("\\s+", "_");
-                    serviceDAO.renameCategory(oldName, normalizedNew);
-                    Set<String> custom = getCustomCategories(request.getServletContext());
-                    if (custom.remove(oldName)) {
-                        custom.add(normalizedNew);
-                    }
+                if (oldName == null || newName == null || newName.trim().isEmpty()) {
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=empty");
+                    return;
                 }
-                response.sendRedirect(request.getContextPath() + "/manager/services?catUpdated=1");
+                String normalizedNew = newName.trim().replaceAll("\\s+", "_");
+                Set<String> existing = new LinkedHashSet<>(serviceDAO.getDistinctCategories());
+                existing.addAll(getCustomCategories(request.getServletContext()));
+                boolean isDuplicate = existing.stream().anyMatch(c -> !c.equalsIgnoreCase(oldName) && c.equalsIgnoreCase(normalizedNew));
+                if (isDuplicate) {
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?catError=duplicate");
+                    return;
+                }
+                serviceDAO.renameCategory(oldName, normalizedNew);
+                Set<String> custom = getCustomCategories(request.getServletContext());
+                if (custom.remove(oldName)) {
+                    custom.add(normalizedNew);
+                }
+                response.sendRedirect(request.getContextPath() + "/manager/catalog?catUpdated=1");
                 return;
             }
             if ("delete_category".equals(action)) {
                 String catName = request.getParameter("categoryName");
                 if (catName != null && !catName.isBlank()) {
                     if (serviceDAO.countServicesByCategory(catName) > 0) {
-                        response.sendRedirect(request.getContextPath() + "/manager/services?catInUse=1");
+                        response.sendRedirect(request.getContextPath() + "/manager/catalog?catInUse=1");
                         return;
                     }
                     getCustomCategories(request.getServletContext()).remove(catName);
                 }
-                response.sendRedirect(request.getContextPath() + "/manager/services?catDeleted=1");
+                response.sendRedirect(request.getContextPath() + "/manager/catalog?catDeleted=1");
                 return;
             }
             if ("delete".equals(action)) {
                 int serviceId = Integer.parseInt(request.getParameter("serviceId"));
                 try {
                     serviceDAO.deleteService(serviceId);
-                    response.sendRedirect(request.getContextPath() + "/manager/services?deleted=1");
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?deleted=1");
                 } catch (SQLIntegrityConstraintViolationException ex) {
-                    response.sendRedirect(request.getContextPath() + "/manager/services?deleteError=in_use");
+                    response.sendRedirect(request.getContextPath() + "/manager/catalog?deleteError=in_use");
                 }
                 return;
             }
@@ -94,7 +112,12 @@ public class ManagerServiceController extends HttpServlet {
             s.setServiceName(request.getParameter("serviceName"));
             s.setServiceType(request.getParameter("serviceType"));
             s.setDescription(request.getParameter("description"));
-            s.setBasePrice(new BigDecimal(request.getParameter("basePrice")));
+            BigDecimal basePrice = new BigDecimal(request.getParameter("basePrice"));
+            if (basePrice.compareTo(BigDecimal.ZERO) <= 0) {
+                response.sendRedirect(request.getContextPath() + "/manager/catalog?error=invalid_price");
+                return;
+            }
+            s.setBasePrice(basePrice);
             s.setDurationHours(Double.parseDouble(request.getParameter("durationHours")));
             s.setTargetConditions(request.getParameter("targetConditions"));
             String feeStr = request.getParameter("lateCancelFeePct");
@@ -107,7 +130,7 @@ public class ManagerServiceController extends HttpServlet {
             } else {
                 serviceDAO.createService(s);
             }
-            response.sendRedirect(request.getContextPath() + "/manager/services?success=1");
+            response.sendRedirect(request.getContextPath() + "/manager/catalog?success=1");
         } catch (SQLException | NumberFormatException e) {
             throw new ServletException("Failed to save category/service", e);
         }
