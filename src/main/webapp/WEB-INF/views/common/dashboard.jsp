@@ -144,7 +144,16 @@
           <i class="fa-solid fa-user-gear"></i>
         </div>
         <h3 class="font-bold text-slate-900">Hồ sơ cá nhân &amp; Đổi mật khẩu</h3>
-        <p class="text-xs text-slate-600 mt-1">Cập nhật họ tên, số điện thoại, bật chế độ Chữ lớn và đổi mật khẩu.</p>
+        <p class="text-xs text-slate-600 mt-1">
+          <c:choose>
+            <c:when test="${sessionScope.currentUser.easyModeAllowed}">
+              Cập nhật họ tên, số điện thoại, bật chế độ Chữ lớn và đổi mật khẩu.
+            </c:when>
+            <c:otherwise>
+              Cập nhật họ tên, số điện thoại, email và đổi mật khẩu.
+            </c:otherwise>
+          </c:choose>
+        </p>
       </a>
     </div>
   </main>

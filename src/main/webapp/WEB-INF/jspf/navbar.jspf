@@ -148,14 +148,16 @@
         </c:if>
 
         <div class="site-tools">
-          <form action="${pageContext.request.contextPath}/toggle-easy-mode" method="POST">
-            <input type="hidden" name="returnTo" value="${requestScope['jakarta.servlet.forward.servlet_path']}" />
-            <button type="submit" class="site-action site-text-size" aria-label="Chữ lớn"
-                    aria-pressed="${sessionScope.easyMode ? 'true' : 'false'}" title="${sessionScope.easyMode ? 'Tắt chữ lớn' : 'Bật chữ lớn'}">
-              <i class="fa-solid fa-text-height" aria-hidden="true"></i>
-              <span>Chữ lớn</span>
-            </button>
-          </form>
+          <c:if test="${sessionScope.currentUser.easyModeOnHeader}">
+            <form action="${pageContext.request.contextPath}/toggle-easy-mode" method="POST">
+              <input type="hidden" name="returnTo" value="${requestScope['jakarta.servlet.forward.servlet_path']}" />
+              <button type="submit" class="site-action site-text-size" aria-label="Chữ lớn"
+                      aria-pressed="${sessionScope.easyMode ? 'true' : 'false'}" title="${sessionScope.easyMode ? 'Tắt chữ lớn' : 'Bật chữ lớn'}">
+                <i class="fa-solid fa-text-height" aria-hidden="true"></i>
+                <span>Chữ lớn</span>
+              </button>
+            </form>
+          </c:if>
           <c:if test="${sessionScope.currentUser.role == 'FAMILY' or sessionScope.currentUser.role == 'ELDERLY'}">
             <details id="customerNotifWrapper">
               <summary class="site-action site-bell" aria-label="Thông báo" title="Thông báo">
