@@ -595,7 +595,7 @@ public class BookingDAO {
                     row.put("searchExpiresAt", exp != null ? exp.toLocalDateTime().toString().replace('T', ' ') : null);
                     row.put("pickupAddress", rs.getString("pickup_address"));
                     row.put("totalAmount", rs.getBigDecimal("total_amount"));
-                    row.put("cancelReason", rs.getString("cancel_reason"));
+                    row.put("cancelReason", com.carenest.common.util.ShiftTimeUtil.formatCancelReason(rs.getString("cancel_reason")));
                     row.put("evvOtp", rs.getString("evv_otp"));
                     String checkinMethod = rs.getString("checkin_method");
                     Timestamp ci = rs.getTimestamp("checkin_time");
