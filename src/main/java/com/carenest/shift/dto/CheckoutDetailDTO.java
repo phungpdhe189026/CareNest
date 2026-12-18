@@ -7,7 +7,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 
 /**
- * View/service DTO carrying booking, post-shift report, payment, and EVV check-out state for {@code /caregiver/checkout}.
+ * View/service DTO carrying booking, post-shift report, payment, and completion state for {@code /caregiver/checkout}.
  */
 public class CheckoutDetailDTO {
 
@@ -25,8 +25,6 @@ public class CheckoutDetailDTO {
     private String earlyCheckinReason;
     private Timestamp checkoutTime;
     private String pickupAddress;
-    private double pickupLat;
-    private double pickupLng;
     private String recipientName;
     private String recipientPhone;
     private String customerName;
@@ -39,9 +37,6 @@ public class CheckoutDetailDTO {
     private String reportIncidents;
     private boolean reportAbnormalTrend;
     private Timestamp reportSubmittedAt;
-    private String evvOtp;
-    private int evvRadiusMeters;
-    private int minShiftMinutes;
 
     public int getBookingId() {
         return bookingId;
@@ -155,22 +150,6 @@ public class CheckoutDetailDTO {
         this.pickupAddress = pickupAddress;
     }
 
-    public double getPickupLat() {
-        return pickupLat;
-    }
-
-    public void setPickupLat(double pickupLat) {
-        this.pickupLat = pickupLat;
-    }
-
-    public double getPickupLng() {
-        return pickupLng;
-    }
-
-    public void setPickupLng(double pickupLng) {
-        this.pickupLng = pickupLng;
-    }
-
     public String getRecipientName() {
         return recipientName;
     }
@@ -267,30 +246,6 @@ public class CheckoutDetailDTO {
         this.reportSubmittedAt = reportSubmittedAt;
     }
 
-    public String getEvvOtp() {
-        return evvOtp;
-    }
-
-    public void setEvvOtp(String evvOtp) {
-        this.evvOtp = evvOtp;
-    }
-
-    public int getEvvRadiusMeters() {
-        return evvRadiusMeters;
-    }
-
-    public void setEvvRadiusMeters(int evvRadiusMeters) {
-        this.evvRadiusMeters = evvRadiusMeters;
-    }
-
-    public int getMinShiftMinutes() {
-        return minShiftMinutes;
-    }
-
-    public void setMinShiftMinutes(int minShiftMinutes) {
-        this.minShiftMinutes = minShiftMinutes;
-    }
-
     public String getCheckinMethodDisplay() {
         return ShiftTimeUtil.formatCheckinMethod(checkinMethod);
     }
@@ -323,17 +278,5 @@ public class CheckoutDetailDTO {
 
     public boolean isReadyToCheckout() {
         return isReadyStatus() && isPaid() && hasReport;
-    }
-
-    public boolean isTooEarlyToCheckout() {
-        return false;
-    }
-
-    public boolean isGpsCheckoutReady() {
-        return isReadyToCheckout();
-    }
-
-    public boolean isOtpCheckoutReady() {
-        return isReadyToCheckout();
     }
 }

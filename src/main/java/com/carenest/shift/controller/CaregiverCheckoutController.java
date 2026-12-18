@@ -2,7 +2,6 @@ package com.carenest.shift.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.common.util.AuthUtil;
-import com.carenest.common.util.GeoUtil;
 import com.carenest.shift.dto.CheckoutDetailDTO;
 import com.carenest.shift.service.CheckoutService;
 import com.carenest.shift.service.CheckoutService.CheckoutResult;
@@ -15,8 +14,8 @@ import java.io.IOException;
 import java.sql.SQLException;
 
 /**
- * Caregiver EVV Check-out controller ({@code /caregiver/checkout}): validates GPS proximity
- * or 6-digit EVV OTP after post-shift report submission and {@code PAID} settlement.
+ * Caregiver check-out controller ({@code /caregiver/checkout}): completes a shift
+ * once the post-shift report is submitted and {@code PAID} settlement is confirmed.
  */
 @WebServlet(name = "CaregiverCheckoutController", urlPatterns = {"/caregiver/checkout"})
 public class CaregiverCheckoutController extends HttpServlet {
@@ -56,14 +55,8 @@ public class CaregiverCheckoutController extends HttpServlet {
             return;
         }
 
-        String mode = request.getParameter("mode");
-        Double lat = GeoUtil.parseCoordinate(request.getParameter("lat"));
-        Double lng = GeoUtil.parseCoordinate(request.getParameter("lng"));
-        String evvOtp = request.getParameter("evvOtp");
-
         try {
-            CheckoutResult result = checkoutService.processCaregiverCheckout(
-                    bookingId, user.getUserId(), mode, lat, lng, evvOtp);
+            CheckoutResult result = checkoutService.processCaregiverCheckout(bookingId, user.getUserId());
             if (result.completed()) {
                 request.getSession(true).setAttribute("checkoutSuccessMsg", result.message());
                 response.sendRedirect(request.getContextPath() + "/caregiver/shifts?checkout=1");
@@ -72,7 +65,7 @@ public class CaregiverCheckoutController extends HttpServlet {
             request.setAttribute("checkoutError", result.message());
             forwardDetailView(request, response, bookingId, user.getUserId());
         } catch (SQLException e) {
-            throw new ServletException("Failed to process EVV check-out", e);
+            throw new ServletException("Failed to process check-out", e);
         }
     }
 
@@ -84,8 +77,6 @@ public class CaregiverCheckoutController extends HttpServlet {
             response.sendRedirect(request.getContextPath() + "/caregiver/shifts?acceptError=not_found");
             return;
         }
-        // Never expose the customer's EVV OTP back to the caregiver DOM.
-        detail.setEvvOtp(null);
         request.setAttribute("detail", detail);
         request.getRequestDispatcher(VIEW).forward(request, response);
     }
