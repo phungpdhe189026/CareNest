@@ -110,7 +110,7 @@ CONFIRMED
 
 | # | Tên màn hình | Route / Controller | JSP | Bảng DB | CRUD | Trạng thái |
 | :-: | :--- | :--- | :--- | :--- | :---: | :--- |
-| 1 | Quản lý Tạo & Sửa/Xóa Caregiver | `/manager/caregivers`, `/manager/accounts` | `manager-caregiver.jspf` | `Users`, `Caregivers`, `CaregiverServices` | **C, R, U, D** | **Đã có** |
+| 1 | Tạo, xem, sửa, khóa và mở khóa Caregiver | `/manager/caregivers`, `/manager/accounts` | `manager-caregiver.jspf` | `Users`, `Caregivers`, `CaregiverServices` | **C, R, U** | **Đã có** |
 | 2 | Quản lý Danh mục & Gói Dịch vụ | `/manager/catalog`, `/manager/services` | `manager/catalog.jsp` | `Services` | **C, R, U, D** | **Đã có** |
 | 3 | Đặt dịch vụ (`INSTANT` / `SCHEDULED`) & Xác nhận | `/customer/booking` (`BookingController`) | `booking.jsp`, `booking-confirm.jsp` | `Bookings`, `BookingExcludedCaregivers` | **C, R, U, D** | **Đã có** *(dọn `booking-detail.jsp` & `booking-payment.jsp` thừa)* |
 | 4 | Lịch sử Booking & Lịch hẹn Khách hàng | `/customer/appointments` (`CustomerViewController`) | `customer/appointments.jsp` | `Bookings`, `Caregivers`, `Services` | **R, U, D** | **Đã có** |

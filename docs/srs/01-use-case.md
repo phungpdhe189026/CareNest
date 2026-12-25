@@ -1,10 +1,10 @@
-# CareNest · Danh mục 122 use case
+# CareNest · Danh mục 121 use case
 
 [Phạm vi, tác nhân và luồng nghiệp vụ](README.md) · [Màn hình và servlet](02-man-hinh.md) · [ERD](03-erd.md) · [Quy tắc và phần cần xác nhận](04-quy-tac.md)
 
 ## Phạm vi đếm
 
-Có **112 use case có người dùng khởi phát hoặc tham gia trực tiếp**, **3 use case do hệ thống ngoài khởi phát** (UC031, UC033, UC062) và **7 xử lý nền** (UC037, UC044, UC048, UC063, UC088, UC118, UC119). Nếu mẫu SRS chỉ tính mục tiêu có tác nhân bên ngoài ranh giới ứng dụng, dùng **115**, đưa 7 xử lý nền vào phần quy tắc tự động. Tổng 122 dùng để truy vết toàn bộ yêu cầu trong bộ tài liệu này.
+Có **111 use case có người dùng khởi phát hoặc tham gia trực tiếp**, **3 use case do hệ thống ngoài khởi phát** (UC031, UC033, UC062) và **7 xử lý nền** (UC037, UC044, UC048, UC063, UC088, UC118, UC119). Nếu mẫu SRS chỉ tính mục tiêu có tác nhân bên ngoài ranh giới ứng dụng, dùng **114**, đưa 7 xử lý nền vào phần quy tắc tự động. Tổng 121 dùng để truy vết toàn bộ yêu cầu trong bộ tài liệu này. Các mã còn lại giữ nguyên thứ tự sau khi bỏ chức năng xóa tài khoản điều dưỡng.
 
 Mỗi dòng mô tả một mục tiêu hoặc kết quả nghiệp vụ có thể kiểm tra. Gộp các biến thể dùng cùng biểu mẫu và cùng điều kiện xử lý, chẳng hạn tạo và sửa lịch thuốc. Tách các quyết định khác quyền, khác trạng thái hoặc khác kết quả, chẳng hạn điều dưỡng xin duyệt và khách xác nhận đến nơi. Không tách riêng từng nút, thao tác lọc, hàm Java, hay phương thức HTTP.
 
@@ -22,9 +22,9 @@ Các UC yêu cầu phiên hợp lệ theo vai trò trừ chức năng công khai
 | Thanh toán dịch vụ, đối soát và đánh giá | UC060–UC070 | 11 |
 | Điều phối của nhân viên | UC071–UC079 | 9 |
 | Kho, mua và giao thiết bị | UC080–UC095 | 16 |
-| Nhân sự, dịch vụ và báo cáo quản lý | UC096–UC111 | 16 |
+| Nhân sự, dịch vụ và báo cáo quản lý | UC096–UC100, UC102–UC111 | 15 |
 | Quản trị tài khoản và điểm thưởng | UC112–UC122 | 11 |
-| **Tổng** | | **122** |
+| **Tổng** | | **121** |
 
 ### Tra cứu use case theo tác nhân
 
@@ -37,7 +37,7 @@ Bảng này liệt kê mọi UC mà tác nhân tham gia, có tính phần dùng 
 | Người thân | 45 | UC001, UC006–UC010, UC012–UC015, UC018–UC030, UC032, UC034, UC038, UC041–UC043, UC045–UC047, UC057, UC060, UC061, UC066, UC067, UC082–UC087, UC116, UC117 |
 | Điều dưỡng | 19 | UC001, UC006–UC010, UC012, UC013, UC049–UC056, UC058, UC059, UC061 |
 | Nhân viên CSKH | 31 | UC001, UC006–UC010, UC012, UC013, UC039, UC040, UC064, UC065, UC068–UC079, UC089–UC095 |
-| Quản lý | 26 | UC001, UC006–UC010, UC012, UC013, UC080, UC081, UC096–UC111 |
+| Quản lý | 25 | UC001, UC006–UC010, UC012, UC013, UC080, UC081, UC096–UC100, UC102–UC111 |
 | Quản trị viên | 14 | UC001, UC006, UC008–UC010, UC012, UC013, UC112–UC115, UC120–UC122 |
 | Đồng hồ | 3 | UC031, UC033, UC034 |
 | Cổng thanh toán | 2 | UC062, UC085 |
@@ -341,8 +341,7 @@ Các chú thích cũ UC-01, UC-02, UC-03, UC-04 lần lượt liên quan đến 
 | UC097 | Tạo hoặc sửa hồ sơ điều dưỡng | M | Nhập tài khoản, nghề nghiệp, hợp đồng, địa chỉ và thông tin xác thực | Ghi tài khoản CAREGIVER và hồ sơ dùng chung khóa | Trùng điện thoại, email hoặc vi phạm điều kiện dữ liệu |
 | UC098 | Quản lý chứng chỉ điều dưỡng | M | Chọn tệp mới, tệp giữ lại và ngày hết hạn khi lưu hồ sơ | Lưu danh sách tệp, các hạn và hạn sớm nhất trên hồ sơ | Tệp quá giới hạn, ngày sai hoặc lỗi ghi tệp |
 | UC099 | Phân dịch vụ cho điều dưỡng | M | Chọn các gói điều dưỡng có thể thực hiện | Cập nhật các cặp điều dưỡng và dịch vụ làm căn cứ ghép ca | Mã dịch vụ hoặc nhân sự không hợp lệ |
-| UC100 | Đổi trạng thái tài khoản điều dưỡng | M | Chọn tài khoản và trạng thái đích | Cập nhật BLOCKED hoặc ACTIVE | Không thể khóa khi có ca đang thực hiện hoặc chờ báo cáo |
-| UC101 | Xóa tài khoản điều dưỡng | M | Chọn xóa nhân sự không còn bị ràng buộc | Xóa quan hệ dịch vụ, hồ sơ và tài khoản nếu được phép | Có khóa ngoại chặn xóa thì giữ dữ liệu |
+| UC100 | Đổi trạng thái tài khoản điều dưỡng | M | Chọn tài khoản và trạng thái đích | Khóa hoặc mở khóa, xóa OTP khi đổi trạng thái. Khi khóa, ngừng nhận ca và chuyển các ca sắp tới đủ điều kiện về điều phối. Giữ lịch sử chăm sóc. | Không thể khóa khi có ca đang thực hiện hoặc chờ báo cáo |
 | UC102 | Tra cứu nhân viên CSKH | M | Tìm tên hoặc liên hệ, lọc trạng thái và trang | Xem thống kê và danh sách tài khoản STAFF | Không có bản ghi phù hợp |
 | UC103 | Tạo hoặc sửa nhân viên CSKH | M | Nhập họ tên, điện thoại, email, mật khẩu và trạng thái tạo | Lưu tài khoản STAFF, có thể đổi mật khẩu khi cập nhật | Sai định dạng, trùng liên hệ, thiếu quyền hoặc token sai |
 | UC104 | Đổi trạng thái nhân viên CSKH | M | Chọn nhân viên và trạng thái hợp lệ | Cập nhật ACTIVE hoặc BLOCKED | Sai tài khoản, trạng thái hoặc token |
@@ -362,8 +361,7 @@ Các chú thích cũ UC-01, UC-02, UC-03, UC-04 lần lượt liên quan đến 
 | UC097 | BF26 | SC38 | Users, Caregivers |
 | UC098 | BF26 | SC38 | Caregivers, CaregiverCertificates |
 | UC099 | BF26 | SC38 | Caregivers, Services, CaregiverServices |
-| UC100 | BF26 | SC38 | Users, Caregivers |
-| UC101 | BF26 | SC38 | Users, Caregivers, CaregiverServices, CaregiverCertificates |
+| UC100 | BF26 | SC38 | Users, Caregivers, Bookings, BookingExcludedCaregivers, Notifications |
 | UC102 | BF27 | SC39 | Users |
 | UC103 | BF27 | SC39 | Users |
 | UC104 | BF27 | SC39 | Users |
@@ -384,7 +382,7 @@ Các chú thích cũ UC-01, UC-02, UC-03, UC-04 lần lượt liên quan đến 
 | UC112 | Tra cứu tài khoản toàn hệ thống | A | Tìm theo liên hệ, vai trò, trạng thái, trang | Xem số liệu và năm nhóm tài khoản thuộc quyền quản lý | Loại các tài khoản ADMIN khỏi kết quả |
 | UC113 | Tạo tài khoản quản lý | A | Nhập liên hệ, mật khẩu và trạng thái | Tạo Users có vai trò MANAGER | Sai liên hệ, trùng, mật khẩu yếu hoặc token sai |
 | UC114 | Sửa liên hệ tài khoản được quản lý | A | Chọn tài khoản trong phạm vi, nhập họ tên, điện thoại và email | Lưu liên hệ, giữ vai trò và mật khẩu | Không cho đổi mật khẩu qua thao tác này, trùng liên hệ hoặc sai đối tượng |
-| UC115 | Đổi trạng thái tài khoản được quản lý | A | Chọn một trong năm nhóm và trạng thái mới | Cập nhật trạng thái và cờ khóa | Không áp dụng cho ADMIN, trạng thái không hợp lệ hoặc token sai |
+| UC115 | Đổi trạng thái tài khoản được quản lý | A | Chọn một trong năm nhóm và trạng thái hợp lệ theo vai trò | Cập nhật trạng thái, cờ khóa và xóa OTP. Với điều dưỡng áp dụng cùng quy tắc như UC100. | Không áp dụng cho ADMIN. Từ chối trạng thái hoặc token sai, từ chối khóa điều dưỡng đang thực hiện ca hoặc chờ báo cáo. |
 | UC116 | Xem điểm thưởng cá nhân | K | Mở hồ sơ hoặc biểu mẫu áp dụng điểm | Hiện số dư và quy đổi theo cấu hình | Khi chương trình tạm dừng, số dư được bảo lưu |
 | UC117 | Đổi điểm giảm giá | K | Đơn đủ điều kiện, khách chọn dùng mức điểm tối đa hợp lệ | Ghi REDEEM, trừ số dư, lưu mức giảm và số tiền còn thu | Mức giảm thay đổi, thiếu điểm, đã đổi, đang chờ trả hoặc chương trình tắt |
 | UC118 | Tích điểm khi hoàn tất đơn | HT | Đơn đã thu và đạt COMPLETED hoặc DELIVERED, có điểm dự kiến | Ghi EARN và tăng số dư người trả dịch vụ hoặc người mua thiết bị | Bỏ qua đơn cũ thiếu cấu hình, không đủ một điểm hoặc đã ghi nhận |
@@ -400,7 +398,7 @@ Các chú thích cũ UC-01, UC-02, UC-03, UC-04 lần lượt liên quan đến 
 | UC112 | BF30 | SC45 | Users |
 | UC113 | BF30 | SC45 | Users |
 | UC114 | BF30 | SC45 | Users |
-| UC115 | BF30 | SC45 | Users |
+| UC115 | BF30 | SC45 | Users, Caregivers, Bookings, BookingExcludedCaregivers, Notifications |
 | UC116 | BF03, BF12, BF13, BF17, BF23, BF31 | SC10, SC20, SC22, SC25 | Users, SystemRules |
 | UC117 | BF12, BF13, BF17, BF23, BF31 | SC20, SC22, SC25 | Users, SystemRules, Bookings, DeviceOrders, LoyaltyTransactions |
 | UC118 | BF16, BF17, BF20, BF24, BF31 | SC10, SC46, SC47 | Users, Bookings, DeviceOrders, LoyaltyTransactions |
@@ -413,7 +411,7 @@ Các chú thích cũ UC-01, UC-02, UC-03, UC-04 lần lượt liên quan đến 
 
 ## 11. Các thao tác có mã xử lý nhưng chưa thấy lối vào trực tiếp trên giao diện
 
-Các mục dưới đây đứng ngoài tổng 122 để tránh cam kết có nút trên giao diện hiện tại. Có thể ghi vào phần giới hạn hoặc yêu cầu chờ xác nhận.
+Các mục dưới đây đứng ngoài tổng 121 để tránh cam kết có nút trên giao diện hiện tại. Có thể ghi vào phần giới hạn hoặc yêu cầu chờ xác nhận.
 
 | Mã đối chiếu | Tác nhân | Nghiệp vụ | Bằng chứng và giới hạn |
 |---|---|---|---|

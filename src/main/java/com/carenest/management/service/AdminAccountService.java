@@ -7,6 +7,7 @@ import java.sql.SQLException;
 
 public class AdminAccountService {
     private final AdminAccountDAO accounts;
+    private final CaregiverManagementService caregivers = new CaregiverManagementService();
 
     public AdminAccountService(AdminAccountDAO accounts) {
         this.accounts = accounts;
@@ -33,7 +34,12 @@ public class AdminAccountService {
     }
 
     public void changeStatus(int userId, String status) throws SQLException {
-        validateStatus(status, requireAccount(userId).getRole());
+        String role = requireAccount(userId).getRole();
+        if ("CAREGIVER".equals(role)) {
+            caregivers.changeStatus(userId, status, CaregiverManagementService.StatusActor.ADMIN);
+            return;
+        }
+        validateStatus(status, role);
         if (!accounts.updateStatus(userId, status)) requireAccount(userId);
     }
 

@@ -9,6 +9,7 @@ import com.carenest.common.util.AuthUtil;
 import com.carenest.common.util.Pagination;
 import com.carenest.management.dao.CaregiverManagementDAO;
 import com.carenest.management.service.AccountValidation;
+import com.carenest.management.service.CaregiverManagementService;
 import com.carenest.management.service.CaregiverViolationService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
@@ -39,6 +40,7 @@ import java.util.Map;
 public class ManagerCaregiverController extends HttpServlet {
 
     private final CaregiverManagementDAO caregiverDAO = new CaregiverManagementDAO();
+    private final CaregiverManagementService caregiverService = new CaregiverManagementService();
     private final CaregiverViolationService violationService = new CaregiverViolationService();
 
     @Override
@@ -68,27 +70,18 @@ public class ManagerCaregiverController extends HttpServlet {
         try {
             String action = request.getParameter("action");
             if ("toggle_status".equals(action)) {
-                int caregiverId;
+                if (AuthUtil.requireRole(request, response, "MANAGER") == null) return;
+                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
                 try {
-                    caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
-                } catch (Exception e) {
-                    CAREGIVER.error(request, "Dữ liệu gửi lên không hợp lệ.");
-                    response.sendRedirect(listUrl(request));
-                    return;
+                    caregiverService.changeStatus(caregiverId, request.getParameter("targetStatus"),
+                            CaregiverManagementService.StatusActor.MANAGER);
+                    CAREGIVER.success(request, "Cập nhật trạng thái tài khoản Caregiver thành công!");
+                } catch (IllegalArgumentException ex) {
+                    CAREGIVER.error(request, ex.getMessage());
+                } catch (SQLException ex) {
+                    log("Failed to change Caregiver account status", ex);
+                    CAREGIVER.error(request, "Không thể đổi trạng thái tài khoản Caregiver. Vui lòng thử lại.");
                 }
-                String targetStatus = request.getParameter("targetStatus");
-                if (!AccountValidation.isValidEmployeeStatus(targetStatus) || caregiverId <= 0) {
-                    CAREGIVER.error(request, "Dữ liệu gửi lên không hợp lệ.");
-                    response.sendRedirect(listUrl(request));
-                    return;
-                }
-                if ("BLOCKED".equals(targetStatus) && caregiverDAO.hasActiveShift(caregiverId)) {
-                    CAREGIVER.error(request, "Không thể khóa Caregiver đang thực hiện ca hoặc chờ báo cáo. Vui lòng xử lý ca trước.");
-                    response.sendRedirect(listUrl(request));
-                    return;
-                }
-                caregiverDAO.toggleCaregiverStatus(caregiverId, targetStatus);
-                CAREGIVER.success(request, "Cập nhật trạng thái tài khoản Caregiver thành công!");
                 response.sendRedirect(listUrl(request));
                 return;
             }

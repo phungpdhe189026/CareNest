@@ -10,12 +10,12 @@ CareNest kết nối người cao tuổi và gia đình với điều dưỡng t
 |---|---|
 | Tổng quan và ranh giới | Mục 2 và 3 bên dưới, gồm tác nhân và Context Diagram bằng chữ |
 | Main Business Flow | Mục 4 gồm 32 tên luồng và mã UC liên quan |
-| [Danh mục use case](01-use-case.md) | 122 mục với tác nhân, điều kiện, đầu vào, kết quả, ngoại lệ và bảng truy vết |
+| [Danh mục use case](01-use-case.md) | 121 mục với tác nhân, điều kiện, đầu vào, kết quả, ngoại lệ và bảng truy vết |
 | [Screen list và giao diện backend](02-man-hinh.md) | 48 màn hình logic, đường dẫn, JSP, vai trò, UC và 45 servlet với 61 ánh xạ URL |
 | [ERD và từ điển dữ liệu](03-erd.md) | 28 bảng, 315 cột, 55 quan hệ FK, bội số, khóa và các ràng buộc |
 | [Quy tắc, trạng thái và giới hạn](04-quy-tac.md) | Điều kiện phân quyền, giá, thời gian, dữ liệu, yêu cầu phi chức năng quan sát được, khác biệt và tiêu chí kiểm tra |
 
-**Cách chốt số liệu**  Bộ tài liệu dùng 122 mã để bao phủ cả xử lý tự động. Nếu chỉ đưa use case có tác nhân ngoài ranh giới phần mềm vào sơ đồ use case, có **115** mục, gồm 112 mục có người dùng và 3 mục do thiết bị hoặc cổng thanh toán khởi phát. Bảy xử lý nền còn lại có thể đặt trong phần quy tắc nghiệp vụ. Có **47 màn hình chức năng và một trang 403**. Không cộng thêm 4 thao tác chỉ thấy ở backend hay chức năng chỉ được nhắc trong README.
+**Cách chốt số liệu**  Bộ tài liệu dùng 121 mã để bao phủ cả xử lý tự động. Nếu chỉ đưa use case có tác nhân ngoài ranh giới phần mềm vào sơ đồ use case, có **114** mục, gồm 111 mục có người dùng và 3 mục do thiết bị hoặc cổng thanh toán khởi phát. Bảy xử lý nền còn lại có thể đặt trong phần quy tắc nghiệp vụ. Có **47 màn hình chức năng và một trang 403**. Không cộng thêm 4 thao tác chỉ thấy ở backend hay chức năng chỉ được nhắc trong README.
 
 Các mã BF, UC, SC, E, R và BR do người phân tích đặt để tham chiếu giữa các phần. Một vài chú thích UC cũ trong mã dùng số khác. Cách đếm này là phương án phân rã nghiệp vụ cho SRS, không phải tổng số được khai báo sẵn trong dự án.
 
@@ -121,7 +121,7 @@ Danh sách chỉ ghi tên luồng và các UC liên quan. Dấu gạch nối gi�
 | BF23 | Đặt mua và thanh toán thiết bị | UC082–UC086, UC116, UC117 |
 | BF24 | Xác nhận, đối soát và giao thiết bị | UC084–UC086, UC089, UC090, UC092–UC094, UC118 |
 | BF25 | Hủy, từ chối và hoàn tiền thiết bị | UC084, UC087–UC089, UC091, UC095, UC119 |
-| BF26 | Quản lý điều dưỡng, chứng chỉ và phạm vi dịch vụ | UC096–UC101 |
+| BF26 | Quản lý điều dưỡng, chứng chỉ và phạm vi dịch vụ | UC096–UC100 |
 | BF27 | Quản lý nhân viên chăm sóc khách hàng | UC102–UC104 |
 | BF28 | Quản lý danh mục và gói dịch vụ | UC105–UC108 |
 | BF29 | Giám sát ca và lập báo cáo vận hành | UC109–UC111 |

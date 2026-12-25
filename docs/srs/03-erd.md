@@ -142,10 +142,11 @@ created_at                      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 loyalty_points                  INT NOT NULL DEFAULT 0
 CHECK (role IN ('ELDERLY', 'FAMILY', 'CAREGIVER', 'STAFF', 'MANAGER', 'ADMIN'))
 CHECK (status IN ('ACTIVE', 'INACTIVE', 'BLOCKED'))
-CHECK (role NOT IN ('STAFF', 'CAREGIVER') OR status IN ('ACTIVE', 'BLOCKED'))
 CHECK (late_cancel_count >= 0)
 CHECK (loyalty_points >= 0)
 ```
+
+[AccountValidation](../../src/main/java/com/carenest/management/service/AccountValidation.java#L12) giới hạn trạng thái Staff và Caregiver ở `ACTIVE` và `BLOCKED` trong ứng dụng. [Ràng buộc SQL của Users](../../database/schema.sql#L70) vẫn cho phép `INACTIVE` với mọi vai trò.
 
 ### E02 · SystemRules
 

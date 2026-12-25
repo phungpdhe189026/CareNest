@@ -109,7 +109,7 @@ Admin cập nhật tên, điện thoại và email. Không thể gán vai trò m
 
 Admin có thể khóa hoặc mở lại tài khoản thuộc cả năm nhóm. Chỉ Manager, Elderly và Family còn có lựa chọn vô hiệu hóa. Đổi trạng thái không chuyển vai trò và không xóa hồ sơ nghiệp vụ.
 
-**Trong code** · [Đổi trạng thái · L101](../../src/main/webapp/WEB-INF/views/admin/accounts.jsp#L101) → [chọn accountStatus · L145](../../src/main/webapp/WEB-INF/views/admin/accounts.jsp#L145) → `POST /admin/accounts`, `action=status` → [doPost() · L92](../../src/main/java/com/carenest/management/controller/AdminAccountController.java#L92) → [changeStatus() · L35](../../src/main/java/com/carenest/management/service/AdminAccountService.java#L35) kiểm tra giá trị rồi gọi [updateStatus() · L94](../../src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L94). Nếu không có dòng thay đổi, `requireAccount()` xác minh lại mục tiêu còn thuộc phạm vi quản lý.
+[AdminAccountController](../../src/main/java/com/carenest/management/controller/AdminAccountController.java#L93) nhận `POST /admin/accounts` với `action=status`. [AdminAccountService.changeStatus()](../../src/main/java/com/carenest/management/service/AdminAccountService.java#L36) đọc vai trò của tài khoản từ cơ sở dữ liệu. Với Caregiver, service dùng [quy tắc chung của điều dưỡng](#trang-thai-dieu-duong). Bốn nhóm còn lại đi qua [ManagedAccountDAO.updateStatus()](../../src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L102).
 
 <a id="khoa"></a>
 
@@ -119,17 +119,24 @@ Giả sử Staff 42 đã mở đơn thiết bị và Manager vừa khóa tài kh
 
 **Trong code**
 
-- [Ba trạng thái hợp lệ · L10](../../src/main/java/com/carenest/management/service/AccountValidation.java#L10) → [updateStatus() · L94](../../src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L94) ghi `Users.status`, bật `is_blocked` chỉ với `BLOCKED`, xóa `otp_code` và `otp_expires_at`.
+- [AccountValidation](../../src/main/java/com/carenest/management/service/AccountValidation.java#L12) giới hạn Staff và Caregiver ở `ACTIVE` và `BLOCKED`. Khi đổi trạng thái, hệ thống ghi `Users.status`, bật `is_blocked` chỉ với `BLOCKED`, xóa `otp_code` và `otp_expires_at`.
 - [AuthFilter.doFilter() · L109](../../src/main/java/com/carenest/common/filter/AuthFilter.java#L109) đọc lại `Users` khi truy cập tài nguyên được bảo vệ. Tài khoản bị chặn, mất hoặc khác `ACTIVE` dẫn tới `session.invalidate()`, xóa cookie ghi nhớ và chuyển về `/login?error=blocked`. [Trang đăng nhập · L42](../../src/main/java/com/carenest/auth/controller/LoginController.java#L42) giải thích lý do.
 - **Đổi mật khẩu là trường hợp riêng.** [Khôi phục đăng nhập bằng cookie · L70](../../src/main/java/com/carenest/common/filter/AuthFilter.java#L70) so phiên bản mật khẩu. [Làm mới session đang hoạt động · L120](../../src/main/java/com/carenest/common/filter/AuthFilter.java#L120) đọc trạng thái và vai trò. Không thấy thao tác hủy mọi session đang mở chỉ vì Manager đổi mật khẩu Staff.
 
-## 5. Phần dùng chung với tab điều dưỡng
+<a id="trang-thai-dieu-duong"></a>
 
-Manager chọn **Đổi trạng thái** để khóa hoặc mở khóa Caregiver như với Staff. Hệ thống chặn thao tác khóa khi có ca đang thực hiện hoặc chờ báo cáo. Khi khóa, hệ thống tắt nhận ca, đưa điều dưỡng về ngoại tuyến và chuyển các ca sắp tới đủ điều kiện về điều phối. Mở khóa không tự bật trực tuyến hay xóa thời hạn tạm đình chỉ.
+## 5. Quản lý điều dưỡng · UC100 và UC115
+
+Manager chọn **Đổi trạng thái** ở tab Caregiver. Admin chọn cùng thao tác ở màn hình tài khoản. [ManagerCaregiverController](../../src/main/java/com/carenest/management/controller/ManagerCaregiverController.java#L72) và [AdminAccountService](../../src/main/java/com/carenest/management/service/AdminAccountService.java#L36) đều gọi [CaregiverManagementService.changeStatus()](../../src/main/java/com/carenest/management/service/CaregiverManagementService.java#L17). Cả hai giữ lại hồ sơ, báo cáo và lịch sử chăm sóc.
+
+1. [CaregiverManagementDAO](../../src/main/java/com/carenest/management/dao/CaregiverManagementDAO.java#L375) khóa dòng tài khoản và hồ sơ điều dưỡng trong cùng giao dịch. Nếu trạng thái đã đúng như yêu cầu, hệ thống giữ nguyên dữ liệu.
+2. Khi khóa tài khoản, hệ thống từ chối nếu có ca `IN_PROGRESS` hoặc `WAIT_REPORT`. Nếu có thể khóa, hệ thống tắt nhận ca và đưa điều dưỡng về ngoại tuyến.
+3. [releaseUpcomingConfirmedShifts()](../../src/main/java/com/carenest/management/dao/CaregiverViolationDAO.java#L220) trả các ca chưa tới giờ bắt đầu ở trạng thái `CONFIRMED`, `WAIT_REPLACEMENT_CONFIRM` hoặc `CHECKIN_PENDING_OVERRIDE` về điều phối. Lý do ghi rõ vai trò đã khóa tài khoản. Nhân viên và khách hàng nhận thông báo. Nếu có lỗi, toàn bộ giao dịch được hoàn tác.
+4. Mở khóa đặt `is_available = 1`, giữ nguyên thời hạn tạm đình chỉ và không tự bật trạng thái trực tuyến. Hệ thống không tự gán lại các ca đã chuyển đi.
 
 Manager có thể vào cùng trang **Nhân sự** để quản lý hồ sơ chuyên môn điều dưỡng. Tệp chứng chỉ và phạm vi dịch vụ thuộc nhánh `CAREGIVER`. Khi có nhiều chứng chỉ, hệ thống giữ ngày hết hạn sớm nhất trên hồ sơ, đồng thời lưu thông tin từng chứng chỉ để tra cứu.
 
-**Trong code** · [Nhánh /manager/accounts còn lại · L41](../../src/main/java/com/carenest/management/controller/ManagerViewController.java#L41) lấy danh sách điều dưỡng và dịch vụ → [manager-caregiver.jspf · L57](../../src/main/webapp/WEB-INF/views/manager/accounts.jsp#L57) → [POST /manager/caregivers · L183](../../src/main/webapp/WEB-INF/views/manager/fragments/manager-caregiver.jspf#L183). [ManagerCaregiverController · L231](../../src/main/java/com/carenest/management/controller/ManagerCaregiverController.java#L231) thu các tệp được giữ và mới, [kiểm tra ngày hết hạn · L253](../../src/main/java/com/carenest/management/controller/ManagerCaregiverController.java#L253), từ chối ngày đã qua, ghép URL và chọn ngày sớm nhất. [createCaregiverAccount() · L32](../../src/main/java/com/carenest/management/dao/CaregiverManagementDAO.java#L32) hoặc [updateCaregiverAccount() · L148](../../src/main/java/com/carenest/management/dao/CaregiverManagementDAO.java#L148) ghi hồ sơ, dịch vụ và `CaregiverCertificates` trong giao dịch. Nhánh [update_services · L142](../../src/main/java/com/carenest/management/controller/ManagerCaregiverController.java#L142) chỉ cập nhật phạm vi dịch vụ.
+[Form điều dưỡng](../../src/main/webapp/WEB-INF/views/manager/fragments/manager-caregiver.jspf#L64) gửi `POST /manager/caregivers`. [ManagerCaregiverController](../../src/main/java/com/carenest/management/controller/ManagerCaregiverController.java#L219) thu các tệp được giữ và mới, kiểm tra ngày hết hạn rồi chọn ngày sớm nhất. [CaregiverManagementDAO](../../src/main/java/com/carenest/management/dao/CaregiverManagementDAO.java) ghi hồ sơ, dịch vụ và `CaregiverCertificates` trong giao dịch. Nhánh [update_services](../../src/main/java/com/carenest/management/controller/ManagerCaregiverController.java#L119) chỉ cập nhật phạm vi dịch vụ.
 
 ## 6. Tình huống kiểm tra khi trình bày
 
@@ -140,5 +147,7 @@ Manager có thể vào cùng trang **Nhân sự** để quản lý hồ sơ chuy
 | Tạo Manager bằng email đã dùng cho Staff | Báo trùng liên hệ, không tạo thêm tài khoản | [validateContact() · L31](../../src/main/java/com/carenest/management/service/AccountValidation.java#L31) |
 | Admin gửi trường mật khẩu trong yêu cầu sửa | HTTP 400 trước khi vào service | [Kiểm tra action · L87](../../src/main/java/com/carenest/management/controller/AdminAccountController.java#L87) |
 | Staff đang đăng nhập bị chuyển thành `BLOCKED` | Lần truy cập tiếp theo vào trang được bảo vệ sẽ về đăng nhập | [Kiểm tra trạng thái · L112](../../src/main/java/com/carenest/common/filter/AuthFilter.java#L112) |
+| Admin hoặc Manager khóa Caregiver có ca đang làm hoặc chờ báo cáo | Từ chối đổi trạng thái, giữ nguyên ca và tài khoản | [Kiểm tra ca](../../src/main/java/com/carenest/management/dao/CaregiverManagementDAO.java#L364) |
+| Admin và Manager lần lượt khóa cùng một Caregiver có ca sắp tới | Chuyển ca về điều phối và thông báo một lần | [Kiểm tra trạng thái hiện tại](../../src/main/java/com/carenest/management/dao/CaregiverManagementDAO.java#L387) |
 
 [Đơn thiết bị](01-thiet-bi.md) · [Điểm thưởng và thanh toán dịch vụ](03-diem-thuong.md)

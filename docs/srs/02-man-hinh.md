@@ -89,7 +89,7 @@ URL tính từ gốc triển khai ứng dụng, ví dụ `/CareNest`. Ký hiệu
 
 | Mã | Màn hình | Vai trò | Đường dẫn và mẫu JSP | Nội dung và thao tác | Use case |
 |---|---|---|---|---|---|
-| SC38 | Nhân sự điều dưỡng | M | `/manager/accounts?tab=caregiver` · [manager/accounts.jsp](../../src/main/webapp/WEB-INF/views/manager/accounts.jsp) | Tìm, lọc theo hợp đồng, dịch vụ, trạng thái. Xem chi tiết, thêm, sửa, khóa, xóa, tệp chứng chỉ và phân dịch vụ. | UC096–UC101 |
+| SC38 | Nhân sự điều dưỡng | M | `/manager/accounts?tab=caregiver` · [manager/accounts.jsp](../../src/main/webapp/WEB-INF/views/manager/accounts.jsp) | Tìm, lọc theo hợp đồng, dịch vụ, trạng thái. Xem chi tiết, thêm, sửa, khóa hoặc mở khóa tài khoản, quản lý chứng chỉ và phân dịch vụ. | UC096–UC100 |
 | SC39 | Nhân viên CSKH | M | `/manager/accounts?tab=staff` · [manager/accounts.jsp](../../src/main/webapp/WEB-INF/views/manager/accounts.jsp) | Tìm, lọc, thống kê, phân trang, tạo và sửa tài khoản, đổi trạng thái. | UC102–UC104 |
 | SC40 | Danh mục dịch vụ | M | `/manager/catalog` · [manager/catalog.jsp](../../src/main/webapp/WEB-INF/views/manager/catalog.jsp) | Danh mục, số dịch vụ, tạo, đổi tên và xóa nhóm trống. | UC105 |
 | SC41 | Gói dịch vụ | M | `/manager/catalog?tab=services` · [manager/catalog.jsp](../../src/main/webapp/WEB-INF/views/manager/catalog.jsp) | Lọc tên, nhóm, trạng thái. Biểu mẫu tên, nhóm, mô tả, giá, thời lượng và trạng thái, xóa dịch vụ. | UC106–UC108 |

@@ -349,10 +349,22 @@ public class CaregiverManagementDAO {
         return new CaregiverPage(counts, pagination, list);
     }
 
-    public boolean hasActiveShift(int caregiverId) throws SQLException {
-        String sql = "SELECT 1 FROM Bookings WHERE caregiver_id = ? AND booking_status IN ('IN_PROGRESS', 'WAIT_REPORT') LIMIT 1";
-        try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+    private String lockAccount(Connection conn, int caregiverId) throws SQLException {
+        String sql = "SELECT " + ManagedAccountDAO.STATUS + " " + CAREGIVER_FROM
+                + "WHERE u.user_id = ? AND u.role = 'CAREGIVER' FOR UPDATE";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy tài khoản Caregiver.");
+                return rs.getString(1);
+            }
+        }
+    }
+
+    private boolean hasActiveShift(Connection conn, int caregiverId) throws SQLException {
+        String sql = "SELECT 1 FROM Bookings WHERE caregiver_id = ? "
+                + "AND booking_status IN ('IN_PROGRESS', 'WAIT_REPORT') LIMIT 1 FOR UPDATE";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, caregiverId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
@@ -360,10 +372,10 @@ public class CaregiverManagementDAO {
         }
     }
 
-    public void toggleCaregiverStatus(int caregiverId, String status) throws SQLException {
+    public void changeStatus(int caregiverId, String status, String releaseReason) throws SQLException {
         boolean isBlock = "BLOCKED".equals(status);
-        String userSql = "UPDATE Users u SET status = ?, is_blocked = ? WHERE u.user_id = ? AND u.role = 'CAREGIVER' "
-                + "AND " + ManagedAccountDAO.STATUS + " <> ?";
+        String userSql = "UPDATE Users SET status = ?, is_blocked = ?, otp_code = NULL, otp_expires_at = NULL "
+                + "WHERE user_id = ? AND role = 'CAREGIVER'";
         String cgSql = isBlock
                 ? "UPDATE Caregivers SET is_available = 0, is_online = 0 WHERE caregiver_id = ?"
                 : "UPDATE Caregivers SET is_available = 1 WHERE caregiver_id = ?";
@@ -371,27 +383,31 @@ public class CaregiverManagementDAO {
         try (Connection conn = DbContext.getConnection()) {
             conn.setAutoCommit(false);
             try {
+                // Lock the caregiver before bookings, in the same order as check-in.
+                String currentStatus = lockAccount(conn, caregiverId);
+                if (status.equals(currentStatus)) {
+                    conn.commit();
+                    return;
+                }
+                if (isBlock && hasActiveShift(conn, caregiverId)) {
+                    throw new IllegalArgumentException(
+                            "Không thể khóa Caregiver đang thực hiện ca hoặc chờ báo cáo. Vui lòng xử lý ca trước.");
+                }
                 try (PreparedStatement psUser = conn.prepareStatement(userSql)) {
                     psUser.setString(1, status);
                     psUser.setBoolean(2, isBlock);
                     psUser.setInt(3, caregiverId);
-                    psUser.setString(4, status);
-                    // Saving an unchanged selection must not reset availability or release shifts.
-                    if (psUser.executeUpdate() == 0) {
-                        conn.rollback();
-                        return;
-                    }
+                    psUser.executeUpdate();
                 }
                 try (PreparedStatement psCg = conn.prepareStatement(cgSql)) {
                     psCg.setInt(1, caregiverId);
                     psCg.executeUpdate();
                 }
                 if (isBlock) {
-                    new CaregiverViolationDAO().releaseUpcomingConfirmedShifts(
-                            conn, caregiverId, "Tài khoản điều dưỡng đã bị Quản lý khóa");
+                    new CaregiverViolationDAO().releaseUpcomingConfirmedShifts(conn, caregiverId, releaseReason);
                 }
                 conn.commit();
-            } catch (SQLException ex) {
+            } catch (SQLException | RuntimeException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
