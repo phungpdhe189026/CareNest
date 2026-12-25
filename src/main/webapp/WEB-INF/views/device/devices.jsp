@@ -164,8 +164,8 @@
                             </div>
                             <div>
                                 <label for="salePrice" class="block text-sm font-semibold text-slate-600 mb-1">Giá bán mỗi thiết bị (VNĐ) <span class="text-red-500">*</span></label>
-                                <input id="salePrice" name="salePrice" type="number" required min="0.01" max="9999999999.99" step="0.01"
-                                       value="<c:out value='${param.salePrice != null ? param.salePrice : stockProduct.sale_price}'/>"
+                                <input id="salePrice" name="salePrice" type="number" required min="0.01" max="9999999999.99" step="0.01" ${not empty stockProduct ? 'readonly' : ''}
+                                       value="<c:out value='${not empty stockProduct ? stockProduct.sale_price : param.salePrice}'/>"
                                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
                             </div>
                             <div>

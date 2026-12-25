@@ -197,16 +197,20 @@ public class DeviceOrderService {
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException("Số lượng nhập phải là số nguyên từ 1 đến " + MAX_IMPORT_QUANTITY + ".");
         }
-        BigDecimal price;
-        LocalDate date;
-        try {
-            price = new BigDecimal(priceText == null ? "" : priceText.trim());
-            if (price.signum() <= 0 || price.scale() > 2 || price.compareTo(new BigDecimal("9999999999.99")) > 0) {
-                throw new NumberFormatException();
+        BigDecimal price = null;
+        if (name != null || model != null || priceText != null) {
+            name = required(name, 100, "Tên thiết bị");
+            model = required(model, 100, "Model");
+            try {
+                price = new BigDecimal(priceText == null ? "" : priceText.trim());
+                if (price.signum() <= 0 || price.scale() > 2 || price.compareTo(new BigDecimal("9999999999.99")) > 0) {
+                    throw new NumberFormatException();
+                }
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException("Giá bán phải lớn hơn 0, tối đa 9.999.999.999,99 VNĐ và có tối đa 2 số thập phân.");
             }
-        } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException("Giá bán phải lớn hơn 0, tối đa 9.999.999.999,99 VNĐ và có tối đa 2 số thập phân.");
         }
+        LocalDate date;
         try {
             date = LocalDate.parse(dateText == null ? "" : dateText);
             if (date.isAfter(LocalDate.now())) {
@@ -215,8 +219,7 @@ public class DeviceOrderService {
         } catch (DateTimeParseException ex) {
             throw new IllegalArgumentException("Ngày nhập kho không hợp lệ hoặc nằm trong tương lai.");
         }
-        dao.importDevices(user.getUserId(), quantity,
-                required(name, 100, "Tên thiết bị"), required(model, 100, "Model"), price, date, optional(notes, 2000, "Ghi chú"));
+        dao.importDevices(user.getUserId(), quantity, name, model, price, date, optional(notes, 2000, "Ghi chú"));
         return quantity;
     }
 

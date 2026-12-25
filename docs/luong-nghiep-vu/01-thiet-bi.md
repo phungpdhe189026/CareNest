@@ -36,14 +36,16 @@ Manager cần biết còn bao nhiêu máy có thể bán, bao nhiêu máy đang 
 
 ### 1.2. Nhập một lô và cấp mã riêng cho từng máy · UC081
 
-Lần nhập đầu xác định tên và model. Các lần sau dùng lại tên, model của máy đứng đầu kho theo ngày nhập và ID. Giá có thể thay đổi theo lô. Mỗi lượt nhận 1–1.000 máy, giá dương tối đa 9.999.999.999,99 đ với tối đa 2 chữ số thập phân, ngày nhập không sau hôm nay. Tên và model bắt buộc, tối đa 100 ký tự mỗi trường. Ghi chú tối đa 2.000 ký tự.
+Khi kho trống, Manager thiết lập tên thiết bị, model và giá bán. Tên và model bắt buộc, tối đa 100 ký tự mỗi trường. Giá phải lớn hơn 0, tối đa 9.999.999.999,99 đ và có tối đa 2 chữ số thập phân.
+
+Từ lần sau, Manager chỉ nhập số lượng (1–1.000 máy), ngày nhập (không sau hôm nay) và ghi chú tùy chọn (tối đa 2.000 ký tự). Form hiển thị thông tin cố định của máy có `device_id` nhỏ nhất, kể cả máy đã bán hoặc tạo từ dữ liệu mẫu. Nhập lùi ngày không đổi thông tin này. Nếu kho cũ có nhiều giá, các máy đã lưu giữ giá cũ.
 
 **Trong code**
 
-1. [Nút Nhập kho · L38](../../src/main/webapp/WEB-INF/views/device/devices.jsp#L38) mở `mode=create`. [Form nhập kho · L137](../../src/main/webapp/WEB-INF/views/device/devices.jsp#L137) gửi `POST /manager/devices` với `action=import`, số lượng, tên, model, giá, ngày, ghi chú và `csrfToken`.
-2. [DeviceInventoryController.doPost() · L79](../../src/main/java/com/carenest/device/controller/DeviceInventoryController.java#L79) kiểm tra vai trò, hành động và token → [DeviceOrderService.importDevices() · L138](../../src/main/java/com/carenest/device/service/DeviceOrderService.java#L138) kiểm tra từng trường. Lỗi nhập liệu đưa Manager về form kèm lý do.
-3. [DeviceOrderDAO.importDevices() · L104](../../src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L104) lấy khóa MySQL `carenest_device_import` tối đa 5 giây. Sau khi có khóa, DAO đọc lại tên/model và tìm số lớn nhất trong các mã dạng `DEV` kèm số. [insertDevices() · L133](../../src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L133) sinh mã liên tiếp như `DEV00001`, `DEV00002`, ghi hàng loạt với `created_by` là ID Manager. [Devices · L683](../../database/schema.sql#L683) đặt mặc định `AVAILABLE` và yêu cầu mã duy nhất.
-4. Ghi đủ lô mới `commit`. Nếu lỗi, DAO `rollback` rồi nhả khóa trong `finally`. [Controller sau khi lưu · L95](../../src/main/java/com/carenest/device/controller/DeviceInventoryController.java#L95) chuyển về danh sách và giữ bộ lọc.
+1. [Form nhập kho](../../src/main/webapp/WEB-INF/views/device/devices.jsp#L138) gửi `POST /manager/devices` với `action=import`, `csrfToken`, số lượng, ngày nhập và ghi chú. Form cũng gửi tên, model và giá bán. Từ lần nhập thứ hai, ba ô này chỉ cho phép đọc và máy chủ đối chiếu giá trị với dữ liệu đã lưu.
+2. [DeviceInventoryController.doPost() · L84](../../src/main/java/com/carenest/device/controller/DeviceInventoryController.java#L84) kiểm tra vai trò, hành động và token → [DeviceOrderService.importDevices() · L188](../../src/main/java/com/carenest/device/service/DeviceOrderService.java#L188) kiểm tra từng trường. Lỗi nhập liệu đưa Manager về form kèm lý do.
+3. [DeviceOrderDAO.importDevices() · L112](../../src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L112) lấy khóa MySQL `carenest_device_import` tối đa 5 giây. Sau khi có khóa, DAO đọc lại tên, model và giá bán. Nếu một Manager khác vừa khởi tạo kho với thông tin khác, hệ thống yêu cầu kiểm tra lại và chưa ghi lô này. DAO tìm số lớn nhất trong các mã dạng `DEV` kèm số. [insertDevices() · L152](../../src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L152) sinh mã liên tiếp như `DEV00001`, `DEV00002`, ghi hàng loạt với `created_by` là ID Manager. [Devices · L683](../../database/schema.sql#L683) đặt mặc định `AVAILABLE` và yêu cầu mã duy nhất.
+4. Ghi đủ lô mới `commit`. Nếu lỗi, DAO `rollback` rồi nhả khóa trong `finally`. [Controller sau khi lưu · L101](../../src/main/java/com/carenest/device/controller/DeviceInventoryController.java#L101) chuyển về danh sách và giữ bộ lọc.
 
 <a id="dat-mua"></a>
 
@@ -51,7 +53,7 @@ Lần nhập đầu xác định tên và model. Các lần sau dùng lại tên
 
 ### 2.1. Chọn lô bán và tạo báo giá · UC082
 
-`FAMILY` và `ELDERLY` thấy một sản phẩm tại một thời điểm. Hệ thống ưu tiên máy có sẵn nhập sớm nhất. Tồn dùng để đặt là số máy có cùng tên, model, giá và trạng thái của máy đó. Nếu còn 2 máy giá 500.000 đ và 5 máy giá 550.000 đ, trang có thể chỉ cho mua 2 dù Staff thấy 7 máy có sẵn. Khi hết hàng, trang ẩn phần đặt mua.
+`FAMILY` và `ELDERLY` thấy một sản phẩm tại một thời điểm. Hệ thống ưu tiên máy có sẵn nhập sớm nhất. Tồn dùng để đặt là số máy có cùng tên, model, giá và trạng thái của máy đó. Với dữ liệu cũ có nhiều giá, nếu còn 2 máy giá 500.000 đ và 5 máy giá 550.000 đ, trang có thể chỉ cho mua 2 dù Staff thấy 7 máy có sẵn. Khi hết hàng, trang ẩn phần đặt mua.
 
 **Trong code**
 
@@ -77,9 +79,9 @@ Hai khách có thể cùng nhìn thấy chiếc cuối. Máy chỉ thuộc về 
 **Trong code**
 
 1. [DeviceOrderService.createOrder()](../../src/main/java/com/carenest/device/service/DeviceOrderService.java#L167) xử lý lần lượt các yêu cầu dùng cùng một báo giá. Sau khi giao dịch thành công, service lưu ID đơn vào đối tượng `Checkout` trong phiên. Lần gửi tiếp theo trả về `OrderCreation(id, false)` và bỏ qua bước tạo đơn.
-2. [DeviceOrderDAO.createOrder()](../../src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L160) khóa dòng `Users` của người mua và chọn đủ máy `AVAILABLE` đúng báo giá theo ngày nhập và ID. DAO tính tổng tiền từ giá trong kho và số lượng. Nếu không đủ máy, giao dịch dừng.
-3. Vì [order_code](../../database/schema.sql#L712) bắt buộc và duy nhất, DAO chèn đơn với mã tạm `TMP-` ghép với token. MySQL cấp `device_order_id` tự tăng. DAO lấy ID qua `getGeneratedKeys()` rồi [tạo mã chính thức](../../src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L196) bằng `String.format(Locale.ROOT, "DO%06d", id)`. ID 15 cho mã `DO000015`. Khi ID có hơn 6 chữ số, mã giữ đủ các chữ số. Đơn cũ giữ nguyên mã.
-4. Trong cùng giao dịch, [LoyaltyService.checkout()](../../src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L104) tính lại giá sau giảm và ghi điểm. [reserve()](../../src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L209) ghi từng cặp đơn–máy vào `DeviceOrderItems` rồi chuyển máy sang `RESERVED`. Nếu một bước thất bại, DAO hoàn tác toàn bộ giao dịch.
+2. [DeviceOrderDAO.createOrder()](../../src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L174) khóa dòng `Users` của người mua và chọn đủ máy `AVAILABLE` đúng báo giá theo ngày nhập và ID. DAO tính tổng tiền từ giá trong kho và số lượng. Nếu không đủ máy, giao dịch dừng.
+3. Vì [order_code](../../database/schema.sql#L712) bắt buộc và duy nhất, DAO chèn đơn với mã tạm `TMP-` ghép với token. MySQL cấp `device_order_id` tự tăng. DAO lấy ID qua `getGeneratedKeys()` rồi [tạo mã chính thức](../../src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L210) bằng `String.format(Locale.ROOT, "DO%06d", id)`. ID 15 cho mã `DO000015`. Khi ID có hơn 6 chữ số, mã giữ đủ các chữ số. Đơn cũ giữ nguyên mã.
+4. Trong cùng giao dịch, [LoyaltyService.checkout()](../../src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L104) tính lại giá sau giảm và ghi điểm. [reserve()](../../src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L223) ghi từng cặp đơn–máy vào `DeviceOrderItems` rồi chuyển máy sang `RESERVED`. Nếu một bước thất bại, DAO hoàn tác toàn bộ giao dịch.
 5. [Sau khi DAO trả về · L213](../../src/main/java/com/carenest/device/controller/DeviceOrderController.java#L213) đọc lại đơn của khách. Đơn mới còn đủ điều kiện trả online chuyển tới VNPAY. COD, đơn đã trả hết bằng điểm hoặc bản gửi lặp quay lại `?tab=orders&notice=...`. [historyRedirect() · L153](../../src/main/java/com/carenest/device/controller/DeviceOrderController.java#L153) tạo mã thông báo riêng để các tab không lấy nhầm thông báo của nhau.
 
 <a id="danh-sach"></a>

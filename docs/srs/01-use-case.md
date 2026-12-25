@@ -294,7 +294,7 @@ Các chú thích cũ UC-01, UC-02, UC-03, UC-04 lần lượt liên quan đến 
 | Mã | Mục tiêu | Tác nhân | Điều kiện và đầu vào | Kết quả kiểm chứng được | Ngoại lệ hoặc giới hạn |
 |---|---|---|---|---|---|
 | UC080 | Tra cứu kho thiết bị | M | Tìm theo từ khóa, trạng thái, trang hoặc mã bản ghi | Xem thống kê, từng máy, mẫu, lô giá và ngày nhập | Mã xem chi tiết sai vẫn có thể hiện danh sách |
-| UC081 | Nhập kho theo lô | M | Nhập số lượng, tên và mẫu, giá, ngày nhập, ghi chú | Sinh mã DEV cho từng máy, lưu người nhập và trạng thái AVAILABLE | Số lượng, giá, ngày sai, kho đang bị khóa hoặc lỗi ghi lô |
+| UC081 | Nhập kho theo lô | M | Nhập số lượng, ngày và ghi chú tùy chọn. Khi kho trống, thêm tên thiết bị, model và giá bán. | Lô bổ sung dùng thông tin của máy có ID nhỏ nhất. Mỗi máy có mã DEV riêng, người nhập và trạng thái AVAILABLE. | Dữ liệu sai, thông tin thiết bị khác với kho, kho đang bị khóa hoặc lỗi ghi lô |
 | UC082 | Xem thiết bị đang bán | K | Vào trang mua thiết bị | Xem sản phẩm, giá và số máy khả dụng cùng mẫu và giá | Không có hàng hoặc thiếu cấu trúc cho phép đặt |
 | UC083 | Đặt mua và giữ thiết bị | K | Có báo giá trong phiên, nhập số lượng, người nhận, nơi giao, phương thức và điểm | Tạo đơn PENDING, giữ từng máy RESERVED và ghi danh sách máy | Trùng mã được nhận lại đơn cũ, không đủ hàng, giá đổi hoặc sai thông tin |
 | UC084 | Theo dõi đơn thiết bị của mình | K | Mở Đơn của tôi | Xem tình trạng tiền, giao hàng và thao tác tiếp theo được phép | Không có đơn hoặc không thuộc người xem |

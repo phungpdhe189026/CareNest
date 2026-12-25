@@ -71,11 +71,14 @@ public class DeviceOrderDAO {
                     status, status, keyword, keyword, keyword, keyword, Pagination.PAGE_SIZE, pagination.getOffset());
             var selected = viewId == null ? null : one(c, select + " AND device_id = ?",
                     status, status, keyword, keyword, keyword, keyword, viewId);
-            // The import defaults come from the first product in the whole inventory, even on a filtered page.
-            var product = importing ? one(c, "SELECT device_name, model, sale_price FROM Devices "
-                    + "ORDER BY import_date, device_id LIMIT 1") : null;
+            var product = importing ? firstStockProduct(c) : null;
             return new InventoryPage(pagination, counts, items, selected, product);
         }
+    }
+
+    private Map<String, Object> firstStockProduct(Connection c) throws SQLException {
+        // The first recorded product stays fixed even if a later import is backdated.
+        return one(c, "SELECT device_name, model, sale_price FROM Devices ORDER BY device_id LIMIT 1");
     }
 
     public long getAvailableDeviceCount() throws SQLException {
@@ -116,10 +119,21 @@ public class DeviceOrderDAO {
             }
             try {
                 c.setAutoCommit(false);
-                Map<String, Object> product = one(c, "SELECT device_name, model FROM Devices ORDER BY import_date, device_id LIMIT 1");
-                if (product != null) {
+                // Recheck under the import lock in case another manager filled the empty warehouse.
+                var product = firstStockProduct(c);
+                if (product == null) {
+                    if (name == null || model == null || price == null) {
+                        throw new IllegalArgumentException("Lần nhập đầu cần có tên thiết bị, model và giá bán.");
+                    }
+                } else {
+                    BigDecimal fixedPrice = (BigDecimal) product.get("sale_price");
+                    if (price != null && (!product.get("device_name").equals(name)
+                            || !product.get("model").equals(model) || fixedPrice.compareTo(price) != 0)) {
+                        throw new IllegalStateException("Kho đã có thông tin thiết bị khác. Vui lòng kiểm tra lại trước khi nhập.");
+                    }
                     name = (String) product.get("device_name");
                     model = (String) product.get("model");
+                    price = fixedPrice;
                 }
                 Map<String, Object> last = one(c, "SELECT COALESCE(MAX(CAST(SUBSTRING(device_code, 4) AS UNSIGNED)), 0) AS last_code "
                         + "FROM Devices WHERE device_code REGEXP '^DEV[0-9]{1,18}$'");
