@@ -90,17 +90,13 @@
 .shop .error { color: #ad2837; }
 .shop .notice.error { background: #fff1f2; }
 .shop small.error:not(:empty) { display: block; margin-top: 6px; font-size: .9rem; font-weight: 500; }
-.shop .panel, .shop dialog {
+.shop .panel {
   background: white;
   border: 1px solid var(--line);
   border-radius: 20px;
   padding: 26px;
   box-shadow: 0 4px 12px #153c4708;
 }
-.shop dialog { max-width: min(480px, 92vw); margin: auto; color: inherit; }
-.shop dialog::backdrop { background: #10273370; }
-.shop ol { list-style: decimal; margin: 18px 0; padding-left: 24px; }
-.shop li + li { margin-top: 10px; }
 #checkout { display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 22px; align-items: start; }
 .shop .product, .shop .wide { grid-column: 1 / -1; }
 .shop .product-name { justify-content: flex-start; gap: 12px; }

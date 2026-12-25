@@ -1,23 +1,23 @@
 <%@ page pageEncoding="UTF-8" %>
 <c:if test="${lockedPoints.points_used gt 0}">
-  <fmt:setLocale value="vi_VN"/>
-  <label class="sm:col-span-2 flex items-center gap-2">
-    <input type="checkbox" checked disabled class="h-5 w-5 shrink-0 accent-brand-700"/>
-    <strong>Dùng <fmt:formatNumber value="${lockedPoints.points_used}"/> điểm để giảm <fmt:formatNumber value="${lockedPoints.points_discount}"/>đ</strong>
-  </label>
+    <fmt:setLocale value="vi_VN"/>
+    <label class="sm:col-span-2 flex items-center gap-2">
+        <input type="checkbox" checked disabled class="h-5 w-5 shrink-0 accent-brand-700"/>
+        <strong>Dùng <fmt:formatNumber value="${lockedPoints.points_used}"/> điểm để giảm <fmt:formatNumber value="${lockedPoints.points_discount}"/>đ</strong>
+    </label>
 </c:if>
 <c:if test="${loyalty.enabled}">
-  <div id="loyaltyOffer" class="sm:col-span-2" hidden
-       data-currency="VNĐ"
-       data-balance="${loyalty.balance}" data-step="${loyalty.step}"
-       data-value="${loyalty.value}" data-cap="${loyalty.cap}" data-price="${empty booking ? product.sale_price : booking.totalAmount}">
-    <input type="hidden" name="pointsToken" value="${sessionScope.pointsToken}"/>
-    <input type="hidden" name="points" value="0"/>
-    <input type="hidden" name="discount" value="0"/>
-    <label class="flex items-center gap-2 cursor-pointer">
-      <input type="checkbox" name="usePoints" value="yes" disabled class="h-5 w-5 shrink-0 accent-brand-700"/>
-      <strong aria-live="polite">Dùng <span id="redeemPoints"></span> điểm để giảm <span id="redeemValue"></span>đ</strong>
-    </label>
-  </div>
-  <script charset="UTF-8" src="${pageContext.request.contextPath}/assets/js/loyalty.js?v=20261218-1"></script>
+    <div id="loyaltyOffer" class="sm:col-span-2" hidden
+         data-currency="VNĐ"
+         data-balance="${loyalty.balance}" data-step="${loyalty.step}"
+         data-value="${loyalty.value}" data-cap="${loyalty.cap}" data-price="${empty booking ? product.sale_price : booking.totalAmount}">
+        <input type="hidden" name="pointsToken" value="${sessionScope.pointsToken}"/>
+        <input type="hidden" name="points" value="0"/>
+        <input type="hidden" name="discount" value="0"/>
+        <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" name="usePoints" value="yes" disabled class="h-5 w-5 shrink-0 accent-brand-700"/>
+            <strong aria-live="polite">Dùng <span id="redeemPoints"></span> điểm để giảm <span id="redeemValue"></span>đ</strong>
+        </label>
+    </div>
+    <script charset="UTF-8" src="${pageContext.request.contextPath}/assets/js/loyalty.js?v=20261218-1"></script>
 </c:if>

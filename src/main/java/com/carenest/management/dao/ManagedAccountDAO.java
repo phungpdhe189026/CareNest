@@ -13,7 +13,9 @@ import java.util.Map;
 
 /** Account queries shared by Manager and Admin. Only subclasses define the fixed SQL scope. */
 public abstract class ManagedAccountDAO {
-    private static final String STATUS = "CASE WHEN is_blocked = 1 THEN 'BLOCKED' ELSE status END";
+    // Keep legacy employee accounts locked even before the status migration runs.
+    static final String STATUS = "CASE WHEN u.is_blocked = 1 "
+            + "OR (u.role IN ('STAFF', 'CAREGIVER') AND u.status = 'INACTIVE') THEN 'BLOCKED' ELSE u.status END";
     private static final String FILTER_TEMPLATE =
             "(? = '' OR role = ?) AND (? = '' OR %s OR LOCATE(?, email) > 0 "
             + "OR LOCATE(?, phone) > 0 OR CAST(user_id AS CHAR) = ?) "
@@ -30,33 +32,38 @@ public abstract class ManagedAccountDAO {
         this.scope = scope;
         this.filter = FILTER_TEMPLATE.formatted(namePredicate);
         // Never include passwords or OTPs in a management view.
-        this.select = "SELECT user_id, full_name, phone, email, role, status, is_blocked, created_at "
-                + "FROM Users WHERE " + scope;
+        this.select = "SELECT user_id, full_name, phone, email, role, " + STATUS + " AS status, is_blocked, created_at "
+                + "FROM Users u WHERE " + scope;
     }
 
     String nameParameter(String search) {
         return search;
     }
 
-    private void bindFilter(PreparedStatement ps, String role, String search, String status)
-            throws SQLException {
-        ps.setString(1, role);
-        ps.setString(2, role);
-        ps.setString(3, search);
-        ps.setString(4, nameParameter(search));
-        for (int i = 5; i <= 7; i++) ps.setString(i, search);
-        ps.setString(8, status);
-        ps.setString(9, status);
+    private List<String> filterValues(String role, String search, String status) {
+        return List.of(role, role, search, nameParameter(search), search, search, search, status, status);
+    }
+
+    static void bindFilters(PreparedStatement ps, List<?> values) throws SQLException {
+        for (int i = 0; i < values.size(); i++) ps.setObject(i + 1, values.get(i));
     }
 
     public Map<String, Long> getCounts(String role, String search, String status) throws SQLException {
+        try (Connection conn = DbContext.getConnection()) {
+            return countAccounts(conn, "FROM Users u WHERE " + scope, filter, filterValues(role, search, status));
+        }
+    }
+
+    // Count one row per account. Only the matched count uses the current search and filters.
+    static Map<String, Long> countAccounts(Connection conn, String fromScope, String filter, List<?> values)
+            throws SQLException {
         String sql = "SELECT COUNT(*) AS total, COUNT(CASE WHEN " + filter + " THEN 1 END) AS matched, "
                 + "COUNT(CASE WHEN " + STATUS + " = 'ACTIVE' THEN 1 END) AS active, "
                 + "COUNT(CASE WHEN " + STATUS + " = 'INACTIVE' THEN 1 END) AS inactive, "
                 + "COUNT(CASE WHEN " + STATUS + " = 'BLOCKED' THEN 1 END) AS blocked "
-                + "FROM Users WHERE " + scope;
-        try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            bindFilter(ps, role, search, status);
+                + fromScope;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            bindFilters(ps, values);
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 return Map.of("total", rs.getLong("total"), "active", rs.getLong("active"),
@@ -71,9 +78,10 @@ public abstract class ManagedAccountDAO {
         String sql = select + " AND " + filter + " ORDER BY user_id DESC LIMIT ? OFFSET ?";
         List<User> users = new ArrayList<>();
         try (Connection conn = DbContext.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            bindFilter(ps, role, search, status);
-            ps.setInt(10, Pagination.PAGE_SIZE);
-            ps.setInt(11, pagination.getOffset());
+            var values = filterValues(role, search, status);
+            bindFilters(ps, values);
+            ps.setInt(values.size() + 1, Pagination.PAGE_SIZE);
+            ps.setInt(values.size() + 2, pagination.getOffset());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) users.add(mapUser(rs));
             }

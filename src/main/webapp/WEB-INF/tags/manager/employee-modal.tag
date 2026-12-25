@@ -9,6 +9,7 @@
 <%@ attribute name="multipart" type="java.lang.Boolean" %>
 <%@ attribute name="submitLabel" %>
 <%@ attribute name="confirmMessage" %>
+<%@ attribute name="errorMessage" %>
 <div id="${id}" data-employee-modal role="dialog" aria-modal="true" aria-labelledby="${id}Title"
      aria-hidden="${initiallyHidden == true}" tabindex="-1"
      class="fixed inset-0 z-50 ${initiallyHidden ? 'hidden' : ''} bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -29,6 +30,9 @@
         <form id="${empty formId ? id.concat('Form') : formId}" action="<c:out value='${formAction}'/>" method="post" autocomplete="off"
               enctype="${multipart ? 'multipart/form-data' : 'application/x-www-form-urlencoded'}"
               data-confirm-message="<c:out value='${confirmMessage}'/>" class="space-y-4">
+          <c:if test="${not empty errorMessage}">
+            <p role="alert" data-employee-error class="staff-notice staff-notice-error"><c:out value="${errorMessage}" /></p>
+          </c:if>
           <jsp:doBody />
           <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <c:choose>

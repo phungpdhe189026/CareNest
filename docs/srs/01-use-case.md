@@ -341,11 +341,11 @@ Các chú thích cũ UC-01, UC-02, UC-03, UC-04 lần lượt liên quan đến 
 | UC097 | Tạo hoặc sửa hồ sơ điều dưỡng | M | Nhập tài khoản, nghề nghiệp, hợp đồng, địa chỉ và thông tin xác thực | Ghi tài khoản CAREGIVER và hồ sơ dùng chung khóa | Trùng điện thoại, email hoặc vi phạm điều kiện dữ liệu |
 | UC098 | Quản lý chứng chỉ điều dưỡng | M | Chọn tệp mới, tệp giữ lại và ngày hết hạn khi lưu hồ sơ | Lưu danh sách tệp, các hạn và hạn sớm nhất trên hồ sơ | Tệp quá giới hạn, ngày sai hoặc lỗi ghi tệp |
 | UC099 | Phân dịch vụ cho điều dưỡng | M | Chọn các gói điều dưỡng có thể thực hiện | Cập nhật các cặp điều dưỡng và dịch vụ làm căn cứ ghép ca | Mã dịch vụ hoặc nhân sự không hợp lệ |
-| UC100 | Khóa hoặc mở tài khoản điều dưỡng | M | Chọn tài khoản và trạng thái đích | Cập nhật BLOCKED hoặc ACTIVE | Tài khoản không hợp lệ hoặc ghi thất bại |
+| UC100 | Đổi trạng thái tài khoản điều dưỡng | M | Chọn tài khoản và trạng thái đích | Cập nhật BLOCKED hoặc ACTIVE | Không thể khóa khi có ca đang thực hiện hoặc chờ báo cáo |
 | UC101 | Xóa tài khoản điều dưỡng | M | Chọn xóa nhân sự không còn bị ràng buộc | Xóa quan hệ dịch vụ, hồ sơ và tài khoản nếu được phép | Có khóa ngoại chặn xóa thì giữ dữ liệu |
 | UC102 | Tra cứu nhân viên CSKH | M | Tìm tên hoặc liên hệ, lọc trạng thái và trang | Xem thống kê và danh sách tài khoản STAFF | Không có bản ghi phù hợp |
 | UC103 | Tạo hoặc sửa nhân viên CSKH | M | Nhập họ tên, điện thoại, email, mật khẩu và trạng thái tạo | Lưu tài khoản STAFF, có thể đổi mật khẩu khi cập nhật | Sai định dạng, trùng liên hệ, thiếu quyền hoặc token sai |
-| UC104 | Đổi trạng thái nhân viên CSKH | M | Chọn nhân viên và trạng thái hợp lệ | Cập nhật ACTIVE, INACTIVE hoặc BLOCKED | Sai tài khoản, trạng thái hoặc token |
+| UC104 | Đổi trạng thái nhân viên CSKH | M | Chọn nhân viên và trạng thái hợp lệ | Cập nhật ACTIVE hoặc BLOCKED | Sai tài khoản, trạng thái hoặc token |
 | UC105 | Quản lý nhóm dịch vụ | M | Xem, thêm, đổi tên hoặc xóa nhóm | Nhóm mới được giữ trong ứng dụng, đổi tên cập nhật dịch vụ liên quan | Không xóa được nhóm đang có dịch vụ |
 | UC106 | Tra cứu gói dịch vụ | M | Lọc tên, nhóm hoặc trạng thái | Hiển thị gói đang bán và gói ngừng hoạt động | Bộ lọc có thể không khớp gói nào |
 | UC107 | Tạo, sửa hoặc đổi trạng thái gói | M | Nhập thông tin gói, nhóm, giá, thời lượng, mô tả và trạng thái | Cập nhật dịch vụ và danh sách gói có thể đặt | Giá âm, thời lượng không dương hoặc thiếu nhóm |

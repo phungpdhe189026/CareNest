@@ -1,12 +1,14 @@
 package com.carenest.management.controller;
 
+import static com.carenest.management.controller.EmployeeFeedback.CAREGIVER;
+
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.common.entity.Caregiver;
 import com.carenest.common.entity.User;
 import com.carenest.common.util.AuthUtil;
-import com.carenest.common.util.PasswordUtil;
+import com.carenest.common.util.Pagination;
 import com.carenest.management.dao.CaregiverManagementDAO;
-import com.carenest.management.dao.ServiceDAO;
+import com.carenest.management.service.AccountValidation;
 import com.carenest.management.service.CaregiverViolationService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
@@ -17,13 +19,17 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.Part;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Paths;
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Paths;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Manager controller for creating Caregiver accounts and assigning supported services.
@@ -33,10 +39,8 @@ import java.util.List;
 public class ManagerCaregiverController extends HttpServlet {
 
     private final CaregiverManagementDAO caregiverDAO = new CaregiverManagementDAO();
-    private final ServiceDAO serviceDAO = new ServiceDAO();
     private final CaregiverViolationService violationService = new CaregiverViolationService();
 
-    // Nhận GET /manager/caregivers -> gọi caregiverDAO.getAllCaregiversSummary() & serviceDAO.getAllActiveServices() -> forward sang accounts.jsp
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -54,62 +58,38 @@ public class ManagerCaregiverController extends HttpServlet {
                 return;
             }
         }
-        if ("staff".equals(request.getParameter("tab"))) {
-            request.getRequestDispatcher("/manager/staff").forward(request, response);
-            return;
-        }
-        try {
-            request.setAttribute("caregivers", caregiverDAO.getAllCaregiversSummary());
-            request.setAttribute("services", serviceDAO.getAllActiveServices());
-            request.getRequestDispatcher("/WEB-INF/views/manager/accounts.jsp").forward(request, response);
-        } catch (SQLException e) {
-            throw new ServletException("Failed to load caregivers", e);
-        }
+        request.getRequestDispatcher("/manager/accounts").forward(request, response);
     }
 
-    // Nhận POST /manager/caregivers -> gọi caregiverDAO tạo/sửa/xóa Caregiver -> redirect về /manager/caregivers
+    // Return to the same filtered page after a Caregiver action.
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         try {
             String action = request.getParameter("action");
-            if ("delete".equals(action)) {
-                int caregiverId;
-                try {
-                    caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
-                } catch (NumberFormatException e) {
-                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_input");
-                    return;
-                }
-                if (caregiverDAO.hasActiveShifts(caregiverId)) {
-                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&deleteError=has_active_shifts");
-                    return;
-                }
-                try {
-                    caregiverDAO.deleteCaregiverAccount(caregiverId);
-                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&deleted=1");
-                } catch (SQLIntegrityConstraintViolationException ex) {
-                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&deleteError=in_use");
-                }
-                return;
-            }
-
             if ("toggle_status".equals(action)) {
                 int caregiverId;
                 try {
                     caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
                 } catch (Exception e) {
-                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_input");
+                    CAREGIVER.error(request, "Dữ liệu gửi lên không hợp lệ.");
+                    response.sendRedirect(listUrl(request));
                     return;
                 }
                 String targetStatus = request.getParameter("targetStatus");
-                String normalized = "BLOCKED".equalsIgnoreCase(targetStatus) ? "BLOCKED" : "ACTIVE";
-                if ("BLOCKED".equals(normalized) && caregiverDAO.hasActiveShift(caregiverId)) {
-                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=active_shift_in_progress");
+                if (!AccountValidation.isValidEmployeeStatus(targetStatus) || caregiverId <= 0) {
+                    CAREGIVER.error(request, "Dữ liệu gửi lên không hợp lệ.");
+                    response.sendRedirect(listUrl(request));
                     return;
                 }
-                caregiverDAO.toggleCaregiverStatus(caregiverId, normalized);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&statusUpdated=1");
+                if ("BLOCKED".equals(targetStatus) && caregiverDAO.hasActiveShift(caregiverId)) {
+                    CAREGIVER.error(request, "Không thể khóa Caregiver đang thực hiện ca hoặc chờ báo cáo. Vui lòng xử lý ca trước.");
+                    response.sendRedirect(listUrl(request));
+                    return;
+                }
+                caregiverDAO.toggleCaregiverStatus(caregiverId, targetStatus);
+                CAREGIVER.success(request, "Cập nhật trạng thái tài khoản Caregiver thành công!");
+                response.sendRedirect(listUrl(request));
                 return;
             }
 
@@ -121,7 +101,9 @@ public class ManagerCaregiverController extends HttpServlet {
                 int violationId = Integer.parseInt(request.getParameter("violationId"));
                 String revokeNote = request.getParameter("revokeNote");
                 boolean ok = violationService.revokeViolation(violationId, manager.getUserId(), revokeNote);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&violationRevoked=" + (ok ? "1" : "0"));
+                if (ok) CAREGIVER.success(request, "Đã gỡ vi phạm và cập nhật số lần vi phạm của Caregiver.");
+                else CAREGIVER.error(request, "Không thể gỡ vi phạm này.");
+                response.sendRedirect(listUrl(request));
                 return;
             }
 
@@ -133,7 +115,9 @@ public class ManagerCaregiverController extends HttpServlet {
                 int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
                 String note = request.getParameter("note");
                 boolean ok = violationService.liftSuspensionEarly(caregiverId, manager.getUserId(), note);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&suspensionLifted=" + (ok ? "1" : "0"));
+                if (ok) CAREGIVER.success(request, "Đã gỡ tạm đình chỉ nhận ca cho Caregiver.");
+                else CAREGIVER.error(request, "Không thể gỡ tạm đình chỉ nhận ca.");
+                response.sendRedirect(listUrl(request));
                 return;
             }
 
@@ -144,53 +128,48 @@ public class ManagerCaregiverController extends HttpServlet {
                 try {
                     caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
                 } catch (Exception e) {
-                    response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_input");
+                    CAREGIVER.error(request, "Dữ liệu gửi lên không hợp lệ.");
+                    response.sendRedirect(listUrl(request));
                     return;
                 }
                 caregiverDAO.updateCaregiverServices(caregiverId, serviceIds);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&updated=1");
+                CAREGIVER.success(request, "Cập nhật dịch vụ của Caregiver thành công!");
+                response.sendRedirect(listUrl(request));
                 return;
             }
 
-            String fullName = request.getParameter("fullName") != null ? request.getParameter("fullName").trim() : "";
-            String phone = request.getParameter("phone") != null ? request.getParameter("phone").trim() : "";
-            String email = request.getParameter("email") != null ? request.getParameter("email").trim() : "";
+            if (!"create".equals(action) && !"update".equals(action)) {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid action");
+                return;
+            }
+
+            boolean creating = "create".equals(action);
+            User user = new User();
+            user.setRole("CAREGIVER");
+            if (!creating) {
+                int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
+                if (caregiverId <= 0) throw new NumberFormatException();
+                user.setUserId(caregiverId);
+            }
+            user.setFullName(request.getParameter("fullName"));
+            user.setPhone(request.getParameter("phone"));
+            user.setEmail(request.getParameter("email"));
+            try {
+                AccountValidation.prepareEmployee(user, request.getParameter("password"), creating);
+            } catch (IllegalArgumentException ex) {
+                redirectWithFormError(request, response, action, ex.getMessage());
+                return;
+            }
+
             String baseAddress = request.getParameter("baseAddress") != null ? request.getParameter("baseAddress").trim() : "";
             String licenseNumber = request.getParameter("licenseNumber") != null ? request.getParameter("licenseNumber").trim() : "";
-            String rawPassword = request.getParameter("password");
-            boolean hasPassword = rawPassword != null && !rawPassword.isBlank();
-
-            if (fullName.isEmpty() || fullName.length() > 100) {
-                redirectWithFormError(request, response, action, "empty_fullname");
-                return;
-            }
-            if (!phone.matches("^0\\d{9}$")) {
-                redirectWithFormError(request, response, action, "invalid_phone");
-                return;
-            }
-            if (email.isEmpty() || email.length() > 100 || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
-                redirectWithFormError(request, response, action, "invalid_email");
-                return;
-            }
-            if ((!"update".equals(action) && !hasPassword) || (hasPassword && rawPassword.length() < 6)) {
-                redirectWithFormError(request, response, action, "short_password");
-                return;
-            }
             if (baseAddress.isEmpty() || baseAddress.length() > 255) {
-                redirectWithFormError(request, response, action, "empty_address");
+                redirectWithFormError(request, response, action, "Địa chỉ làm việc phải có từ 1 đến 255 ký tự.");
                 return;
             }
             if (licenseNumber.length() > 50) {
-                redirectWithFormError(request, response, action, "invalid_license_number");
+                redirectWithFormError(request, response, action, "Số chứng chỉ không được vượt quá 50 ký tự.");
                 return;
-            }
-
-            User user = new User();
-            user.setFullName(fullName);
-            user.setPhone(phone);
-            user.setEmail(email);
-            if (hasPassword) {
-                user.setPasswordHash(PasswordUtil.hashPassword(rawPassword));
             }
 
             Caregiver cg = new Caregiver();
@@ -200,11 +179,11 @@ public class ManagerCaregiverController extends HttpServlet {
                 String ageStr = request.getParameter("age");
                 parsedAge = Integer.parseInt(ageStr != null ? ageStr.trim() : "");
             } catch (NumberFormatException e) {
-                redirectWithFormError(request, response, action, "invalid_age");
+                redirectWithFormError(request, response, action, "Tuổi Caregiver phải từ 18 đến 75.");
                 return;
             }
             if (parsedAge < 18 || parsedAge > 75) {
-                redirectWithFormError(request, response, action, "invalid_age");
+                redirectWithFormError(request, response, action, "Tuổi Caregiver phải từ 18 đến 75.");
                 return;
             }
             cg.setAge(parsedAge);
@@ -214,11 +193,11 @@ public class ManagerCaregiverController extends HttpServlet {
                 String expStr = request.getParameter("experienceYears");
                 expYears = Integer.parseInt(expStr != null ? expStr.trim() : "");
             } catch (NumberFormatException e) {
-                redirectWithFormError(request, response, action, "invalid_experience");
+                redirectWithFormError(request, response, action, "Số năm kinh nghiệm phải từ 0 đến số tuổi trừ 18.");
                 return;
             }
             if (expYears < 0 || expYears > parsedAge - 18) {
-                redirectWithFormError(request, response, action, "invalid_experience");
+                redirectWithFormError(request, response, action, "Số năm kinh nghiệm phải từ 0 đến số tuổi trừ 18.");
                 return;
             }
             cg.setExperienceYears(expYears);
@@ -246,7 +225,7 @@ public class ManagerCaregiverController extends HttpServlet {
             try {
                 saveCertificateFilesWithExpiries(request, newExpiries, certificates);
             } catch (IllegalArgumentException ex) {
-                redirectWithFormError(request, response, action, "invalid_file");
+                redirectWithFormError(request, response, action, "Chứng chỉ phải là tệp PDF, JPG hoặc PNG hợp lệ.");
                 return;
             }
 
@@ -259,11 +238,11 @@ public class ManagerCaregiverController extends HttpServlet {
                 try {
                     d = LocalDate.parse(cert[1]);
                 } catch (Exception e) {
-                    redirectWithFormError(request, response, action, "invalid_expiry");
+                    redirectWithFormError(request, response, action, "Ngày hết hạn chứng chỉ không hợp lệ.");
                     return;
                 }
                 if (d.isBefore(today)) {
-                    redirectWithFormError(request, response, action, "expired_license");
+                    redirectWithFormError(request, response, action, "Ngày hết hạn chứng chỉ phải từ hôm nay trở đi.");
                     return;
                 }
                 if (earliestExpiry == null || d.isBefore(earliestExpiry)) {
@@ -278,7 +257,7 @@ public class ManagerCaregiverController extends HttpServlet {
                 try {
                     cg.setLicenseExpiryDate(LocalDate.parse(fallbackExpiry.trim()));
                 } catch (Exception e) {
-                    redirectWithFormError(request, response, action, "invalid_expiry");
+                    redirectWithFormError(request, response, action, "Ngày hết hạn chứng chỉ không hợp lệ.");
                     return;
                 }
             } else {
@@ -291,42 +270,36 @@ public class ManagerCaregiverController extends HttpServlet {
                 cg.setBaseLat(latStr != null && !latStr.isBlank() ? Double.parseDouble(latStr.trim()) : 10.762622);
                 cg.setBaseLng(lngStr != null && !lngStr.isBlank() ? Double.parseDouble(lngStr.trim()) : 106.660172);
             } catch (NumberFormatException e) {
-                redirectWithFormError(request, response, action, "invalid_coordinates");
+                redirectWithFormError(request, response, action, "Tọa độ địa chỉ không hợp lệ.");
                 return;
             }
 
             if (certificates.isEmpty()) {
-                redirectWithFormError(request, response, action, "missing_cert");
+                redirectWithFormError(request, response, action, "Caregiver phải có ít nhất một chứng chỉ hợp lệ.");
                 return;
             }
 
-            if ("update".equals(action)) {
-                int caregiverId;
-                try {
-                    caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
-                } catch (NumberFormatException e) {
-                    redirectWithFormError(request, response, action, "invalid_input");
-                    return;
-                }
-                user.setUserId(caregiverId);
-                caregiverDAO.updateCaregiverAccount(user, cg, serviceIds, hasPassword, certificates);
-                response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&updated=1");
-                return;
+            if (creating) {
+                caregiverDAO.createCaregiverAccount(user, cg, serviceIds, certificates);
+                CAREGIVER.success(request, "Tạo tài khoản Caregiver thành công!");
+            } else {
+                caregiverDAO.updateCaregiverAccount(user, cg, serviceIds, user.getPasswordHash() != null, certificates);
+                CAREGIVER.success(request, "Cập nhật tài khoản Caregiver thành công!");
             }
-
-            caregiverDAO.createCaregiverAccount(user, cg, serviceIds, certificates);
-            response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&created=1");
+            response.sendRedirect(listUrl(request));
         } catch (IllegalStateException ex) {
-            response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=file_too_large");
+            CAREGIVER.error(request, "Dung lượng tệp chứng chỉ vượt quá giới hạn 10 MB.");
+            response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver");
         } catch (SQLIntegrityConstraintViolationException ex) {
-            String msg = ex.getMessage() != null ? ex.getMessage().toLowerCase() : "";
-            String errCode = msg.contains("phone") ? "duplicate_phone"
-                    : (msg.contains("email") ? "duplicate_email" : "duplicate");
-            redirectWithFormError(request, response, request.getParameter("action"), errCode);
+            redirectWithFormError(request, response, request.getParameter("action"),
+                    "Email hoặc số điện thoại đã được tài khoản khác sử dụng.");
         } catch (NumberFormatException e) {
-            response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=invalid_input");
+            CAREGIVER.error(request, "Dữ liệu gửi lên không hợp lệ.");
+            response.sendRedirect(listUrl(request));
         } catch (SQLException | IllegalArgumentException e) {
-            response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver&error=server_error");
+            log("Failed to manage Caregiver account", e);
+            CAREGIVER.error(request, "Không thể lưu tài khoản Caregiver. Vui lòng thử lại.");
+            response.sendRedirect(listUrl(request));
         }
     }
 
@@ -345,30 +318,33 @@ public class ManagerCaregiverController extends HttpServlet {
         return ids;
     }
 
-    private void redirectWithFormError(HttpServletRequest request, HttpServletResponse response,
-                                       String action, String errorCode) throws IOException {
-        saveFormFlash(request);
-        String modeParam = "update".equals(action)
-                ? "&mode=edit&editId=" + (request.getParameter("caregiverId") != null ? request.getParameter("caregiverId") : "")
-                : "&mode=create";
-        response.sendRedirect(request.getContextPath() + "/manager/accounts?tab=caregiver" + modeParam + "&error=" + errorCode);
+    private String listUrl(HttpServletRequest request) {
+        StringBuilder url = new StringBuilder(request.getContextPath()).append("/manager/accounts?tab=caregiver");
+        for (String key : List.of("q", "status", "contractType", "serviceId")) {
+            // Keep the filter separate from the contract type being edited.
+            String value = request.getParameter("filter_" + key);
+            if (value != null && !value.isBlank()) {
+                url.append('&').append(key).append('=').append(URLEncoder.encode(value, StandardCharsets.UTF_8));
+            }
+        }
+        int page = Pagination.parsePage(request.getParameter("page"));
+        if (page > 1) url.append("&page=").append(page);
+        return url.toString();
     }
 
-    private void saveFormFlash(HttpServletRequest request) {
-        java.util.Map<String, String> flash = new java.util.HashMap<>();
-        flash.put("action", request.getParameter("action"));
-        flash.put("caregiverId", request.getParameter("caregiverId"));
-        flash.put("fullName", request.getParameter("fullName"));
-        flash.put("phone", request.getParameter("phone"));
-        flash.put("email", request.getParameter("email"));
-        flash.put("gender", request.getParameter("gender"));
-        flash.put("age", request.getParameter("age"));
-        flash.put("experienceYears", request.getParameter("experienceYears"));
-        flash.put("licenseNumber", request.getParameter("licenseNumber"));
-        flash.put("bio", request.getParameter("bio"));
-        flash.put("baseAddress", request.getParameter("baseAddress"));
-        flash.put("contractType", request.getParameter("contractType"));
-        request.getSession().setAttribute("caregiverFormFlash", flash);
+    private void redirectWithFormError(HttpServletRequest request, HttpServletResponse response,
+                                       String action, String message) throws IOException {
+        // Keep only non-secret text fields and service selections for the next render.
+        Map<String, String> entered = new HashMap<>();
+        for (String field : List.of("action", "caregiverId", "fullName", "phone", "email", "gender", "age",
+                "experienceYears", "licenseNumber", "bio", "baseAddress", "contractType")) {
+            String value = request.getParameter(field);
+            if (value != null) entered.put(field, value);
+        }
+        String[] services = request.getParameterValues("serviceIds");
+        entered.put("serviceIds", services == null ? "" : String.join(",", services));
+        CAREGIVER.formError(request, message, entered);
+        response.sendRedirect(listUrl(request) + ("update".equals(action) ? "&mode=edit" : "&mode=create"));
     }
 
     private void saveCertificateFilesWithExpiries(HttpServletRequest request, String[] newExpiries,

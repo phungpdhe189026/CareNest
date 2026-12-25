@@ -132,7 +132,7 @@ public class AdminAccountController extends HttpServlet {
 
     private static String statusFilter(HttpServletRequest request) {
         String status = value(request, "status");
-        return AccountValidation.isValidStatus(status) ? status : "";
+        return AccountValidation.isValidStatus(status, roleFilter(request)) ? status : "";
     }
 
     private static int accountId(HttpServletRequest request) {

@@ -1,6 +1,8 @@
 package com.carenest.management.controller;
 
 import com.carenest.common.util.AuthUtil;
+import com.carenest.common.util.Pagination;
+import com.carenest.management.service.AccountValidation;
 import com.carenest.management.service.CaregiverManagementService;
 import com.carenest.management.service.CatalogService;
 import jakarta.servlet.ServletException;
@@ -41,13 +43,23 @@ public class ManagerViewController extends HttpServlet {
             } else if ("/manager/accounts".equals(path)) {
                 String q = request.getParameter("q");
                 String status = request.getParameter("status");
+                if (!AccountValidation.isValidEmployeeStatus(status)) status = "";
                 String contractType = request.getParameter("contractType");
+                if (!"LABOR_CONTRACT".equals(contractType) && !"COLLABORATOR_CONTRACT".equals(contractType)) {
+                    contractType = "";
+                }
                 Integer serviceId = caregiverService.parseServiceId(request.getParameter("serviceId"));
                 request.setAttribute("caregiverSearch", q);
                 request.setAttribute("caregiverStatusFilter", status);
                 request.setAttribute("caregiverContractFilter", contractType);
                 request.setAttribute("caregiverServiceFilter", serviceId);
-                request.setAttribute("caregivers", caregiverService.searchCaregivers(q, status, contractType, serviceId));
+                request.setAttribute("activeTab", "caregiver");
+                EmployeeFeedback.CAREGIVER.expose(request);
+                var result = caregiverService.searchCaregivers(q, status, contractType, serviceId,
+                        Pagination.parsePage(request.getParameter("page")));
+                request.setAttribute("caregiverCounts", result.counts());
+                request.setAttribute("pagination", result.pagination());
+                request.setAttribute("caregivers", result.rows());
                 request.setAttribute("services", caregiverService.getAllActiveServices());
             }
         } catch (SQLException e) {

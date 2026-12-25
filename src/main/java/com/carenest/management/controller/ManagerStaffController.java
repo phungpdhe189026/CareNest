@@ -41,12 +41,9 @@ public class ManagerStaffController extends HttpServlet {
         String search = value(request, "q");
         request.setAttribute("staffSearch", search);
         String filter = value(request, "status");
-        if (!AccountValidation.isValidStatus(filter)) filter = "";
+        if (!AccountValidation.isValidEmployeeStatus(filter)) filter = "";
         request.setAttribute("staffStatusFilter", filter);
-        for (String key : new String[]{"staffError", "staffSuccess", "staffEntered"}) {
-            request.setAttribute(key, session.getAttribute(key));
-            session.removeAttribute(key);
-        }
+        EmployeeFeedback.STAFF.expose(request);
         try {
             var counts = dao.getCounts("", search, filter);
             var pagination = new Pagination(Pagination.parsePage(request.getParameter("page")), counts.get("matched").intValue());
@@ -61,10 +58,10 @@ public class ManagerStaffController extends HttpServlet {
                 request.setAttribute("staffEditing", "edit".equals(mode));
             }
         } catch (IllegalArgumentException ex) {
-            request.setAttribute("staffError", ex.getMessage());
+            request.setAttribute("employeeError", ex.getMessage());
         } catch (SQLException ex) {
             log("Failed to load Staff accounts", ex);
-            request.setAttribute("staffError", "Không thể tải dữ liệu Staff. Vui lòng thử lại.");
+            request.setAttribute("employeeError", "Không thể tải dữ liệu Staff. Vui lòng thử lại.");
         }
         request.getRequestDispatcher("/WEB-INF/views/manager/accounts.jsp").forward(request, response);
     }
@@ -83,6 +80,7 @@ public class ManagerStaffController extends HttpServlet {
             return;
         }
         String redirect = listUrl(request);
+        String error;
         Map<String, String> entered = new HashMap<>();
         // Retain only non-secret form values after a validation failure (Post/Redirect/Get).
         for (String field : new String[]{"fullName", "phone", "email", "accountStatus"}) {
@@ -102,21 +100,23 @@ public class ManagerStaffController extends HttpServlet {
                 user.setStatus(entered.get("accountStatus"));
                 service.save(user, request.getParameter("password"), "create".equals(action));
             }
-            request.getSession().setAttribute("staffSuccess", "create".equals(action)
+            EmployeeFeedback.STAFF.success(request, "create".equals(action)
                     ? "Tạo tài khoản Staff thành công!" : "Cập nhật tài khoản Staff thành công!");
             response.sendRedirect(listUrl(request));
             return;
         } catch (IllegalArgumentException ex) {
-            request.getSession().setAttribute("staffError", ex.getMessage());
+            error = ex.getMessage();
         } catch (SQLException ex) {
             log("Failed to manage Staff account", ex);
-            request.getSession().setAttribute("staffError", ex.getErrorCode() == 1062
+            error = ex.getErrorCode() == 1062
                     ? "Email hoặc số điện thoại đã được tài khoản khác sử dụng."
-                    : "Không thể lưu tài khoản Staff. Vui lòng thử lại.");
+                    : "Không thể lưu tài khoản Staff. Vui lòng thử lại.";
         }
-        if (!"status".equals(action)) {
+        if ("status".equals(action)) {
+            EmployeeFeedback.STAFF.error(request, error);
+        } else {
             entered.put("action", action);
-            request.getSession().setAttribute("staffEntered", entered);
+            EmployeeFeedback.STAFF.formError(request, error, entered);
         }
         response.sendRedirect(redirect);
     }

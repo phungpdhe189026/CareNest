@@ -5,7 +5,6 @@ import com.carenest.management.dao.CaregiverManagementDAO;
 import com.carenest.management.dao.ServiceDAO;
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Service layer for Manager Caregiver Accounts (/manager/accounts).
@@ -26,9 +25,9 @@ public class CaregiverManagementService {
         }
     }
 
-    public List<Map<String, Object>> searchCaregivers(String q, String status, String contractType, Integer serviceId)
+    public CaregiverManagementDAO.CaregiverPage searchCaregivers(String q, String status, String contractType, Integer serviceId, int page)
             throws SQLException {
-        return caregiverDAO.searchCaregivers(q, status, contractType, serviceId);
+        return caregiverDAO.searchCaregivers(q, status, contractType, serviceId, page);
     }
 
     public List<Service> getAllActiveServices() throws SQLException {

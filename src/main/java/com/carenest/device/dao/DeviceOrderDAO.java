@@ -10,8 +10,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
-/** Locks inventory during checkout and the order header before each transition. */
+/**
+ * Locks inventory during checkout and the order header before each transition.
+ */
 public class DeviceOrderDAO {
+
     public boolean checkoutReady() throws SQLException {
         try (Connection c = DbContext.getConnection()) {
             return hasItems(c);
@@ -20,9 +23,9 @@ public class DeviceOrderDAO {
 
     private boolean hasItems(Connection c) throws SQLException {
         return one(c, "SELECT 1 AS ready FROM information_schema.tables WHERE table_schema = DATABASE() "
-                    + "AND table_name = 'DeviceOrderItems' AND (SELECT COUNT(*) FROM information_schema.columns "
-                    + "WHERE table_schema = DATABASE() AND table_name = 'DeviceOrders' "
-                    + "AND column_name IN ('quantity','transfer_reported_at')) = 2") != null;
+                + "AND table_name = 'DeviceOrderItems' AND (SELECT COUNT(*) FROM information_schema.columns "
+                + "WHERE table_schema = DATABASE() AND table_name = 'DeviceOrders' "
+                + "AND column_name IN ('quantity','transfer_reported_at')) = 2") != null;
     }
 
     public String defaultAddress(int userId) throws SQLException {
@@ -43,11 +46,13 @@ public class DeviceOrderDAO {
     }
 
     public record InventoryPage(Pagination pagination, Map<String, Object> counts,
-                                List<Map<String, Object>> rows, Map<String, Object> selected,
-                                Map<String, Object> stockProduct) {}
+            List<Map<String, Object>> rows, Map<String, Object> selected,
+            Map<String, Object> stockProduct) {
+
+    }
 
     public InventoryPage getInventory(String search, String status, int requestedPage, Integer viewId,
-                                      boolean importing) throws SQLException {
+            boolean importing) throws SQLException {
         String keyword = search.toLowerCase(Locale.ROOT);
         String filter = "(? = '' OR status = ?) AND (? = '' "
                 + "OR LOCATE(?, LOWER(device_code) COLLATE utf8mb4_bin) > 0 "
@@ -102,7 +107,7 @@ public class DeviceOrderDAO {
     }
 
     public void importDevices(int managerId, int quantity, String name, String model,
-                              BigDecimal price, LocalDate date, String notes) throws SQLException {
+            BigDecimal price, LocalDate date, String notes) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
             // Keep the lock through commit so parallel imports cannot allocate the same device codes.
             Map<String, Object> lock = one(c, "SELECT GET_LOCK('carenest_device_import', 5) AS acquired");
@@ -131,7 +136,7 @@ public class DeviceOrderDAO {
     }
 
     private void insertDevices(Connection c, long lastCode, int managerId, int quantity, String name, String model,
-                               BigDecimal price, LocalDate date, String notes) throws SQLException {
+            BigDecimal price, LocalDate date, String notes) throws SQLException {
         String sql = "INSERT INTO Devices (device_code, device_name, model, sale_price, import_date, created_by, notes) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
@@ -141,18 +146,24 @@ public class DeviceOrderDAO {
                 ps.addBatch();
             }
             int[] results = ps.executeBatch();
-            if (results.length != quantity) throw new SQLException("Incomplete device import");
+            if (results.length != quantity) {
+                throw new SQLException("Incomplete device import");
+            }
             for (int result : results) {
-                if (result != 1 && result != Statement.SUCCESS_NO_INFO) throw new SQLException("Failed device import");
+                if (result != 1 && result != Statement.SUCCESS_NO_INFO) {
+                    throw new SQLException("Failed device import");
+                }
             }
         }
     }
 
-    public record OrderCreation(int orderId, boolean created) {}
+    public record OrderCreation(int orderId, boolean created) {
+
+    }
 
     public OrderCreation createOrder(int customerId, String code, Map<String, Object> quote, int quantity,
-                                     String receiver, String phone, String address, String note,
-                                     String method, LoyaltyService.Choice choice) throws SQLException {
+            String receiver, String phone, String address, String note,
+            String method, LoyaltyService.Choice choice) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
             c.setAutoCommit(false);
             try {
@@ -174,7 +185,9 @@ public class DeviceOrderDAO {
                 }
                 var product = stock.get(0);
                 BigDecimal total = ((BigDecimal) product.get("sale_price")).multiply(BigDecimal.valueOf(quantity));
-                if (total.precision() > 12) throw new IllegalArgumentException("Tổng tiền quá lớn. Vui lòng giảm số lượng.");
+                if (total.precision() > 12) {
+                    throw new IllegalArgumentException("Tổng tiền quá lớn. Vui lòng giảm số lượng.");
+                }
                 String sql = "INSERT INTO DeviceOrders (order_code, customer_id, device_name, model, quantity, "
                         + "total_amount, receiver_name, receiver_phone, delivery_address, note, payment_method) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -184,7 +197,9 @@ public class DeviceOrderDAO {
                             quantity, total, receiver, phone, address, note, method);
                     ps.executeUpdate();
                     try (ResultSet rs = ps.getGeneratedKeys()) {
-                        if (!rs.next()) throw new SQLException("Missing generated device order ID");
+                        if (!rs.next()) {
+                            throw new SQLException("Missing generated device order ID");
+                        }
                         id = rs.getInt(1);
                     }
                 }
@@ -215,11 +230,16 @@ public class DeviceOrderDAO {
                 + "SET d.status = ? WHERE i.device_order_id = ? AND d.status = ?";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             bind(ps, to, id, from);
-            if (ps.executeUpdate() != quantity) throw new IllegalStateException("Tồn kho đã thay đổi, vui lòng tải lại.");
+            if (ps.executeUpdate() != quantity) {
+                throw new IllegalStateException("Tồn kho đã thay đổi, vui lòng tải lại.");
+            }
         }
     }
 
-    /** Locks the order so repeated return/IPN requests cannot record payment twice. */
+    /**
+     * Locks the order so repeated return/IPN requests cannot record payment
+     * twice.
+     */
     public boolean recordOnlinePayment(int id, BigDecimal amount) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
             c.setAutoCommit(false);
@@ -247,13 +267,15 @@ public class DeviceOrderDAO {
     }
 
     public static String onlinePaymentStatus(String orderStatus, String paymentStatus) {
-        if (List.of("PAID", "REFUND_REQUIRED", "REFUNDED_EXTERNAL").contains(paymentStatus)) return paymentStatus;
+        if (List.of("PAID", "REFUND_REQUIRED", "REFUNDED_EXTERNAL").contains(paymentStatus)) {
+            return paymentStatus;
+        }
         require("UNPAID".equals(paymentStatus) && List.of("PENDING", "CONFIRMED", "CANCELLED", "REJECTED").contains(orderStatus));
         return "CANCELLED".equals(orderStatus) || "REJECTED".equals(orderStatus) ? "REFUND_REQUIRED" : "PAID";
     }
 
     public void expireUnpaid() throws SQLException {
-        List<Map<String,Object>> due;
+        List<Map<String, Object>> due;
         try (Connection c = DbContext.getConnection()) {
             due = rows(c, "SELECT device_order_id FROM DeviceOrders WHERE payment_status='UNPAID' "
                     + "AND payment_deadline_at<=NOW() AND transfer_reported_at IS NULL "
@@ -316,7 +338,9 @@ public class DeviceOrderDAO {
                             items = rows(c, "SELECT device_id FROM Devices WHERE status = 'AVAILABLE' "
                                     + "AND device_name = ? AND model = ? ORDER BY import_date, device_id LIMIT 1 FOR UPDATE",
                                     order.get("device_name"), order.get("model"));
-                            if (items.isEmpty()) throw insufficientStock();
+                            if (items.isEmpty()) {
+                                throw insufficientStock();
+                            }
                             reserve(c, id, items);
                         } else {
                             if (items.size() != quantity || items.stream().anyMatch(i -> !"RESERVED".equals(i.get("status")))) {
@@ -339,7 +363,9 @@ public class DeviceOrderDAO {
                     case "cancel", "reject", "expire" -> {
                         require((pending || confirmed) && (unpaid || "PAID".equals(payment)) && !(reported && unpaid));
                         boolean reject = "reject".equals(action);
-                        if (reject) require(staff && pending && unpaid);
+                        if (reject) {
+                            require(staff && pending && unpaid);
+                        }
                         if ("expire".equals(action)) {
                             require(staff && unpaid && bank);
                             require(one(c, "SELECT device_order_id FROM DeviceOrders WHERE device_order_id = ? "
@@ -358,7 +384,8 @@ public class DeviceOrderDAO {
                         require(staff && ("CANCELLED".equals(state) || "REJECTED".equals(state)) && "REFUND_REQUIRED".equals(payment));
                         update(c, "UPDATE DeviceOrders SET payment_status = 'REFUNDED_EXTERNAL', staff_id = ? WHERE device_order_id = ?", actorId, id);
                     }
-                    default -> throw new IllegalArgumentException("Thao tác không hợp lệ.");
+                    default ->
+                        throw new IllegalArgumentException("Thao tác không hợp lệ.");
                 }
                 LoyaltyService.settle(c, DEVICE, id);
                 c.commit();
@@ -372,7 +399,9 @@ public class DeviceOrderDAO {
     }
 
     private static void require(boolean valid) {
-        if (!valid) throw new IllegalStateException("Đơn hàng đã thay đổi hoặc không cho phép thao tác này. Vui lòng tải lại.");
+        if (!valid) {
+            throw new IllegalStateException("Đơn hàng đã thay đổi hoặc không cho phép thao tác này. Vui lòng tải lại.");
+        }
     }
 
     private static IllegalStateException insufficientStock() {
@@ -380,13 +409,17 @@ public class DeviceOrderDAO {
     }
 
     private static void bind(PreparedStatement ps, Object... args) throws SQLException {
-        for (int i = 0; i < args.length; i++) ps.setObject(i + 1, args[i]);
+        for (int i = 0; i < args.length; i++) {
+            ps.setObject(i + 1, args[i]);
+        }
     }
 
     private static void update(Connection c, String sql, Object... args) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             bind(ps, args);
-            if (ps.executeUpdate() != 1) throw new SQLException("Concurrent device/order update");
+            if (ps.executeUpdate() != 1) {
+                throw new SQLException("Concurrent device/order update");
+            }
         }
     }
 
@@ -406,9 +439,12 @@ public class DeviceOrderDAO {
                     for (int i = 1; i <= columns.getColumnCount(); i++) {
                         // MySQL DATETIME represents local wall time. Keep it independent of the JVM time zone.
                         Object value = switch (columns.getColumnType(i)) {
-                            case Types.TIMESTAMP -> rs.getObject(i, LocalDateTime.class);
-                            case Types.DATE -> rs.getDate(i);
-                            default -> rs.getObject(i);
+                            case Types.TIMESTAMP ->
+                                rs.getObject(i, LocalDateTime.class);
+                            case Types.DATE ->
+                                rs.getDate(i);
+                            default ->
+                                rs.getObject(i);
                         };
                         row.put(columns.getColumnLabel(i), value);
                     }

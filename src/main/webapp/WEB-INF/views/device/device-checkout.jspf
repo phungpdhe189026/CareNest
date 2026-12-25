@@ -7,94 +7,94 @@
       data-required="Vui lòng điền thông tin này."
       data-length="Tối đa {max} ký tự."
       data-phone="Vui lòng nhập số điện thoại Việt Nam hợp lệ.">
-  <input type="hidden" name="csrfToken" value="${sessionScope.deviceCsrfToken}">
-  <input type="hidden" name="action" value="create">
-  <input type="hidden" name="checkoutCode" value="${checkoutCode}">
-  <section class="panel product row" aria-label="Thông tin sản phẩm">
-    <div>
-      <div class="row product-name">
-        <h2><c:out value="${product.device_name}" default="Đồng hồ thông minh"/></h2>
-        <c:choose>
-          <c:when test="${available}"><span class="badge"><i class="fa-solid fa-check"></i> Còn hàng</span></c:when>
-          <c:otherwise><span class="badge muted">Hết hàng</span></c:otherwise>
-        </c:choose>
-      </div>
-      <c:if test="${not empty product}"><p class="model">Model <c:out value="${product.model}"/></p></c:if>
-      <div class="features">
-        <span><i class="fa-solid fa-heart-pulse"></i> Nhịp tim</span>
-        <span><i class="fa-solid fa-droplet"></i> Đo SpO₂</span>
-        <span><i class="fa-solid fa-triangle-exclamation"></i> Nút SOS</span>
-      </div>
-    </div>
-    <c:if test="${available}">
-      <c:set var="quantityLimit" value="${product.stock lt maxOrderQuantity ? product.stock : maxOrderQuantity}"/>
-      <div class="row pricing">
-        <div><strong class="price" id="unit" data-unit="${product.sale_price}"><fmt:formatNumber value="${product.sale_price}"/> ₫</strong> / chiếc</div>
+    <input type="hidden" name="csrfToken" value="${sessionScope.deviceCsrfToken}">
+    <input type="hidden" name="action" value="create">
+    <input type="hidden" name="checkoutCode" value="${checkoutCode}">
+    <section class="panel product row" aria-label="Thông tin sản phẩm">
         <div>
-          <label for="quantity">Số lượng</label>
-          <div class="stepper">
-            <button type="button" id="minus" aria-label="Giảm số lượng" disabled>−</button>
-            <input id="quantity" name="quantity" inputmode="numeric" type="number" min="1" max="${quantityLimit}" step="1" required
-                   data-order-limit="${maxOrderQuantity}"
-                   data-invalid="Số lượng phải là số nguyên dương."
-                   data-over-limit="Mỗi đơn hàng chỉ được mua tối đa ${maxOrderQuantity} thiết bị."
-                   data-over-stock="Số lượng thiết bị vượt quá tồn kho hiện có."
-                   aria-describedby="quantityError" value="<c:out value="${retry ? param.quantity : 1}"/>">
-            <button type="button" id="plus" aria-label="Tăng số lượng">+</button>
-          </div>
-          <small class="error" id="quantityError"><c:out value="${errors.quantity}"/></small>
+            <div class="row product-name">
+                <h2><c:out value="${product.device_name}" default="Đồng hồ thông minh"/></h2>
+                <c:choose>
+                    <c:when test="${available}"><span class="badge"><i class="fa-solid fa-check"></i> Còn hàng</span></c:when>
+                    <c:otherwise><span class="badge muted">Hết hàng</span></c:otherwise>
+                </c:choose>
+            </div>
+            <c:if test="${not empty product}"><p class="model">Model <c:out value="${product.model}"/></p></c:if>
+            <div class="features">
+                <span><i class="fa-solid fa-heart-pulse"></i> Nhịp tim</span>
+                <span><i class="fa-solid fa-droplet"></i> Đo SpO₂</span>
+                <span><i class="fa-solid fa-triangle-exclamation"></i> Nút SOS</span>
+            </div>
         </div>
-      </div>
+        <c:if test="${available}">
+            <c:set var="quantityLimit" value="${product.stock lt maxOrderQuantity ? product.stock : maxOrderQuantity}"/>
+            <div class="row pricing">
+                <div><strong class="price" id="unit" data-unit="${product.sale_price}"><fmt:formatNumber value="${product.sale_price}"/> ₫</strong> / chiếc</div>
+                <div>
+                    <label for="quantity">Số lượng</label>
+                    <div class="stepper">
+                        <button type="button" id="minus" aria-label="Giảm số lượng" disabled>−</button>
+                        <input id="quantity" name="quantity" inputmode="numeric" type="number" min="1" max="${quantityLimit}" step="1" required
+                               data-order-limit="${maxOrderQuantity}"
+                               data-invalid="Số lượng phải là số nguyên dương."
+                               data-over-limit="Mỗi đơn hàng chỉ được mua tối đa ${maxOrderQuantity} thiết bị."
+                               data-over-stock="Số lượng thiết bị vượt quá tồn kho hiện có."
+                               aria-describedby="quantityError" value="<c:out value="${retry ? param.quantity : 1}"/>">
+                        <button type="button" id="plus" aria-label="Tăng số lượng">+</button>
+                    </div>
+                    <small class="error" id="quantityError"><c:out value="${errors.quantity}"/></small>
+                </div>
+            </div>
+        </c:if>
+    </section>
+    <c:if test="${available}">
+        <section class="panel shipping">
+            <h2><i class="fa-solid fa-truck-fast"></i> Thông tin nhận hàng</h2>
+            <div class="options" role="radiogroup" aria-label="Người nhận hàng">
+                <label><input type="radio" name="recipient" value="self" ${relative ? '' : 'checked'}> Tôi nhận hàng</label>
+                <label><input type="radio" name="recipient" value="relative" ${relative ? 'checked' : ''}> Người thân nhận</label>
+            </div>
+            <div class="contact">
+                <label>Họ tên người nhận
+                    <input name="receiverName" required maxlength="100" autocomplete="name" aria-describedby="receiverNameError"
+                           data-self="<c:out value="${sessionScope.currentUser.fullName}"/>" value="<c:out value="${retry ? param.receiverName : sessionScope.currentUser.fullName}"/>">
+                    <small class="error" id="receiverNameError"><c:out value="${errors.receiverName}"/></small>
+                </label>
+                <label>Số điện thoại
+                    <input name="receiverPhone" type="tel" maxlength="20" required autocomplete="tel" aria-describedby="receiverPhoneError"
+                           data-self="<c:out value="${sessionScope.currentUser.phone}"/>" value="<c:out value="${retry ? param.receiverPhone : sessionScope.currentUser.phone}"/>">
+                    <small class="error" id="receiverPhoneError"><c:out value="${errors.receiverPhone}"/></small>
+                </label>
+                <label class="wide">Địa chỉ nhận hàng
+                    <input name="deliveryAddress" required maxlength="255" autocomplete="street-address" aria-describedby="deliveryAddressError"
+                           placeholder="Số nhà, tên đường, phường/xã, tỉnh/thành phố"
+                           data-self="<c:out value="${defaultAddress}"/>" value="<c:out value="${retry ? param.deliveryAddress : defaultAddress}"/>">
+                    <small class="error" id="deliveryAddressError"><c:out value="${errors.deliveryAddress}"/></small>
+                </label>
+            </div>
+            <details class="note" ${not empty param.note or not empty errors.note ? 'open' : ''}>
+                <summary>Thêm ghi chú giao hàng</summary>
+                <textarea name="note" rows="2" maxlength="2000" aria-label="Ghi chú giao hàng" aria-describedby="noteError"
+                          placeholder="Ví dụ: Vui lòng gọi trước khi giao hàng"><c:out value="${param.note}"/></textarea>
+                <small class="error" id="noteError"><c:out value="${errors.note}"/></small>
+            </details>
+        </section>
+        <section class="panel payment">
+            <h2><i class="fa-regular fa-credit-card"></i> Phương thức thanh toán</h2>
+            <div class="options" role="radiogroup" aria-label="Phương thức thanh toán">
+                <label><input type="radio" name="paymentMethod" value="BANK_TRANSFER" ${cash ? '' : 'checked'}> Online qua VNPAY</label>
+                <label><input type="radio" name="paymentMethod" value="COD" ${cash ? 'checked' : ''}> Tiền mặt</label>
+            </div>
+            <small class="error" id="paymentMethodError" role="alert"><c:out value="${errors.paymentMethod}"/></small>
+            <%@ include file="/WEB-INF/views/common/loyalty-checkout.jspf" %>
+            <div class="row total" aria-live="polite">
+                <span>Tổng tiền <span id="pieces">(<span id="piece-count">1</span> chiếc)</span></span>
+                <strong class="price" id="total"><span id="amount"><fmt:formatNumber value="${product.sale_price}"/></span><span id="currency"> ₫</span></strong>
+            </div>
+            <button class="primary" type="submit" id="place" data-ready="${checkoutReady}" ${checkoutReady ? '' : 'disabled'}
+                    data-cash="Đặt hàng" data-sending="Đang đặt hàng…">
+                <i class="fa-solid fa-bag-shopping"></i> <span>Đặt hàng và thanh toán</span>
+            </button>
+        </section>
     </c:if>
-  </section>
-  <c:if test="${available}">
-    <section class="panel shipping">
-      <h2><i class="fa-solid fa-truck-fast"></i> Thông tin nhận hàng</h2>
-      <div class="options" role="radiogroup" aria-label="Người nhận hàng">
-        <label><input type="radio" name="recipient" value="self" ${relative ? '' : 'checked'}> Tôi nhận hàng</label>
-        <label><input type="radio" name="recipient" value="relative" ${relative ? 'checked' : ''}> Người thân nhận</label>
-      </div>
-      <div class="contact">
-        <label>Họ tên người nhận
-          <input name="receiverName" required maxlength="100" autocomplete="name" aria-describedby="receiverNameError"
-                 data-self="<c:out value="${sessionScope.currentUser.fullName}"/>" value="<c:out value="${retry ? param.receiverName : sessionScope.currentUser.fullName}"/>">
-          <small class="error" id="receiverNameError"><c:out value="${errors.receiverName}"/></small>
-        </label>
-        <label>Số điện thoại
-          <input name="receiverPhone" type="tel" maxlength="20" required autocomplete="tel" aria-describedby="receiverPhoneError"
-                 data-self="<c:out value="${sessionScope.currentUser.phone}"/>" value="<c:out value="${retry ? param.receiverPhone : sessionScope.currentUser.phone}"/>">
-          <small class="error" id="receiverPhoneError"><c:out value="${errors.receiverPhone}"/></small>
-        </label>
-        <label class="wide">Địa chỉ nhận hàng
-          <input name="deliveryAddress" required maxlength="255" autocomplete="street-address" aria-describedby="deliveryAddressError"
-                 placeholder="Số nhà, tên đường, phường/xã, tỉnh/thành phố"
-                 data-self="<c:out value="${defaultAddress}"/>" value="<c:out value="${retry ? param.deliveryAddress : defaultAddress}"/>">
-          <small class="error" id="deliveryAddressError"><c:out value="${errors.deliveryAddress}"/></small>
-        </label>
-      </div>
-      <details class="note" ${not empty param.note or not empty errors.note ? 'open' : ''}>
-        <summary>Thêm ghi chú giao hàng</summary>
-        <textarea name="note" rows="2" maxlength="2000" aria-label="Ghi chú giao hàng" aria-describedby="noteError"
-                  placeholder="Ví dụ: Vui lòng gọi trước khi giao hàng"><c:out value="${param.note}"/></textarea>
-        <small class="error" id="noteError"><c:out value="${errors.note}"/></small>
-      </details>
-    </section>
-    <section class="panel payment">
-      <h2><i class="fa-regular fa-credit-card"></i> Phương thức thanh toán</h2>
-      <div class="options" role="radiogroup" aria-label="Phương thức thanh toán">
-        <label><input type="radio" name="paymentMethod" value="BANK_TRANSFER" ${cash ? '' : 'checked'}> Online qua VNPAY</label>
-        <label><input type="radio" name="paymentMethod" value="COD" ${cash ? 'checked' : ''}> Tiền mặt</label>
-      </div>
-      <small class="error" id="paymentMethodError" role="alert"><c:out value="${errors.paymentMethod}"/></small>
-      <%@ include file="/WEB-INF/views/common/loyalty-checkout.jspf" %>
-      <div class="row total" aria-live="polite">
-        <span>Tổng tiền <span id="pieces">(<span id="piece-count">1</span> chiếc)</span></span>
-        <strong class="price" id="total"><span id="amount"><fmt:formatNumber value="${product.sale_price}"/></span><span id="currency"> ₫</span></strong>
-      </div>
-      <button class="primary" type="submit" id="place" data-ready="${checkoutReady}" ${checkoutReady ? '' : 'disabled'}
-              data-cash="Đặt hàng" data-sending="Đang đặt hàng…">
-        <i class="fa-solid fa-bag-shopping"></i> <span>Đặt hàng và thanh toán</span>
-      </button>
-    </section>
-  </c:if>
 </form>

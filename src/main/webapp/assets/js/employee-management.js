@@ -19,6 +19,7 @@
   function closeModal(modal) {
     modal.classList.add('hidden');
     modal.setAttribute('aria-hidden', 'true');
+    modal.querySelectorAll('[data-employee-error]').forEach(error => error.remove());
     updateScrollLock();
     previousFocus.get(modal)?.focus();
   }
@@ -55,43 +56,23 @@
     if (!modal.classList.contains('hidden')) openModal(modal);
   });
 
-  document.querySelectorAll('[data-employee-filter]').forEach(button => {
+  document.querySelectorAll('[data-employee-open]').forEach(button => {
     button.addEventListener('click', () => {
-      const filters = document.getElementById(button.getAttribute('aria-controls'));
-      filters.hidden = !filters.hidden;
-      button.setAttribute('aria-expanded', String(!filters.hidden));
+      const modal = document.getElementById(button.dataset.employeeOpen);
+      if (!modal) return;
+      if (modal.id === 'employeeStatusModal') {
+        const employee = button.closest('tr').dataset;
+        document.getElementById('employeeStatusId').value = employee.id;
+        document.getElementById('employeeStatusName').textContent = '#' + employee.id + ' · ' + employee.fullname;
+        document.getElementById('employeeAccountStatus').value = employee.status;
+      }
+      openModal(modal, button);
     });
   });
 
   document.querySelectorAll('form[data-confirm-message]').forEach(form => {
     form.addEventListener('submit', event => {
       if (form.dataset.confirmMessage && !window.confirm(form.dataset.confirmMessage)) event.preventDefault();
-    });
-  });
-
-  document.querySelectorAll('[data-edit-caregiver]').forEach(button => {
-    button.addEventListener('click', () => {
-      const modal = document.getElementById('editCaregiverModal');
-      const form = modal.querySelector('form');
-      const data = button.dataset;
-      // Reset before filling another row, including password and service checkboxes.
-      form.reset();
-      const fields = {
-        caregiverId: data.id, fullName: data.fullname, gender: data.gender || 'FEMALE',
-        age: data.age, phone: data.phone, email: data.email, password: '',
-        experienceYears: data.experience || '0',
-        licenseExpiryDate: data.expiry, baseAddress: data.address
-      };
-      Object.entries(fields).forEach(([name, value]) => {
-        const el = form.elements.namedItem(name);
-        if (el) el.value = value || '';
-      });
-      const selectedIds = (data.serviceIds || '').split(',').map(id => id.trim()).filter(Boolean);
-      form.querySelectorAll('input[name="serviceIds"]').forEach(checkbox => {
-        checkbox.checked = selectedIds.includes(checkbox.value);
-      });
-      document.getElementById('editCaregiverModalTitle').textContent = 'Chi tiết & Cập nhật Caregiver #' + data.id;
-      openModal(modal, button);
     });
   });
 })();
