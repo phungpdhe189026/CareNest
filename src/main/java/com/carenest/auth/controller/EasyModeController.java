@@ -1,7 +1,7 @@
 package com.carenest.auth.controller;
 
-import com.carenest.auth.dao.AuthDAO;
 import com.carenest.auth.dto.UserSessionDTO;
+import com.carenest.auth.service.AuthService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -17,7 +17,7 @@ import java.sql.SQLException;
 @WebServlet(name = "EasyModeController", urlPatterns = {"/toggle-easy-mode"})
 public class EasyModeController extends HttpServlet {
 
-    private final AuthDAO authDAO = new AuthDAO();
+    private final AuthService authService = new AuthService();
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
@@ -28,15 +28,22 @@ public class EasyModeController extends HttpServlet {
             response.sendRedirect(request.getContextPath() + "/login");
             return;
         }
+        if (!user.isEasyModeAllowed()) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
 
         boolean nextEasyMode = !user.isEasyMode();
         try {
-            authDAO.updateEasyMode(user.getUserId(), nextEasyMode);
+            if (!authService.updateEasyMode(user.getUserId(), nextEasyMode)) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                return;
+            }
             user.setEasyMode(nextEasyMode);
             session.setAttribute("currentUser", user);
             session.setAttribute("easyMode", nextEasyMode);
             session.setAttribute("flashSuccess",
-                    nextEasyMode ? "Đã bật Chế độ chữ lớn (Easy Mode)." : "Đã chuyển về giao diện tiêu chuẩn.");
+                    nextEasyMode ? "Đã bật Chế độ chữ lớn." : "Đã chuyển về cỡ chữ bình thường.");
         } catch (SQLException e) {
             throw new ServletException("Failed to toggle Easy Mode", e);
         }

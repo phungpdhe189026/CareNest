@@ -2,7 +2,7 @@ package com.carenest.common.controller;
 
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.common.entity.Notification;
-import com.carenest.health.service.TelemetrySosService;
+import com.carenest.common.service.NotificationService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -20,7 +20,7 @@ import java.util.List;
 @WebServlet(name = "NotificationController", urlPatterns = {"/notifications"})
 public class NotificationController extends HttpServlet {
 
-    private final TelemetrySosService service = new TelemetrySosService();
+    private final NotificationService service = new NotificationService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)

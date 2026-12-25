@@ -1,12 +1,14 @@
 package com.carenest.management.dao;
 
 import com.carenest.common.DbContext;
+import com.carenest.common.util.ShiftTimeUtil;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -41,6 +43,9 @@ public class ManagerReportDAO {
         public int pageSize = 10;
     }
 
+    /**
+     * Lấy danh sách các nhóm dịch vụ (service_type) không trùng lặp để đổ vào dropdown lọc.
+     */
     public List<String> getDistinctServiceTypes() throws SQLException {
         String sql = "SELECT DISTINCT service_type FROM Services ORDER BY service_type";
         List<String> list = new ArrayList<>();
@@ -57,6 +62,9 @@ public class ManagerReportDAO {
         return list;
     }
 
+    /**
+     * Lấy danh sách toàn bộ tài khoản điều dưỡng để đổ vào dropdown lọc theo Caregiver.
+     */
     public List<Map<String, Object>> getActiveCaregiverOptions() throws SQLException {
         String sql = "SELECT u.user_id, u.full_name, u.phone "
                 + "FROM Users u JOIN Caregivers c ON u.user_id = c.caregiver_id "
@@ -76,6 +84,10 @@ public class ManagerReportDAO {
         return list;
     }
 
+    /**
+     * Truy vấn tổng hợp các chỉ số KPI dịch vụ trong kỳ lọc: tổng ca, hoàn thành, đang chạy, hủy,
+     * tỷ lệ đúng giờ, doanh thu dịch vụ (PAID & != CANCELLED), thù lao ĐD, hoa hồng ròng và điểm đánh giá.
+     */
     public Map<String, Object> getPeriodKpis(FilterCriteria f) throws SQLException {
         Map<String, Object> kpi = new HashMap<>();
         kpi.put("totalBookings", 0);
@@ -163,6 +175,10 @@ public class ManagerReportDAO {
         return kpi;
     }
 
+    /**
+     * Truy vấn dữ liệu chuỗi thời gian cho biểu đồ xu hướng (tự động gom nhóm theo ngày nếu <=31 ngày,
+     * theo tuần nếu <=90 ngày, hoặc theo tháng nếu >90 ngày).
+     */
     public List<Map<String, Object>> getTimeSeriesData(FilterCriteria f) throws SQLException {
         long days = ChronoUnit.DAYS.between(f.fromDate, f.toDate) + 1;
         String bucketLabelExpr;
@@ -207,6 +223,9 @@ public class ManagerReportDAO {
         return series;
     }
 
+    /**
+     * Truy vấn cơ cấu số lượng ca và doanh thu theo từng nhóm dịch vụ (service_type) cho biểu đồ Doughnut.
+     */
     public List<Map<String, Object>> getServiceDistribution(FilterCriteria f) throws SQLException {
         List<Object> params = new ArrayList<>();
         String where = buildWhereClause(f, params, true);
@@ -233,6 +252,9 @@ public class ManagerReportDAO {
         return list;
     }
 
+    /**
+     * Đếm tổng số ca chăm sóc khớp bộ lọc để phục vụ tính tổng số trang (phân trang phía server).
+     */
     public int countDetailedBookings(FilterCriteria f) throws SQLException {
         List<Object> params = new ArrayList<>();
         String where = buildWhereClause(f, params, true);
@@ -246,6 +268,9 @@ public class ManagerReportDAO {
         }
     }
 
+    /**
+     * Truy vấn bảng chi tiết đối soát từng ca chăm sóc (có thể bật/tắt LIMIT OFFSET khi xuất CSV).
+     */
     public List<Map<String, Object>> getDetailedBookings(FilterCriteria f, boolean paginated) throws SQLException {
         List<Object> params = new ArrayList<>();
         String where = buildWhereClause(f, params, true);
@@ -254,7 +279,7 @@ public class ManagerReportDAO {
         StringBuilder sql = new StringBuilder(
                 "SELECT b.booking_id, b.booking_code, b.booking_mode, b.booking_status, "
                 + "b.payment_method, b.payment_status, b.start_time, b.end_time, "
-                + "b.checkin_time, b.checkout_time, b.pickup_address, "
+                + "b.checkin_method, b.checkin_time, b.checkout_time, b.pickup_address, "
                 + "b.total_amount, b.caregiver_payout, b.cancel_reason, "
                 + "TIMESTAMPDIFF(MINUTE, b.start_time, b.checkin_time) AS late_minutes, "
                 + "s.service_name, s.service_type, "
@@ -295,10 +320,20 @@ public class ManagerReportDAO {
                     row.put("bookingStatus", rs.getString("booking_status"));
                     row.put("paymentMethod", rs.getString("payment_method"));
                     row.put("paymentStatus", rs.getString("payment_status"));
-                    row.put("startTime", rs.getTimestamp("start_time"));
-                    row.put("endTime", rs.getTimestamp("end_time"));
-                    row.put("checkinTime", rs.getTimestamp("checkin_time"));
-                    row.put("checkoutTime", rs.getTimestamp("checkout_time"));
+                    Timestamp startTs = rs.getTimestamp("start_time");
+                    Timestamp endTs = rs.getTimestamp("end_time");
+                    Timestamp checkinTs = rs.getTimestamp("checkin_time");
+                    Timestamp checkoutTs = rs.getTimestamp("checkout_time");
+                    String checkinMethod = rs.getString("checkin_method");
+                    row.put("startTime", startTs);
+                    row.put("endTime", endTs);
+                    row.put("checkinMethod", checkinMethod);
+                    row.put("checkinMethodDisplay", ShiftTimeUtil.formatCheckinMethod(checkinMethod));
+                    row.put("checkinTime", checkinTs);
+                    row.put("checkoutTime", checkoutTs);
+                    row.put("earlyCheckedInMinutes", ShiftTimeUtil.computeEarlyMinutes(
+                            startTs, checkinTs, ShiftTimeUtil.DEFAULT_EARLY_LEAD_MINUTES));
+                    row.put("actualDurationDisplay", ShiftTimeUtil.formatDuration(checkinTs, checkoutTs));
                     row.put("pickupAddress", rs.getString("pickup_address"));
                     row.put("totalAmount", total);
                     row.put("caregiverPayout", payout);
@@ -342,6 +377,9 @@ public class ManagerReportDAO {
         return list;
     }
 
+    /**
+     * Trả về mệnh đề FROM + JOIN dùng chung giữa Bookings, Services, CareRecipients, Users, Caregivers, PostShiftReports và Reviews.
+     */
     private String baseFromJoins() {
         return "FROM Bookings b "
                 + "JOIN Services s ON b.service_id = s.service_id "
@@ -354,6 +392,9 @@ public class ManagerReportDAO {
                 + "LEFT JOIN Reviews rev ON b.booking_id = rev.booking_id ";
     }
 
+    /**
+     * Xây dựng mệnh đề WHERE động theo bộ lọc ngày, quận, loại dịch vụ, điều dưỡng, trạng thái ca và từ khóa tìm kiếm.
+     */
     private String buildWhereClause(FilterCriteria f, List<Object> params, boolean includeShiftAndKeyword) {
         StringBuilder sb = new StringBuilder("WHERE DATE(b.start_time) BETWEEN ? AND ? ");
         params.add(Date.valueOf(f.fromDate));
@@ -397,6 +438,9 @@ public class ManagerReportDAO {
         return sb.toString();
     }
 
+    /**
+     * Ánh xạ tiêu chí sắp xếp sang mệnh đề ORDER BY cố định (chống SQL injection).
+     */
     private String resolveOrderBy(String sortBy) {
         if (sortBy == null) {
             return "ORDER BY b.start_time DESC";
@@ -411,6 +455,104 @@ public class ManagerReportDAO {
         };
     }
 
+    /**
+     * Tính KPI doanh thu bán thiết bị (tổng doanh thu, số đơn đã trả/giao, tổng số lượng máy) từ bảng DeviceOrders.
+     */
+    public Map<String, Object> getDevicePeriodKpis(LocalDate fromDate, LocalDate toDate, String district)
+            throws SQLException {
+        Map<String, Object> map = new HashMap<>();
+        map.put("deviceRevenue", BigDecimal.ZERO);
+        map.put("paidDeviceOrders", 0);
+        map.put("soldDeviceQty", 0);
+        map.put("totalDeviceOrders", 0);
+
+        StringBuilder sql = new StringBuilder(
+                "SELECT "
+                + "COUNT(*) AS total_orders, "
+                + "COALESCE(SUM(CASE WHEN order_status != 'CANCELLED' AND (payment_status = 'PAID' OR order_status = 'DELIVERED') THEN 1 ELSE 0 END), 0) AS paid_orders, "
+                + "COALESCE(SUM(CASE WHEN order_status != 'CANCELLED' AND (payment_status = 'PAID' OR order_status = 'DELIVERED') THEN quantity ELSE 0 END), 0) AS sold_qty, "
+                + "COALESCE(SUM(CASE WHEN order_status != 'CANCELLED' AND (payment_status = 'PAID' OR order_status = 'DELIVERED') THEN total_amount ELSE 0 END), 0) AS device_rev "
+                + "FROM DeviceOrders "
+                + "WHERE DATE(created_at) BETWEEN ? AND ? ");
+        List<Object> params = new ArrayList<>();
+        params.add(Date.valueOf(fromDate));
+        params.add(Date.valueOf(toDate));
+        if (district != null && !district.isBlank() && !"ALL".equals(district)) {
+            sql.append("AND delivery_address LIKE ? ");
+            params.add("%" + district + "%");
+        }
+
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    BigDecimal rev = rs.getBigDecimal("device_rev");
+                    map.put("deviceRevenue", rev != null ? rev : BigDecimal.ZERO);
+                    map.put("paidDeviceOrders", rs.getInt("paid_orders"));
+                    map.put("soldDeviceQty", rs.getInt("sold_qty"));
+                    map.put("totalDeviceOrders", rs.getInt("total_orders"));
+                }
+            }
+        }
+        return map;
+    }
+
+    /**
+     * Lấy danh sách các đơn thiết bị đã thanh toán/giao hàng trong kỳ lọc cho bảng đối soát doanh thu thiết bị.
+     */
+    public List<Map<String, Object>> getSoldDeviceOrders(LocalDate fromDate, LocalDate toDate, String district, int limit)
+            throws SQLException {
+        StringBuilder sql = new StringBuilder(
+                "SELECT device_order_id, order_code, device_name, model, quantity, total_amount, "
+                + "receiver_name, receiver_phone, delivery_address, order_status, payment_method, payment_status, "
+                + "created_at, delivered_at "
+                + "FROM DeviceOrders "
+                + "WHERE DATE(created_at) BETWEEN ? AND ? "
+                + "  AND order_status != 'CANCELLED' "
+                + "  AND (payment_status = 'PAID' OR order_status = 'DELIVERED') ");
+        List<Object> params = new ArrayList<>();
+        params.add(Date.valueOf(fromDate));
+        params.add(Date.valueOf(toDate));
+        if (district != null && !district.isBlank() && !"ALL".equals(district)) {
+            sql.append("AND delivery_address LIKE ? ");
+            params.add("%" + district + "%");
+        }
+        sql.append("ORDER BY created_at DESC LIMIT ?");
+        params.add(Math.max(1, limit));
+
+        List<Map<String, Object>> list = new ArrayList<>();
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new HashMap<>();
+                    row.put("deviceOrderId", rs.getInt("device_order_id"));
+                    row.put("orderCode", rs.getString("order_code"));
+                    row.put("deviceName", rs.getString("device_name"));
+                    row.put("model", rs.getString("model"));
+                    row.put("quantity", rs.getInt("quantity"));
+                    BigDecimal amt = rs.getBigDecimal("total_amount");
+                    row.put("totalAmount", amt != null ? amt : BigDecimal.ZERO);
+                    row.put("receiverName", rs.getString("receiver_name"));
+                    row.put("receiverPhone", rs.getString("receiver_phone"));
+                    row.put("deliveryAddress", rs.getString("delivery_address"));
+                    row.put("orderStatus", rs.getString("order_status"));
+                    row.put("paymentMethod", rs.getString("payment_method"));
+                    row.put("paymentStatus", rs.getString("payment_status"));
+                    row.put("createdAt", rs.getTimestamp("created_at"));
+                    row.put("deliveredAt", rs.getTimestamp("delivered_at"));
+                    list.add(row);
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * Gắn lần lượt danh sách tham số (Date, Integer, String) vào PreparedStatement.
+     */
     private void bindParams(PreparedStatement ps, List<Object> params) throws SQLException {
         for (int i = 0; i < params.size(); i++) {
             Object val = params.get(i);

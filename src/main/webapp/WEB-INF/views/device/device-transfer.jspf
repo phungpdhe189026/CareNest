@@ -1,0 +1,31 @@
+<%@ page pageEncoding="UTF-8" %>
+<section class="panel transfer">
+    <h2><i class="fa-regular fa-credit-card"></i> Thanh toán đơn thiết bị</h2>
+    <dl>
+        <div><dt>Mã đơn hàng</dt><dd><c:out value="${transfer.order_code}"/></dd></div>
+        <div><dt>Số tiền cần thanh toán</dt><dd class="price"><fmt:formatNumber value="${transfer.total_amount}"/> ₫</dd></div>
+        <c:if test="${not empty bank and checkoutReady}">
+            <div><dt>Ngân hàng</dt><dd><c:out value="${bank.name}"/></dd></div>
+            <div><dt>Chủ tài khoản</dt><dd><c:out value="${bank.holder}"/></dd></div>
+            <div><dt>Số tài khoản</dt><dd><span id="account"><c:out value="${bank.account}"/></span>
+                    <button type="button" class="link" data-copy="account" aria-label="Sao chép số tài khoản"><i class="fa-regular fa-copy"></i> Sao chép</button>
+                </dd></div>
+            <div><dt>Nội dung chuyển khoản</dt><dd><span id="memo"><c:out value="${transfer.order_code}"/></span>
+                    <button type="button" class="link" data-copy="memo" aria-label="Sao chép nội dung chuyển khoản"><i class="fa-regular fa-copy"></i> Sao chép</button>
+                </dd></div>
+        </c:if>
+    </dl>
+    <p id="copy-status" role="status" data-copied="Đã sao chép." data-manual="Vui lòng sao chép phần đã chọn."></p>
+    <p>Thanh toán online qua VNPAY. Kết quả sẽ được cập nhật tự động vào đơn hàng.</p>
+    <form method="post" action="${base}?tab=orders" class="actions">
+        <input type="hidden" name="csrfToken" value="${sessionScope.deviceCsrfToken}">
+        <input type="hidden" name="id" value="${transfer.device_order_id}">
+        <a class="secondary" href="${base}?tab=orders">Thanh toán sau</a>
+        <c:if test="${checkoutReady}">
+            <a class="primary" href="${pageContext.request.contextPath}/payment/vnpay/create?type=DEVICE&amp;id=${transfer.device_order_id}">Thanh toán qua VNPAY</a>
+        </c:if>
+        <c:if test="${not empty bank and checkoutReady}">
+            <button class="secondary" name="action" value="report_transfer">Tôi đã chuyển khoản thủ công</button>
+        </c:if>
+    </form>
+</section>

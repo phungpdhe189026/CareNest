@@ -1,12 +1,9 @@
 package com.carenest.auth.controller;
 
-import com.carenest.auth.dao.AuthDAO;
 import com.carenest.auth.dto.UserSessionDTO;
-import com.carenest.auth.service.OtpDeliveryService;
+import com.carenest.auth.service.AuthService;
+import com.carenest.auth.service.AuthService.OtpSendResult;
 import com.carenest.auth.service.OtpDeliveryService.Channel;
-import com.carenest.common.entity.User;
-import com.carenest.common.util.OtpDeliveryException;
-import com.carenest.common.util.OtpUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -30,7 +27,7 @@ public class ForgotPasswordController extends HttpServlet {
     static final String RESET_OTP_FAIL_ATTR = "resetOtpFailCount";
     static final String RESET_VERIFIED_ID_ATTR = "resetVerifiedUserId";
 
-    private final AuthDAO authDAO = new AuthDAO();
+    private final AuthService authService = new AuthService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -56,61 +53,49 @@ public class ForgotPasswordController extends HttpServlet {
         String trimmed = identifier != null ? identifier.trim() : "";
         request.setAttribute("prefillIdentifier", trimmed);
 
-        Channel channel = OtpDeliveryService.detectChannel(trimmed);
-        String formatError = OtpDeliveryService.validateIdentifierFormat(trimmed, channel);
-        if (formatError != null) {
-            request.setAttribute("errorMessage", formatError);
-            AuthSessionHelper.forwardAuth(request, response, "forgot");
-            return;
-        }
-
-        if (AuthSessionHelper.isResendOnCooldown(session, RESET_LAST_SENT_ATTR)) {
-            long sec = AuthSessionHelper.remainingCooldownSeconds(session, RESET_LAST_SENT_ATTR);
-            request.setAttribute("errorMessage", "Vui lòng đợi " + sec + " giây trước khi yêu cầu gửi lại mã mới.");
-            AuthSessionHelper.forwardAuth(request, response, errorMode);
-            return;
-        }
-
-        if (!OtpDeliveryService.isChannelConfigured(channel)) {
-            request.setAttribute("errorMessage", OtpDeliveryService.getUnconfiguredMessage(channel));
-            AuthSessionHelper.forwardAuth(request, response, errorMode);
-            return;
-        }
-
-        String displayTarget = channel == Channel.SMS ? AuthDAO.normalizePhone(trimmed) : trimmed;
+        boolean cooldownActive = AuthSessionHelper.isResendOnCooldown(session, RESET_LAST_SENT_ATTR);
+        long cooldownSec = cooldownActive
+                ? AuthSessionHelper.remainingCooldownSeconds(session, RESET_LAST_SENT_ATTR)
+                : 0L;
 
         try {
-            session.removeAttribute(RESET_VERIFIED_ID_ATTR);
-            session.setAttribute(RESET_TARGET_INPUT_ATTR, displayTarget);
-            session.setAttribute(RESET_TARGET_CHANNEL_ATTR, channel.name());
-            session.setAttribute(RESET_LAST_SENT_ATTR, LocalDateTime.now());
-            session.setAttribute(RESET_OTP_FAIL_ATTR, 0);
-
-            User user = authDAO.findByPhoneOrEmail(trimmed);
-            if (user != null && !user.isBlocked() && "ACTIVE".equals(user.getStatus())) {
-                String otp = OtpUtil.generateSixDigitOtp();
-                authDAO.saveOtp(user.getUserId(), otp,
-                        LocalDateTime.now().plusMinutes(AuthSessionHelper.OTP_EXPIRY_MINUTES));
-                try {
-                    OtpDeliveryService.sendOtp(user, channel, otp, "RESET_PASSWORD");
-                    session.setAttribute(RESET_TARGET_ID_ATTR, user.getUserId());
-                } catch (OtpDeliveryException ex) {
-                    authDAO.clearOtp(user.getUserId());
+            OtpSendResult res = authService.sendPasswordResetOtp(trimmed, cooldownActive, cooldownSec);
+            switch (res.outcome()) {
+                case INVALID_FORMAT -> {
+                    request.setAttribute("errorMessage", res.errorMessage());
+                    AuthSessionHelper.forwardAuth(request, response, "forgot");
+                }
+                case COOLDOWN, UNCONFIGURED, ROLE_RESTRICTED, BLOCKED -> {
+                    request.setAttribute("errorMessage", res.errorMessage());
+                    AuthSessionHelper.forwardAuth(request, response, errorMode);
+                }
+                case DELIVERY_FAILED -> {
+                    session.removeAttribute(RESET_VERIFIED_ID_ATTR);
+                    session.setAttribute(RESET_TARGET_INPUT_ATTR, res.displayTarget());
+                    session.setAttribute(RESET_TARGET_CHANNEL_ATTR, res.channel().name());
                     session.removeAttribute(RESET_TARGET_ID_ATTR);
                     session.removeAttribute(RESET_LAST_SENT_ATTR);
-                    request.setAttribute("errorMessage", ex.getMessage());
+                    request.setAttribute("errorMessage", res.errorMessage());
                     AuthSessionHelper.forwardAuth(request, response, errorMode);
-                    return;
                 }
-            } else {
-                session.removeAttribute(RESET_TARGET_ID_ATTR);
+                case SENT_TO_USER, SENT_NO_USER -> {
+                    session.removeAttribute(RESET_VERIFIED_ID_ATTR);
+                    session.setAttribute(RESET_TARGET_INPUT_ATTR, res.displayTarget());
+                    session.setAttribute(RESET_TARGET_CHANNEL_ATTR, res.channel().name());
+                    session.setAttribute(RESET_LAST_SENT_ATTR, LocalDateTime.now());
+                    session.setAttribute(RESET_OTP_FAIL_ATTR, 0);
+                    if (res.user() != null) {
+                        session.setAttribute(RESET_TARGET_ID_ATTR, res.user().getUserId());
+                    } else {
+                        session.removeAttribute(RESET_TARGET_ID_ATTR);
+                    }
+                    String channelMsg = res.channel() == Channel.EMAIL
+                            ? "Nếu email tồn tại và đang hoạt động, mã xác nhận 6 số đã được gửi qua Gmail tới hộp thư của bạn (dùng trong 5 phút)."
+                            : "Nếu số điện thoại tồn tại và đang hoạt động, tin nhắn chứa mã xác nhận 6 số đã được gửi tới máy của bạn (dùng trong 5 phút).";
+                    session.setAttribute("flashInfo", channelMsg);
+                    response.sendRedirect(request.getContextPath() + "/verify-otp");
+                }
             }
-
-            String channelMsg = channel == Channel.EMAIL
-                    ? "Nếu email tồn tại và đang hoạt động, mã OTP 6 số đã được gửi qua Gmail tới hộp thư của bạn (hiệu lực 5 phút)."
-                    : "Nếu số điện thoại tồn tại và đang hoạt động, tin nhắn SMS chứa mã OTP 6 số đã được gửi tới máy của bạn (hiệu lực 5 phút).";
-            session.setAttribute("flashInfo", channelMsg);
-            response.sendRedirect(request.getContextPath() + "/verify-otp");
         } catch (SQLException e) {
             throw new ServletException("Database error generating reset OTP", e);
         }

@@ -132,6 +132,56 @@ public class MedicationReminderDAO {
         }
     }
 
+    /** Tạo hoặc cập nhật lời nhắc từ thuốc và cách dùng đã lưu trong hồ sơ sức khỏe. */
+    public boolean syncFromHealthProfile(MedicationReminderDTO dto, int userId, String role) throws SQLException {
+        String owner = ownerColumn(role);
+        String familyWriteGuard = "FAMILY".equalsIgnoreCase(role)
+                ? " AND c.is_dependent = 1 AND c.elderly_user_id IS NULL " : "";
+        String updateSql = "UPDATE MedicationReminders m JOIN CareRecipients c ON c.recipient_id = m.recipient_id "
+                + "SET m.dosage_instruction = ?, m.note = ? WHERE c.recipient_id = ? AND c." + owner
+                + " = ? AND LOWER(m.medication_name) = LOWER(?) AND m.reminder_time = ? AND m.is_active = 1 "
+                + familyWriteGuard;
+        try (Connection c = DbContext.getConnection(); PreparedStatement p = c.prepareStatement(updateSql)) {
+            p.setString(1, dto.getDosageInstruction());
+            p.setString(2, dto.getNote());
+            p.setInt(3, dto.getRecipientId());
+            p.setInt(4, userId);
+            p.setString(5, dto.getMedicationName());
+            p.setTime(6, Time.valueOf(dto.getReminderTime()));
+            if (p.executeUpdate() > 0) return true;
+        }
+
+        String existsSql = "SELECT 1 FROM MedicationReminders m JOIN CareRecipients c "
+                + "ON c.recipient_id = m.recipient_id WHERE c.recipient_id = ? AND c." + owner
+                + " = ? AND LOWER(m.medication_name) = LOWER(?) AND m.reminder_time = ? AND m.is_active = 1 "
+                + familyWriteGuard + " LIMIT 1";
+        try (Connection c = DbContext.getConnection(); PreparedStatement p = c.prepareStatement(existsSql)) {
+            p.setInt(1, dto.getRecipientId());
+            p.setInt(2, userId);
+            p.setString(3, dto.getMedicationName());
+            p.setTime(4, Time.valueOf(dto.getReminderTime()));
+            try (ResultSet rs = p.executeQuery()) {
+                if (rs.next()) return true;
+            }
+        }
+
+        String insertSql = "INSERT INTO MedicationReminders (recipient_id, created_by_user_id, medication_name, "
+                + "dosage_instruction, reminder_time, start_date, end_date, note) "
+                + "SELECT c.recipient_id, ?, ?, ?, ?, ?, NULL, ? FROM CareRecipients c "
+                + "WHERE c.recipient_id = ? AND c." + owner + " = ? " + familyWriteGuard;
+        try (Connection c = DbContext.getConnection(); PreparedStatement p = c.prepareStatement(insertSql)) {
+            p.setInt(1, userId);
+            p.setString(2, dto.getMedicationName());
+            p.setString(3, dto.getDosageInstruction());
+            p.setTime(4, Time.valueOf(dto.getReminderTime()));
+            p.setDate(5, Date.valueOf(dto.getStartDate()));
+            p.setString(6, dto.getNote());
+            p.setInt(7, dto.getRecipientId());
+            p.setInt(8, userId);
+            return p.executeUpdate() == 1;
+        }
+    }
+
     /** Tắt lời nhắc mà không xóa bản ghi lịch sử. */
     public boolean deactivate(int reminderId, int userId, String role) throws SQLException {
         String owner = ownerColumn(role);

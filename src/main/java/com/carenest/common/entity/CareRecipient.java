@@ -26,6 +26,12 @@ public class CareRecipient implements Serializable {
     private String healthNotes;
     /** JSON-serialized detailed health-examination form stored in CareRecipients. */
     private String medicalExaminationJson;
+    /** Optional portrait crop saved inside CareRecipients.profile_photo. */
+    private byte[] profilePhoto;
+    private String profilePhotoContentType;
+    /** Original health examination PDF stored in CareRecipients. */
+    private byte[] healthPdf;
+    private String healthPdfFileName;
     private String address;
     private double lat;
     private double lng;
@@ -35,6 +41,10 @@ public class CareRecipient implements Serializable {
     private String smartwatchDeviceCode;
     private boolean safetyMonitoringEnabled;
     private boolean activeMode;
+    private String vitalProfile = "DEFAULT";
+    private Integer customMinHr;
+    private Integer customMaxHr;
+    private Integer customMinSpo2;
     private LocalTime quietHoursStart;
     private LocalTime quietHoursEnd;
     private LocalDateTime lastSafetyConfirmedAt;
@@ -140,6 +150,17 @@ public class CareRecipient implements Serializable {
         this.medicalExaminationJson = medicalExaminationJson;
     }
 
+    public byte[] getProfilePhoto() { return profilePhoto; }
+    public void setProfilePhoto(byte[] profilePhoto) { this.profilePhoto = profilePhoto; }
+    public String getProfilePhotoContentType() { return profilePhotoContentType; }
+    public void setProfilePhotoContentType(String profilePhotoContentType) {
+        this.profilePhotoContentType = profilePhotoContentType;
+    }
+    public byte[] getHealthPdf() { return healthPdf; }
+    public void setHealthPdf(byte[] healthPdf) { this.healthPdf = healthPdf; }
+    public String getHealthPdfFileName() { return healthPdfFileName; }
+    public void setHealthPdfFileName(String healthPdfFileName) { this.healthPdfFileName = healthPdfFileName; }
+
     public String getAddress() {
         return address;
     }
@@ -210,6 +231,38 @@ public class CareRecipient implements Serializable {
 
     public void setActiveMode(boolean activeMode) {
         this.activeMode = activeMode;
+    }
+
+    public String getVitalProfile() {
+        return vitalProfile;
+    }
+
+    public void setVitalProfile(String vitalProfile) {
+        this.vitalProfile = vitalProfile != null && !vitalProfile.isBlank() ? vitalProfile : "DEFAULT";
+    }
+
+    public Integer getCustomMinHr() {
+        return customMinHr;
+    }
+
+    public void setCustomMinHr(Integer customMinHr) {
+        this.customMinHr = customMinHr;
+    }
+
+    public Integer getCustomMaxHr() {
+        return customMaxHr;
+    }
+
+    public void setCustomMaxHr(Integer customMaxHr) {
+        this.customMaxHr = customMaxHr;
+    }
+
+    public Integer getCustomMinSpo2() {
+        return customMinSpo2;
+    }
+
+    public void setCustomMinSpo2(Integer customMinSpo2) {
+        this.customMinSpo2 = customMinSpo2;
     }
 
     public LocalTime getQuietHoursStart() {

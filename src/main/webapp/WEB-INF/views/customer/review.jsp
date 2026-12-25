@@ -24,77 +24,22 @@
 
     <!-- Thông báo kết quả -->
     <c:if test="${param.saved == 'created'}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm font-medium text-emerald-800 flex items-center gap-2">
         <i class="fa-solid fa-circle-check"></i>
-        <span>Cảm ơn bạn đã gửi đánh giá! Bạn có thể chỉnh sửa tiêu chí hoặc nhận xét bất kỳ lúc nào bên dưới.</span>
-      </div>
-    </c:if>
-    <c:if test="${param.saved == 'updated'}">
-      <div class="rounded-2xl bg-brand-50 border border-brand-200 px-4 py-3 text-sm font-medium text-brand-800 flex items-center gap-2">
-        <i class="fa-solid fa-pen-to-square"></i>
-        <span>Đã cập nhật đánh giá và nhận xét của bạn thành công!</span>
+        <span>Cảm ơn bạn đã gửi đánh giá dịch vụ chăm sóc!</span>
       </div>
     </c:if>
     <c:if test="${not empty param.error}">
-      <div class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800 flex items-center gap-2">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800 flex items-center gap-2">
         <i class="fa-solid fa-triangle-exclamation"></i>
-        <span>Không thể lưu đánh giá (đơn chưa hoàn thành hoặc dữ liệu không hợp lệ).</span>
+        <span>
+          <c:choose>
+            <c:when test="${param.error == 'already_reviewed'}">Bạn đã gửi đánh giá cho đơn này trước đó và không thể chỉnh sửa lại.</c:when>
+            <c:otherwise>Không thể lưu đánh giá (đơn chưa hoàn thành hoặc dữ liệu không hợp lệ).</c:otherwise>
+          </c:choose>
+        </span>
       </div>
     </c:if>
-
-    <!-- Báo cáo sau ca -->
-    <c:choose>
-      <c:when test="${not empty report}">
-        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h2 class="text-lg font-bold text-slate-900">
-              <i class="fa-solid fa-file-medical text-brand-600 mr-1.5"></i>
-              Báo cáo tình trạng sau ca (Post-Shift Status Report)
-            </h2>
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${report.abnormalTrend ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">
-              ${report.abnormalTrend ? 'Có dấu hiệu bất thường' : 'Chỉ số ổn định'}
-            </span>
-          </div>
-
-          <div class="grid sm:grid-cols-3 gap-3 text-sm bg-slate-50 p-4 rounded-2xl border border-slate-200/70">
-            <div>
-              <span class="text-xs text-slate-500 block">Huyết áp</span>
-              <strong class="text-slate-900">
-                <c:out value="${not empty report.systolicBp ? report.systolicBp : '--'}" />/<c:out value="${not empty report.diastolicBp ? report.diastolicBp : '--'}" /> mmHg
-              </strong>
-            </div>
-            <div>
-              <span class="text-xs text-slate-500 block">Nhịp tim</span>
-              <strong class="text-slate-900">
-                <c:out value="${not empty report.heartRate ? report.heartRate : '--'}" /> bpm
-              </strong>
-            </div>
-            <div>
-              <span class="text-xs text-slate-500 block">Nhiệt độ</span>
-              <strong class="text-slate-900">
-                <c:out value="${not empty report.temperature ? report.temperature : '--'}" /> °C
-              </strong>
-            </div>
-          </div>
-
-          <div class="space-y-2 text-sm text-slate-700">
-            <p>
-              <strong>Sự cố nhỏ:</strong>
-              <c:out value="${not empty report.minorIncidents ? report.minorIncidents : 'Không ghi nhận sự cố'}" />
-            </p>
-            <p>
-              <strong>Tóm tắt sức khỏe:</strong>
-              <c:out value="${not empty report.healthSummary ? report.healthSummary : 'Không có ghi chú thêm'}" />
-            </p>
-          </div>
-        </div>
-      </c:when>
-      <c:otherwise>
-        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm text-sm text-slate-500">
-          <i class="fa-regular fa-file-lines mr-1.5"></i> Chưa có báo cáo sau ca cho đơn đặt lịch này.
-        </div>
-      </c:otherwise>
-    </c:choose>
 
     <!-- Phản hồi từ CSKH nếu đã có -->
     <c:if test="${not empty existingReview && not empty existingReview.staffReply}">
@@ -106,25 +51,46 @@
       </div>
     </c:if>
 
-    <!-- Form Đánh giá theo phong cách ShopeeFood -->
-    <c:set var="curRating" value="${not empty existingReview ? existingReview.rating : 5}" />
-    <form action="${pageContext.request.contextPath}/customer/review" method="POST"
-          class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-6">
+    <!-- Đánh giá dịch vụ (mỗi đơn hoàn thành chỉ gửi 1 lần, đã gửi chỉ xem lại) -->
+    <c:choose>
+      <c:when test="${not empty existingReview}">
+        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">Đánh giá của bạn</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Mỗi ca chăm sóc hoàn thành chỉ được gửi đánh giá 1 lần.</p>
+            </div>
+            <span class="px-3.5 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-sm font-extrabold inline-flex items-center gap-1">
+              ${existingReview.rating} <i class="fa-solid fa-star text-amber-500"></i>
+            </span>
+          </div>
+
+          <c:if test="${not empty selectedTags}">
+            <div class="flex flex-wrap gap-2">
+              <c:forEach var="tag" items="${selectedTags}">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200">
+                  <i class="fa-solid fa-check text-[10px]"></i> <c:out value="${tag}" />
+                </span>
+              </c:forEach>
+            </div>
+          </c:if>
+
+          <div class="rounded-2xl bg-slate-50 border border-slate-200/80 px-4 py-3 text-sm text-slate-800">
+            <c:out value="${not empty freeComment ? freeComment : '(Không có nhận xét văn bản thêm)'}" />
+          </div>
+        </div>
+      </c:when>
+      <c:when test="${booking.bookingStatus == 'COMPLETED'}">
+        <form action="${pageContext.request.contextPath}/customer/review" method="POST"
+              class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-6">
       <input type="hidden" name="bookingId" value="${booking.bookingId}" />
-      <input type="hidden" name="rating" id="ratingInput" value="${curRating}" />
+      <input type="hidden" name="rating" id="ratingInput" value="5" />
 
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
-          <h2 class="text-lg font-extrabold text-slate-900">
-            ${not empty existingReview ? 'Chỉnh sửa Đánh giá Caregiver' : 'Bạn thấy ca chăm sóc thế nào?'}
-          </h2>
+          <h2 class="text-lg font-extrabold text-slate-900">Bạn thấy ca chăm sóc thế nào?</h2>
           <p class="text-xs text-slate-500 mt-0.5">Chọn số sao và các tiêu chí nổi bật bên dưới để đánh giá điều dưỡng.</p>
         </div>
-        <c:if test="${not empty existingReview}">
-          <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
-            Đã đánh giá ${existingReview.rating} <i class="fa-solid fa-star text-amber-500"></i>
-          </span>
-        </c:if>
       </div>
 
       <!-- 1. Chọn sao trực quan -->
@@ -209,11 +175,24 @@
       <div class="flex justify-end">
         <button type="submit"
                 class="px-7 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition inline-flex items-center gap-2">
-          <i class="fa-solid ${not empty existingReview ? 'fa-pen-to-square' : 'fa-paper-plane'}"></i>
-          <span>${not empty existingReview ? 'Cập nhật đánh giá' : 'Gửi đánh giá'}</span>
+          <i class="fa-solid fa-paper-plane"></i>
+          <span>Gửi đánh giá</span>
         </button>
       </div>
     </form>
+      </c:when>
+      <c:otherwise>
+        <div class="rounded-3xl bg-amber-50/80 border border-amber-200 p-5 shadow-sm text-sm text-amber-900 flex items-start gap-3">
+          <i class="fa-solid fa-circle-info text-amber-600 mt-0.5"></i>
+          <div>
+            <div class="font-bold">Đánh giá dịch vụ sẽ mở sau khi điều dưỡng hoàn tất Check-out</div>
+            <p class="text-xs text-amber-800 mt-1">
+              Bạn đã có thể xem đầy đủ Báo cáo tình trạng sau ca ở phía trên ngay bây giờ (không cần chờ thanh toán). Sau khi hoàn tất thanh toán và điều dưỡng Check-out ca, bạn có thể quay lại trang này để gửi đánh giá.
+            </p>
+          </div>
+        </div>
+      </c:otherwise>
+    </c:choose>
   </main>
 
   <script>
@@ -246,7 +225,9 @@
       }
     }
 
-    setRating(${curRating});
+    if (document.getElementById('ratingInput')) {
+      setRating(${not empty existingReview ? existingReview.rating : 5});
+    }
   </script>
 
   <%@ include file="/WEB-INF/jspf/footer.jspf" %>

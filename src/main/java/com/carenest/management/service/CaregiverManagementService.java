@@ -5,15 +5,25 @@ import com.carenest.management.dao.CaregiverManagementDAO;
 import com.carenest.management.dao.ServiceDAO;
 import java.sql.SQLException;
 import java.util.List;
-import java.util.Map;
 
-/**
- * Service layer for Manager Caregiver Accounts (/manager/accounts).
- */
+/** Caregiver directory and account status changes shared by Manager and Admin. */
 public class CaregiverManagementService {
 
     private final CaregiverManagementDAO caregiverDAO = new CaregiverManagementDAO();
     private final ServiceDAO serviceDAO = new ServiceDAO();
+
+    public enum StatusActor { MANAGER, ADMIN }
+
+    public void changeStatus(int caregiverId, String status, StatusActor actor) throws SQLException {
+        if (caregiverId <= 0 || !AccountValidation.isValidEmployeeStatus(status)) {
+            throw new IllegalArgumentException("Mã hoặc trạng thái tài khoản Caregiver không hợp lệ.");
+        }
+        String releaseReason = switch (actor) {
+            case MANAGER -> "Tài khoản điều dưỡng đã bị Quản lý khóa";
+            case ADMIN -> "Tài khoản điều dưỡng đã bị Quản trị viên khóa";
+        };
+        caregiverDAO.changeStatus(caregiverId, status, releaseReason);
+    }
 
     public Integer parseServiceId(String serviceIdRaw) {
         if (serviceIdRaw == null || serviceIdRaw.isBlank()) {
@@ -26,9 +36,9 @@ public class CaregiverManagementService {
         }
     }
 
-    public List<Map<String, Object>> searchCaregivers(String q, String status, String contractType, Integer serviceId)
+    public CaregiverManagementDAO.CaregiverPage searchCaregivers(String q, String status, String contractType, Integer serviceId, int page)
             throws SQLException {
-        return caregiverDAO.searchCaregivers(q, status, contractType, serviceId);
+        return caregiverDAO.searchCaregivers(q, status, contractType, serviceId, page);
     }
 
     public List<Service> getAllActiveServices() throws SQLException {

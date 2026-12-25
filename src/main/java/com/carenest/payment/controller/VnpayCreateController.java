@@ -1,9 +1,12 @@
 package com.carenest.payment.controller;
 
+import java.time.LocalDateTime;
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.entity.Booking;
 import com.carenest.common.entity.Payment;
+import com.carenest.common.util.AuthUtil;
+import com.carenest.device.service.DeviceOrderService;
 import com.carenest.payment.dao.PaymentDAO;
 import com.carenest.payment.service.VnpayConfig;
 import jakarta.servlet.ServletException;
@@ -12,104 +15,107 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
 import java.sql.SQLException;
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
-import java.util.TimeZone;
+import java.util.UUID;
 
-/**
- * Builds the VNPAY Sandbox payment URL, records a PENDING payment, and redirects the customer.
- */
-@WebServlet(name = "VnpayCreateController", urlPatterns = {"/payment/vnpay/create"})
+@WebServlet(name = "VnpayCreateController", urlPatterns = {"/payment/vnpay/create", "/payment/vnpay/device/create"})
 public class VnpayCreateController extends HttpServlet {
+    private final BookingDAO bookings = new BookingDAO();
+    private final PaymentDAO payments = new PaymentDAO();
+    private final DeviceOrderService devices = new DeviceOrderService();
 
-    private final BookingDAO bookingDAO = new BookingDAO();
-    private final PaymentDAO paymentDAO = new PaymentDAO();
+    private record Checkout(String reference, BigDecimal total, String info, LocalDateTime deadline) {}
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        UserSessionDTO user = request.getSession(false) != null
-                ? (UserSessionDTO) request.getSession(false).getAttribute("currentUser") : null;
-        if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login");
+        UserSessionDTO user = AuthUtil.requireRole(request, response, "FAMILY", "ELDERLY", "CAREGIVER");
+        if (user == null) return;
+
+        // Keep existing bookingId links and deviceOrderId links working alongside type + id.
+        boolean legacyDevice = request.getServletPath().equals("/payment/vnpay/device/create");
+        String type = request.getParameter("type");
+        if (type == null && legacyDevice) type = "DEVICE";
+        if (type == null && request.getParameter("bookingId") != null) type = "BOOKING";
+        boolean device = "DEVICE".equals(type);
+        if ((!device && !"BOOKING".equals(type)) || (legacyDevice && !device)
+                || request.getParameter(device ? "bookingId" : "deviceOrderId") != null
+                || request.getParameterMap().values().stream().anyMatch(values -> values.length != 1)) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+            return;
+        }
+        if (device && !devices.isCustomer(user)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
         try {
-            int bookingId = Integer.parseInt(request.getParameter("bookingId"));
-            Booking booking = bookingDAO.getBookingById(bookingId);
-            if (booking == null) {
-                response.sendError(HttpServletResponse.SC_NOT_FOUND, "Booking not found");
-                return;
-            }
+            String legacyId = request.getParameter(device ? "deviceOrderId" : "bookingId");
+            String id = request.getParameter("id");
+            if (id != null && legacyId != null) throw new NumberFormatException();
+            int orderId = Integer.parseInt(id != null ? id : legacyId);
+            if (orderId <= 0) throw new NumberFormatException();
+            Checkout checkout = device ? deviceCheckout(user, orderId, request, response)
+                    : bookingCheckout(user, orderId, response);
+            if (checkout == null) return;
 
-            String txnRef = booking.getBookingCode() + "-" + System.currentTimeMillis();
-            Payment payment = new Payment();
-            payment.setBookingId(bookingId);
-            payment.setPayerUserId(user.getUserId());
-            payment.setGatewayTxnRef(txnRef);
-            payment.setAmount(booking.getTotalAmount());
-            payment.setChannel("VNPAY");
-            payment.setStatus("PENDING");
-            paymentDAO.createPayment(payment);
-
-            long amountVnd = booking.getTotalAmount().longValue() * 100L;
-            String returnUrl = request.getScheme() + "://" + request.getServerName()
-                    + ":" + request.getServerPort() + request.getContextPath() + VnpayConfig.VNP_RETURN_PATH;
-
-            Calendar cld = Calendar.getInstance(TimeZone.getTimeZone("Etc/GMT+7"));
-            SimpleDateFormat formatter = new SimpleDateFormat("yyyyMMddHHmmss");
-            String createDate = formatter.format(cld.getTime());
-            cld.add(Calendar.MINUTE, 15);
-            String expireDate = formatter.format(cld.getTime());
-
-            Map<String, String> vnpParams = new HashMap<>();
-            vnpParams.put("vnp_Version", VnpayConfig.VNP_VERSION);
-            vnpParams.put("vnp_Command", VnpayConfig.VNP_COMMAND);
-            vnpParams.put("vnp_TmnCode", VnpayConfig.VNP_TMN_CODE);
-            vnpParams.put("vnp_Amount", String.valueOf(amountVnd));
-            vnpParams.put("vnp_CurrCode", "VND");
-            vnpParams.put("vnp_TxnRef", txnRef);
-            vnpParams.put("vnp_OrderInfo", "Thanh toan CareNest " + booking.getBookingCode());
-            vnpParams.put("vnp_OrderType", VnpayConfig.VNP_ORDER_TYPE);
-            vnpParams.put("vnp_Locale", "vn");
-            vnpParams.put("vnp_ReturnUrl", returnUrl);
-            vnpParams.put("vnp_IpAddr", request.getRemoteAddr());
-            vnpParams.put("vnp_CreateDate", createDate);
-            vnpParams.put("vnp_ExpireDate", expireDate);
-
-            List<String> fieldNames = new ArrayList<>(vnpParams.keySet());
-            Collections.sort(fieldNames);
-            StringBuilder hashData = new StringBuilder();
-            StringBuilder query = new StringBuilder();
-            Iterator<String> itr = fieldNames.iterator();
-            while (itr.hasNext()) {
-                String fieldName = itr.next();
-                String fieldValue = vnpParams.get(fieldName);
-                if (fieldValue != null && !fieldValue.isEmpty()) {
-                    String encodedValue = URLEncoder.encode(fieldValue, StandardCharsets.US_ASCII);
-                    hashData.append(fieldName).append('=').append(encodedValue);
-                    query.append(URLEncoder.encode(fieldName, StandardCharsets.US_ASCII))
-                         .append('=').append(encodedValue);
-                    if (itr.hasNext()) {
-                        query.append('&');
-                        hashData.append('&');
-                    }
-                }
-            }
-            String vnpSecureHash = VnpayConfig.hmacSHA512(VnpayConfig.VNP_HASH_SECRET, hashData.toString());
-            String paymentUrl = VnpayConfig.VNP_PAY_URL + "?" + query + "&vnp_SecureHash=" + vnpSecureHash;
-            response.sendRedirect(paymentUrl);
-        } catch (SQLException | NumberFormatException e) {
-            throw new ServletException("Failed to initiate VNPAY payment", e);
+            String returnUrl = request.getScheme() + "://" + request.getServerName() + ":" + request.getServerPort()
+                    + request.getContextPath() + VnpayConfig.VNP_RETURN_PATH;
+            response.sendRedirect(VnpayConfig.paymentUrl(checkout.reference(), checkout.total(), checkout.info(),
+                    returnUrl, request.getRemoteAddr(), checkout.deadline()));
+        } catch (NumberFormatException ex) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+        } catch (SQLException ex) {
+            throw new ServletException("Failed to initiate VNPAY payment", ex);
         }
+    }
+
+    private Checkout deviceCheckout(UserSessionDTO user, int id, HttpServletRequest request, HttpServletResponse response)
+            throws SQLException, IOException {
+        Map<String, Object> order = devices.getCustomerOrder(user, id);
+        if (order == null) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return null;
+        }
+        if (!devices.canPayOnline(order)) {
+            response.sendRedirect(request.getContextPath() + "/customer/devices?tab=orders");
+            return null;
+        }
+        String code = (String) order.get("order_code");
+        BigDecimal total = (BigDecimal) order.get("total_amount");
+        return new Checkout(VnpayConfig.deviceReference(id, code, total), total, "Thanh toan thiet bi " + code, (LocalDateTime) order.get("payment_deadline_at"));
+    }
+
+    private Checkout bookingCheckout(UserSessionDTO user, int id, HttpServletResponse response)
+            throws SQLException, IOException {
+        Booking booking = bookings.getBookingById(id);
+        boolean caregiver = "CAREGIVER".equals(user.getRole());
+        boolean authorized = booking != null && (caregiver
+                ? Integer.valueOf(user.getUserId()).equals(booking.getCaregiverId())
+                : booking.isCreatorOrPayer(user.getUserId()));
+        if (!authorized) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return null;
+        }
+        boolean payNow = !caregiver && "PENDING_PAYMENT".equals(booking.getBookingStatus());
+        if (!"UNPAID".equals(booking.getPaymentStatus()) || (!payNow && !booking.isPayLaterStage())) {
+            response.sendError(HttpServletResponse.SC_CONFLICT);
+            return null;
+        }
+
+        String reference = booking.getBookingCode() + "-" + UUID.randomUUID().toString().replace("-", "");
+        Payment payment = new Payment();
+        payment.setBookingId(id);
+        payment.setPayerUserId(user.getUserId());
+        payment.setGatewayTxnRef(reference);
+        payment.setAmount(booking.getTotalAmount());
+        payment.setChannel("VNPAY");
+        payment.setStatus("PENDING");
+        if (payments.createPayment(payment, booking.getBookingStatus()) < 1) {
+            response.sendError(409, "Đơn đã hết hạn, thay đổi hoặc có giao dịch đang chờ xử lý.");
+            return null;
+        }
+        return new Checkout(reference, booking.getTotalAmount(), "Thanh toan CareNest " + booking.getBookingCode(), payment.getExpiresAt());
     }
 }

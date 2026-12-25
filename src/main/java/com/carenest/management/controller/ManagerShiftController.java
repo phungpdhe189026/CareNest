@@ -20,6 +20,10 @@ public class ManagerShiftController extends HttpServlet {
 
     private final ManagerLiveShiftService liveShiftService = new ManagerLiveShiftService();
 
+    /**
+     * Xử lý GET /manager/shifts: nhận bộ lọc & trang, gọi ManagerLiveShiftService lấy KPI + danh sách ca phân trang
+     * (kèm badge trễ/treo ca), gắn vào request attribute và forward sang shifts.jsp.
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -30,7 +34,8 @@ public class ManagerShiftController extends HttpServlet {
                     request.getParameter("serviceType"),
                     request.getParameter("availability"),
                     request.getParameter("date"),
-                    request.getParameter("sort"));
+                    request.getParameter("sort"),
+                    request.getParameter("page"));
             model.forEach(request::setAttribute);
         } catch (SQLException e) {
             throw new ServletException("Failed to load live shift monitoring data", e);
@@ -38,6 +43,10 @@ public class ManagerShiftController extends HttpServlet {
         request.getRequestDispatcher("/WEB-INF/views/manager/shifts.jsp").forward(request, response);
     }
 
+    /**
+     * Xử lý POST /manager/shifts: đảo trạng thái sẵn sàng nhận ca (toggle_available) của điều dưỡng
+     * rồi redirect về /manager/shifts (PRG pattern) và giữ nguyên các tham số lọc đang chọn.
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -47,7 +56,10 @@ public class ManagerShiftController extends HttpServlet {
                 int caregiverId = Integer.parseInt(request.getParameter("caregiverId"));
                 liveShiftService.toggleCaregiverAvailability(caregiverId);
             }
-        } catch (SQLException | NumberFormatException e) {
+        } catch (NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/manager/shifts?error=invalid_input");
+            return;
+        } catch (SQLException e) {
             throw new ServletException("Failed to process manager live shift action: " + action, e);
         }
 
@@ -61,6 +73,9 @@ public class ManagerShiftController extends HttpServlet {
         response.sendRedirect(redirect.toString());
     }
 
+    /**
+     * Nối thêm tham số query đã URL-encode vào URL redirect nếu giá trị không rỗng.
+     */
     private void appendQueryParam(StringBuilder sb, String name, String val) {
         if (val != null && !val.isBlank()) {
             sb.append('&').append(name).append('=')

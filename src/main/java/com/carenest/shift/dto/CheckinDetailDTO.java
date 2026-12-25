@@ -1,5 +1,6 @@
 package com.carenest.shift.dto;
 
+import com.carenest.common.entity.Caregiver;
 import java.sql.Timestamp;
 
 /**
@@ -26,11 +27,17 @@ public class CheckinDetailDTO {
     private Timestamp checkinTime;
     private Double checkinLat;
     private Double checkinLng;
+    private String earlyCheckinReason;
+    private String contractType;
 
     private int evvRadiusMeters;
     private int leadWindowMinutes;
     private boolean busyWithOtherShift;
     private boolean tooEarlyToCheckin;
+    private long earlyMinutes;
+    private boolean crossDayEarlyCheckin;
+    private boolean earlyScheduleConflict;
+    private int bufferBetweenShiftsMinutes;
 
     public int getBookingId() {
         return bookingId;
@@ -184,6 +191,14 @@ public class CheckinDetailDTO {
         this.checkinLng = checkinLng;
     }
 
+    public String getEarlyCheckinReason() {
+        return earlyCheckinReason;
+    }
+
+    public void setEarlyCheckinReason(String earlyCheckinReason) {
+        this.earlyCheckinReason = earlyCheckinReason;
+    }
+
     public int getEvvRadiusMeters() {
         return evvRadiusMeters;
     }
@@ -212,12 +227,52 @@ public class CheckinDetailDTO {
         return tooEarlyToCheckin;
     }
 
+    public boolean isEarlyCheckin() {
+        return tooEarlyToCheckin;
+    }
+
     public void setTooEarlyToCheckin(boolean tooEarlyToCheckin) {
         this.tooEarlyToCheckin = tooEarlyToCheckin;
     }
 
+    public long getEarlyMinutes() {
+        return earlyMinutes;
+    }
+
+    public void setEarlyMinutes(long earlyMinutes) {
+        this.earlyMinutes = earlyMinutes;
+    }
+
+    public boolean isCrossDayEarlyCheckin() {
+        return crossDayEarlyCheckin;
+    }
+
+    public void setCrossDayEarlyCheckin(boolean crossDayEarlyCheckin) {
+        this.crossDayEarlyCheckin = crossDayEarlyCheckin;
+    }
+
+    public boolean isEarlyScheduleConflict() {
+        return earlyScheduleConflict;
+    }
+
+    public void setEarlyScheduleConflict(boolean earlyScheduleConflict) {
+        this.earlyScheduleConflict = earlyScheduleConflict;
+    }
+
+    public int getBufferBetweenShiftsMinutes() {
+        return bufferBetweenShiftsMinutes;
+    }
+
+    public void setBufferBetweenShiftsMinutes(int bufferBetweenShiftsMinutes) {
+        this.bufferBetweenShiftsMinutes = bufferBetweenShiftsMinutes;
+    }
+
     public boolean isPendingOverride() {
         return "CHECKIN_PENDING_OVERRIDE".equals(bookingStatus);
+    }
+
+    public boolean isActivePreCheckinStatus() {
+        return "CONFIRMED".equals(bookingStatus) || "CHECKIN_PENDING_OVERRIDE".equals(bookingStatus);
     }
 
     public boolean isCheckedInAlready() {
@@ -228,9 +283,36 @@ public class CheckinDetailDTO {
                 || "COMPLETED".equals(bookingStatus);
     }
 
-    public boolean isCheckinWindowReady() {
-        return ("CONFIRMED".equals(bookingStatus) || "CHECKIN_PENDING_OVERRIDE".equals(bookingStatus))
+    public boolean isGpsCheckinReady() {
+        return isActivePreCheckinStatus()
                 && !busyWithOtherShift
-                && !tooEarlyToCheckin;
+                && !earlyScheduleConflict;
+    }
+
+    public boolean isCustomerVerifiedCheckinReady() {
+        return isGpsCheckinReady();
+    }
+
+    public boolean isCheckinWindowReady() {
+        return isGpsCheckinReady();
+    }
+
+    public String getContractType() {
+        return contractType;
+    }
+
+    public void setContractType(String contractType) {
+        this.contractType = contractType;
+    }
+
+    public boolean isLaborContract() {
+        return Caregiver.isLaborContract(contractType);
+    }
+
+    public boolean isCanViewHealthProfile() {
+        return isLaborContract() && ("CONFIRMED".equals(bookingStatus)
+                || "PENDING_PAYMENT".equals(bookingStatus)
+                || "CHECKIN_PENDING_OVERRIDE".equals(bookingStatus)
+                || "IN_PROGRESS".equals(bookingStatus));
     }
 }

@@ -19,6 +19,10 @@ public class ReviewController extends HttpServlet {
 
     private final ReviewService reviewService = new ReviewService();
 
+    /**
+     * Xử lý GET /customer/review: kiểm tra đăng nhập và quyền sở hữu booking, tải báo cáo sau ca
+     * cùng đánh giá hiện có (nếu đã gửi thì hiển thị chỉ đọc) và forward sang customer/review.jsp.
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -45,16 +49,21 @@ public class ReviewController extends HttpServlet {
             }
 
             request.setAttribute("booking", model.get("booking"));
-            request.setAttribute("report", model.get("report"));
             request.setAttribute("existingReview", model.get("existingReview"));
             request.setAttribute("selectedTags", model.get("selectedTags"));
             request.setAttribute("freeComment", model.get("freeComment"));
             request.getRequestDispatcher("/WEB-INF/views/customer/review.jsp").forward(request, response);
-        } catch (SQLException | NumberFormatException e) {
+        } catch (NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/customer/appointments?error=invalid_booking");
+        } catch (SQLException e) {
             throw new ServletException("Failed to load report & review page", e);
         }
     }
 
+    /**
+     * Xử lý POST /customer/review: nhận số sao, các tiêu chí chọn và nhận xét, gọi ReviewService lưu đánh giá 1 lần duy nhất
+     * (chặn gửi lại nếu ALREADY_REVIEWED) rồi redirect về trang review theo mẫu PRG.
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -77,15 +86,17 @@ public class ReviewController extends HttpServlet {
                 request.getRequestDispatcher("/WEB-INF/views/common/403.jsp").forward(request, response);
                 return;
             }
-            if ("CREATED".equals(outcome) || "UPDATED".equals(outcome)) {
+            if ("CREATED".equals(outcome)) {
                 response.sendRedirect(request.getContextPath() + "/customer/review?bookingId="
-                        + bookingId + "&saved=" + outcome.toLowerCase());
+                        + bookingId + "&saved=created");
                 return;
             }
             response.sendRedirect(request.getContextPath() + "/customer/review?bookingId="
                     + bookingId + "&error=" + outcome.toLowerCase());
-        } catch (SQLException | NumberFormatException e) {
-            throw new ServletException("Failed to submit or update review", e);
+        } catch (NumberFormatException e) {
+            response.sendRedirect(request.getContextPath() + "/customer/appointments?error=invalid_booking");
+        } catch (SQLException e) {
+            throw new ServletException("Failed to submit review", e);
         }
     }
 }

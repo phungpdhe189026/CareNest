@@ -2,7 +2,6 @@ package com.carenest.shift.service;
 
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.entity.Booking;
-import com.carenest.common.entity.PostShiftReport;
 import com.carenest.common.entity.Review;
 import com.carenest.shift.dao.ShiftDAO;
 import java.sql.SQLException;
@@ -14,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Service layer for customer Post-Shift Report viewing and Caregiver Review creation/editing.
+ * Service layer for customer Caregiver Review creation/editing.
  */
 public class ReviewService {
 
@@ -24,6 +23,11 @@ public class ReviewService {
     private final ShiftDAO shiftDAO = new ShiftDAO();
     private final BookingDAO bookingDAO = new BookingDAO();
 
+    /**
+     * Tải dữ liệu cho trang Báo cáo sau ca & Đánh giá (/customer/review):
+     * kiểm tra tồn tại booking, kiểm tra quyền sở hữu của khách hàng, tải review hiện có (nếu đã gửi)
+     * và tách riêng các thẻ tiêu chí (criteria tags) với phần nhận xét tự do.
+     */
     public Map<String, Object> loadReviewPage(int bookingId, int userId) throws SQLException {
         Map<String, Object> result = new HashMap<>();
         Booking booking = bookingDAO.getBookingById(bookingId);
@@ -36,7 +40,6 @@ public class ReviewService {
             return result;
         }
 
-        PostShiftReport report = shiftDAO.getReportByBookingId(bookingId);
         Review existingReview = shiftDAO.getReviewByBookingId(bookingId);
 
         Set<String> selectedTags = Collections.emptySet();
@@ -65,7 +68,6 @@ public class ReviewService {
 
         result.put("status", "OK");
         result.put("booking", booking);
-        result.put("report", report);
         result.put("existingReview", existingReview);
         result.put("selectedTags", selectedTags);
         result.put("freeComment", freeComment);
@@ -73,7 +75,8 @@ public class ReviewService {
     }
 
     /**
-     * Creates a new review or updates an existing review for a completed booking owned by {@code userId}.
+     * Lưu đánh giá 1 lần duy nhất cho ca đã hoàn thành (COMPLETED) thuộc quyền sở hữu của khách hàng.
+     * Chặn gửi lại nếu ca đã được đánh giá trước đó (trả về ALREADY_REVIEWED), đồng thời cập nhật điểm TB Caregiver.
      */
     public String saveOrUpdateReview(int bookingId, int userId, int rating, String[] criteriaTags, String rawComment)
             throws SQLException {
@@ -93,10 +96,7 @@ public class ReviewService {
 
         Review existing = shiftDAO.getReviewByBookingId(bookingId);
         if (existing != null) {
-            existing.setRating(safeRating);
-            existing.setComment(formattedComment);
-            boolean ok = shiftDAO.updateReview(existing);
-            return ok ? "UPDATED" : "ERROR";
+            return "ALREADY_REVIEWED";
         }
 
         Review review = new Review();
@@ -109,6 +109,10 @@ public class ReviewService {
         return ok ? "CREATED" : "ERROR";
     }
 
+    /**
+     * Ghép danh sách tiêu chí đánh giá (dạng "[Tiêu chí: A; B]") với nhận xét tự do
+     * và cắt tối đa 500 ký tự theo giới hạn cột comment trong DB.
+     */
     private String buildCommentWithCriteria(String[] criteriaTags, String rawComment) {
         StringBuilder sb = new StringBuilder();
         if (criteriaTags != null && criteriaTags.length > 0) {

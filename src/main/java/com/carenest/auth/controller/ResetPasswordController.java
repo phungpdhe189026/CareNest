@@ -1,8 +1,8 @@
 package com.carenest.auth.controller;
 
-import com.carenest.auth.dao.AuthDAO;
-import com.carenest.common.entity.User;
-import com.carenest.common.util.PasswordUtil;
+import com.carenest.auth.service.AuthService;
+import com.carenest.auth.service.AuthService.ResetPasswordOutcome;
+import com.carenest.auth.service.AuthService.ResetPasswordResult;
 import com.carenest.common.util.RememberMeUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -19,7 +19,7 @@ import java.sql.SQLException;
 @WebServlet(name = "ResetPasswordController", urlPatterns = {"/reset-password"})
 public class ResetPasswordController extends HttpServlet {
 
-    private final AuthDAO authDAO = new AuthDAO();
+    private final AuthService authService = new AuthService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -48,27 +48,19 @@ public class ResetPasswordController extends HttpServlet {
         String confirmPassword = request.getParameter("confirmPassword");
 
         try {
-            User user = authDAO.findById(verifiedUserId);
-            if (user == null || user.isBlocked() || !"ACTIVE".equals(user.getStatus())) {
+            ResetPasswordResult result = authService.resetPassword(verifiedUserId, newPassword, confirmPassword);
+            if (result.outcome() == ResetPasswordOutcome.BLOCKED_OR_INACTIVE) {
                 session.invalidate();
                 RememberMeUtil.clearCookie(request, response);
                 response.sendRedirect(request.getContextPath() + "/login?error=blocked");
                 return;
             }
-
-            String pwdError = PasswordUtil.validatePasswordForRole(newPassword, user.getRole(), user.getPhone());
-            if (pwdError != null) {
-                request.setAttribute("errorMessage", pwdError);
-                AuthSessionHelper.forwardAuth(request, response, "reset");
-                return;
-            }
-            if (!newPassword.equals(confirmPassword)) {
-                request.setAttribute("errorMessage", "Mật khẩu xác nhận không khớp.");
+            if (result.outcome() == ResetPasswordOutcome.VALIDATION_ERROR) {
+                request.setAttribute("errorMessage", result.message());
                 AuthSessionHelper.forwardAuth(request, response, "reset");
                 return;
             }
 
-            authDAO.updatePasswordAndClearOtp(verifiedUserId, PasswordUtil.hashPassword(newPassword));
             clearResetSession(session);
             RememberMeUtil.clearCookie(request, response);
             response.sendRedirect(request.getContextPath() + "/login?msg=reset_success");

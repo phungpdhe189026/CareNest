@@ -1,7 +1,7 @@
 -- ============================================================================
 -- CareNest - Smart Elderly Home Care Platform (Be-style On-Demand & Scheduled)
 -- MySQL 8.0 / 8.4 LTS Schema (UTF-8 / InnoDB)
--- Total Tables: 23
+-- Total Tables: 28
 -- Chạy toàn bộ file sẽ xóa dữ liệu cũ. Để nâng cấp kho thiết bị, xem phần cuối file.
 -- ============================================================================
 
@@ -13,6 +13,8 @@ USE carenest;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS LoyaltyTransactions;
+DROP TABLE IF EXISTS DeviceOrderItems;
 DROP TABLE IF EXISTS DeviceOrders;
 DROP TABLE IF EXISTS Devices;
 DROP TABLE IF EXISTS Notifications;
@@ -39,6 +41,7 @@ DROP TABLE IF EXISTS CareRecipients;
 DROP TABLE IF EXISTS SystemRules;
 DROP TABLE IF EXISTS Users;
 DROP TABLE IF EXISTS CaregiverCertificates;
+DROP TABLE IF EXISTS CaregiverViolations;
 
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -63,7 +66,7 @@ CREATE TABLE Users (
     created_at         DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT chk_users_role
-        CHECK (role IN ('ELDERLY', 'FAMILY', 'CAREGIVER', 'STAFF', 'MANAGER')),
+        CHECK (role IN ('ELDERLY', 'FAMILY', 'CAREGIVER', 'STAFF', 'MANAGER', 'ADMIN')),
     CONSTRAINT chk_users_status
         CHECK (status IN ('ACTIVE', 'INACTIVE', 'BLOCKED')),
     CONSTRAINT chk_users_late_cancel_nonneg
@@ -90,6 +93,10 @@ CREATE TABLE CareRecipients (
     allergies                  VARCHAR(255)   NULL,
     health_notes               TEXT           NULL,
     medical_examination_json   LONGTEXT       NULL,
+    profile_photo              LONGBLOB       NULL,
+    profile_photo_content_type VARCHAR(50)    NULL,
+    health_pdf                 LONGBLOB       NULL,
+    health_pdf_file_name       VARCHAR(255)   NULL,
     address                    VARCHAR(255)   NOT NULL,
     lat                        DECIMAL(10,7)  NOT NULL,
     lng                        DECIMAL(10,7)  NOT NULL,
@@ -99,6 +106,10 @@ CREATE TABLE CareRecipients (
     smartwatch_device_code     VARCHAR(50)    NULL UNIQUE,
     safety_monitoring_enabled  TINYINT(1)     NOT NULL DEFAULT 0,
     active_mode                TINYINT(1)     NOT NULL DEFAULT 0,
+    vital_profile              VARCHAR(30)    NOT NULL DEFAULT 'DEFAULT',
+    custom_min_hr              INT            NULL,
+    custom_max_hr              INT            NULL,
+    custom_min_spo2            INT            NULL,
     quiet_hours_start          TIME           NULL,
     quiet_hours_end            TIME           NULL,
     last_safety_confirmed_at   DATETIME       NULL,
@@ -113,7 +124,9 @@ CREATE TABLE CareRecipients (
     CONSTRAINT chk_recipient_link_status
         CHECK (link_status IN ('NONE', 'PENDING', 'APPROVED', 'REJECTED')),
     CONSTRAINT chk_recipient_gender
-        CHECK (gender IN ('MALE', 'FEMALE', 'OTHER') OR gender IS NULL)
+        CHECK (gender IN ('MALE', 'FEMALE', 'OTHER') OR gender IS NULL),
+    CONSTRAINT chk_recipient_vital_profile
+        CHECK (vital_profile IN ('DEFAULT', 'BRADYCARDIA', 'COPD', 'CUSTOM'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE FamilyLinkInvitations (
@@ -248,6 +261,8 @@ CREATE TABLE Caregivers (
     location_updated_at  DATETIME       NULL,
     rating_avg           DECIMAL(3,2)   NOT NULL DEFAULT 5.00,
     total_reviews        INT            NOT NULL DEFAULT 0,
+    violation_count      INT            NOT NULL DEFAULT 0,
+    suspended_until      DATETIME       NULL,
 
     CONSTRAINT fk_caregiver_user
         FOREIGN KEY (caregiver_id) REFERENCES Users(user_id)
@@ -262,6 +277,8 @@ CREATE TABLE Caregivers (
         CHECK (rating_avg >= 0.00 AND rating_avg <= 5.00),
     CONSTRAINT chk_caregiver_reviews
         CHECK (total_reviews >= 0),
+    CONSTRAINT chk_caregiver_violation_count
+        CHECK (violation_count >= 0),
     CONSTRAINT chk_caregiver_contract_type
         CHECK (contract_type IN ('LABOR_CONTRACT', 'COLLABORATOR_CONTRACT'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -272,7 +289,7 @@ CREATE TABLE Services (
     service_type         VARCHAR(30)    NOT NULL,
     description          VARCHAR(500)   NULL,
     base_price           DECIMAL(12,2)  NOT NULL,
-    duration_hours       INT            NOT NULL,
+    duration_hours       DECIMAL(5,2)   NOT NULL,
     target_conditions    VARCHAR(255)   NULL,
     late_cancel_fee_pct  INT            NOT NULL DEFAULT 20,
     is_active            TINYINT(1)     NOT NULL DEFAULT 1,
@@ -362,6 +379,7 @@ CREATE TABLE Bookings (
     checkin_time          DATETIME       NULL,
     checkin_lat           DECIMAL(10,7)  NULL,
     checkin_lng           DECIMAL(10,7)  NULL,
+    early_checkin_reason  VARCHAR(255)   NULL,
     checkout_time         DATETIME       NULL,
     checkout_lat          DECIMAL(10,7)  NULL,
     checkout_lng          DECIMAL(10,7)  NULL,
@@ -604,6 +622,41 @@ CREATE TABLE SupportTickets (
         CHECK (status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE CaregiverViolations (
+    violation_id       INT           AUTO_INCREMENT PRIMARY KEY,
+    caregiver_id       INT           NOT NULL,
+    booking_id         INT           NULL,
+    ticket_id          INT           NULL,
+    violation_type     VARCHAR(30)   NOT NULL,
+    action_taken       VARCHAR(30)   NOT NULL,
+    suspend_until      DATETIME      NULL,
+    reason             VARCHAR(500)  NOT NULL,
+    handled_by_user_id INT           NULL,
+    status             VARCHAR(20)   NOT NULL DEFAULT 'ACTIVE',
+    created_at         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_cg_violation_caregiver
+        FOREIGN KEY (caregiver_id) REFERENCES Caregivers(caregiver_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_cg_violation_booking
+        FOREIGN KEY (booking_id) REFERENCES Bookings(booking_id)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_cg_violation_ticket
+        FOREIGN KEY (ticket_id) REFERENCES SupportTickets(ticket_id)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_cg_violation_handler
+        FOREIGN KEY (handled_by_user_id) REFERENCES Users(user_id)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_cg_violation_type
+        CHECK (violation_type IN ('NO_SHOW', 'FAKE_EVV', 'LATE_CANCEL', 'CUSTOMER_COMPLAINT')),
+    CONSTRAINT chk_cg_violation_action
+        CHECK (action_taken IN ('WARNING', 'TEMP_SUSPEND', 'PERMANENT_BLOCK')),
+    CONSTRAINT chk_cg_violation_status
+        CHECK (status IN ('ACTIVE', 'REVOKED')),
+    INDEX idx_cg_violation_caregiver_status (caregiver_id, status, created_at),
+    INDEX idx_cg_violation_ticket (ticket_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE Notifications (
     notification_id  INT           AUTO_INCREMENT PRIMARY KEY,
     user_id          INT           NOT NULL,
@@ -662,6 +715,7 @@ CREATE TABLE DeviceOrders (
     staff_id         INT            NULL,
     device_name      VARCHAR(100)   NOT NULL,
     model            VARCHAR(100)   NOT NULL,
+    quantity         INT            NOT NULL DEFAULT 1,
     total_amount     DECIMAL(12,2)  NOT NULL,
     receiver_name    VARCHAR(100)   NOT NULL,
     receiver_phone   VARCHAR(20)    NOT NULL,
@@ -670,6 +724,7 @@ CREATE TABLE DeviceOrders (
     payment_method   VARCHAR(20)    NOT NULL DEFAULT 'COD',
     payment_status   VARCHAR(25)    NOT NULL DEFAULT 'UNPAID',
     paid_at          DATETIME       NULL,
+    transfer_reported_at DATETIME   NULL,
     note             TEXT           NULL,
     created_at       DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at       DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -696,6 +751,10 @@ CREATE TABLE DeviceOrders (
            AND CHAR_LENGTH(TRIM(receiver_phone)) > 0 AND CHAR_LENGTH(TRIM(delivery_address)) > 0),
     CONSTRAINT chk_device_orders_amount
         CHECK (total_amount > 0),
+    CONSTRAINT chk_device_quantity
+        CHECK (quantity > 0),
+    CONSTRAINT chk_device_transfer_report
+        CHECK (transfer_reported_at IS NULL OR payment_method = 'BANK_TRANSFER'),
     CONSTRAINT chk_device_orders_status
         CHECK (order_status IN ('PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED', 'CANCELLED', 'REJECTED')),
     CONSTRAINT chk_device_orders_assignment
@@ -722,6 +781,17 @@ CREATE TABLE DeviceOrders (
     INDEX idx_device_orders_staff (staff_id, order_status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Keep device_id on the order as the first confirmed unit for legacy constraints.
+-- Items record every reserved or confirmed device belonging to an order.
+CREATE TABLE DeviceOrderItems (
+    device_order_id INT NOT NULL,
+    device_id INT NOT NULL,
+    PRIMARY KEY (device_order_id, device_id),
+    INDEX idx_device_item_device (device_id),
+    FOREIGN KEY (device_order_id) REFERENCES DeviceOrders(device_order_id) ON DELETE CASCADE,
+    FOREIGN KEY (device_id) REFERENCES Devices(device_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================================
 -- PERFORMANCE INDEXES
 -- ============================================================================
@@ -741,7 +811,7 @@ CREATE INDEX idx_family_invitation_family ON FamilyLinkInvitations(family_user_i
 INSERT INTO SystemRules (rule_key, rule_value, description) VALUES
 ('MIN_BOOKING_LEAD_MIN',      '60',   'Thoi gian dat lich truoc toi thieu (phut)'),
 ('BUFFER_BETWEEN_SHIFTS_MIN', '30',   'Thoi gian dem di chuyen toi thieu giua 2 ca (phut)'),
-('EVV_RADIUS_METERS',         '200',  'Ban kinh GPS hop le khi Check-in/Check-out (met)'),
+('EVV_RADIUS_METERS',         '50',   'Ban kinh GPS hop le khi Check-in/Check-out (met)'),
 ('INSTANT_SEARCH_TIMEOUT_MIN','10',   'Thoi gian quet tim Caregiver cho don Dat ngay (phut)'),
 ('CAREGIVER_SEARCH_RADIUS_KM','15',   'Ban kinh tim kiem Caregiver phu hop (km)'),
 ('CAREGIVER_COMMISSION_PCT',  '20',   'Ty le chiet khau nen tang tren moi ca hoan thanh (%)'),
@@ -754,9 +824,86 @@ INSERT INTO SystemRules (rule_key, rule_value, description) VALUES
 ('MAX_SYSTOLIC_BP',           '140',  'Nguong huyet ap tam thu cao bat thuong (mmHg)'),
 ('SOS_ELDERLY_TIMEOUT_SEC',   '300',  'Thoi gian cho Elderly xac nhan I am Okay truoc khi bao Family (giay)'),
 ('SOS_FAMILY_TIMEOUT_SEC',    '180',  'Thoi gian cho Family kiem tra truoc khi day len Staff (giay)'),
-('TREND_CONSECUTIVE_REPORTS', '3',    'So ca bao cao bat thuong lien tiep de canh bao xu huong suc khoe');
+('TREND_CONSECUTIVE_REPORTS',   '3',  'So ca bao cao bat thuong lien tiep de canh bao xu huong suc khoe'),
+('CAREGIVER_SUSPEND_THRESHOLD', '2',  'So lan vi pham cua dieu duong dan toi tam dinh chi nhan don'),
+('CAREGIVER_SUSPEND_DAYS',      '7',  'So ngay tam dinh chi nhan don khi cham nguong vi pham'),
+('CAREGIVER_BLOCK_THRESHOLD',   '3',  'So lan vi pham cua dieu duong dan toi khoa tai khoan vinh vien');
 
 -- ============================================================================
+-- BEGIN LOYALTY UPGRADE
+-- Existing databases: run only this section once. total_amount stores the net payable price.
+ALTER TABLE Users ADD COLUMN loyalty_points INT NOT NULL DEFAULT 0,
+    ADD CONSTRAINT chk_loyalty_balance CHECK (loyalty_points >= 0);
+
+ALTER TABLE Bookings
+    ADD COLUMN loyalty_unit INT NULL COMMENT 'NULL legacy, 0 disabled, otherwise VND per point',
+    ADD COLUMN points_used INT NOT NULL DEFAULT 0,
+    ADD COLUMN points_discount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    ADD COLUMN expected_points INT NOT NULL DEFAULT 0,
+    ADD CHECK (points_used >= 0 AND points_discount >= 0 AND expected_points >= 0),
+    ADD CHECK ((points_used = 0) = (points_discount = 0)),
+    ADD COLUMN loyalty_cycle INT NOT NULL DEFAULT 1,
+    ADD INDEX idx_booking_payment_due (booking_status, payment_status, payment_deadline_at);
+
+ALTER TABLE DeviceOrders
+    ADD COLUMN loyalty_unit INT NULL COMMENT 'NULL legacy, 0 disabled, otherwise VND per point',
+    ADD COLUMN points_used INT NOT NULL DEFAULT 0,
+    ADD COLUMN points_discount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    ADD COLUMN expected_points INT NOT NULL DEFAULT 0,
+    ADD CHECK (points_used >= 0 AND points_discount >= 0 AND expected_points >= 0),
+    ADD CHECK ((points_used = 0) = (points_discount = 0)),
+    ADD COLUMN payment_deadline_at DATETIME NULL,
+    ADD INDEX idx_device_payment_due (payment_status, payment_deadline_at),
+    DROP CHECK chk_device_orders_amount,
+    ADD CONSTRAINT chk_device_orders_amount CHECK (total_amount >= 0 AND total_amount + points_discount > 0);
+
+CREATE TABLE LoyaltyTransactions (
+    transaction_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    booking_id INT NULL,
+    device_order_id INT NULL,
+    transaction_type VARCHAR(10) NOT NULL,
+    cycle_no INT NOT NULL DEFAULT 1,
+    points_change INT NOT NULL,
+    balance_after INT NOT NULL,
+    amount_value DECIMAL(12,2) NOT NULL DEFAULT 0,
+    description VARCHAR(180) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES Users(user_id),
+    FOREIGN KEY (booking_id) REFERENCES Bookings(booking_id),
+    FOREIGN KEY (device_order_id) REFERENCES DeviceOrders(device_order_id),
+    CHECK ((booking_id IS NULL) <> (device_order_id IS NULL)),
+    CHECK (balance_after >= 0 AND cycle_no > 0 AND amount_value >= 0),
+    CHECK ((transaction_type IN ('EARN','REFUND') AND points_change > 0)
+        OR (transaction_type = 'REDEEM' AND points_change < 0)),
+    UNIQUE KEY uq_loyalty_booking (booking_id, transaction_type, cycle_no),
+    UNIQUE KEY uq_loyalty_device (device_order_id, transaction_type, cycle_no),
+    INDEX idx_loyalty_user (user_id, transaction_id),
+    INDEX idx_loyalty_time (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO SystemRules (rule_key, rule_value, description) VALUES
+('LOYALTY_ENABLED','1','Bật chương trình tích điểm'),
+('LOYALTY_EARN_UNIT','10000','Số đồng chi tiêu để nhận một điểm'),
+('LOYALTY_REDEEM_STEP','10','Số điểm mỗi lần quy đổi'),
+('LOYALTY_REDEEM_VALUE','2000','Số đồng giảm cho mỗi mốc'),
+('LOYALTY_MAX_DISCOUNT_PCT','20','Phần trăm giảm tối đa trên một đơn');
+-- END LOYALTY UPGRADE
+
+-- BEGIN PAYMENT WINDOW UPGRADE
+-- Run once after Loyalty. Keep legacy pending links valid for at most one more window.
+ALTER TABLE Payments
+    ADD COLUMN expires_at DATETIME NULL,
+    ADD INDEX idx_payment_expiry (status, expires_at),
+    DROP CHECK chk_payment_status,
+    ADD CONSTRAINT chk_payment_window_status
+        CHECK (status IN ('PENDING', 'SUCCESS', 'FAILED', 'EXPIRED', 'REFUND_REQUIRED'));
+
+UPDATE Payments p JOIN Bookings b ON b.booking_id = p.booking_id
+SET p.expires_at = LEAST(COALESCE(b.payment_deadline_at, NOW() + INTERVAL 15 MINUTE), NOW() + INTERVAL 15 MINUTE)
+WHERE p.status = 'PENDING' AND p.expires_at IS NULL;
+-- END PAYMENT WINDOW UPGRADE
+
 -- NÂNG CẤP KHO THIẾT BỊ TRÊN DATABASE CŨ
 -- Chỉ áp dụng một lần nếu bảng Devices còn cột serial_number.
 -- Tạm dừng nhập kho. Chỉ chọn và chạy từ USE carenest đến UNLOCK TABLES
@@ -800,4 +947,86 @@ PREPARE migrate_devices FROM @device_migration;
 EXECUTE migrate_devices;
 DEALLOCATE PREPARE migrate_devices;
 UNLOCK TABLES;
+*/
+
+-- ============================================================================
+-- NÂNG CẤP MUA THIẾT BỊ TRÊN DATABASE CŨ
+-- Chỉ áp dụng một lần nếu chưa có quantity, transfer_reported_at và DeviceOrderItems.
+-- Sao lưu database và tạm dừng đặt mua/nhập kho trước khi chạy.
+-- Chỉ chọn và chạy SQL trong khối bên dưới. DDL tự động commit.
+-- Không chạy phần tạo lại bảng ở đầu file vì sẽ xóa dữ liệu cũ.
+-- ============================================================================
+/*
+USE carenest;
+
+ALTER TABLE DeviceOrders
+    ADD COLUMN quantity INT NOT NULL DEFAULT 1,
+    ADD COLUMN transfer_reported_at DATETIME NULL,
+    ADD CONSTRAINT chk_device_quantity CHECK (quantity > 0),
+    ADD CONSTRAINT chk_device_transfer_report CHECK (
+        transfer_reported_at IS NULL OR payment_method = 'BANK_TRANSFER'
+    );
+
+CREATE TABLE DeviceOrderItems (
+    device_order_id INT NOT NULL,
+    device_id INT NOT NULL,
+    PRIMARY KEY (device_order_id, device_id),
+    INDEX idx_device_item_device (device_id),
+    FOREIGN KEY (device_order_id) REFERENCES DeviceOrders(device_order_id) ON DELETE CASCADE,
+    FOREIGN KEY (device_id) REFERENCES Devices(device_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO DeviceOrderItems (device_order_id, device_id)
+SELECT device_order_id, device_id FROM DeviceOrders WHERE device_id IS NOT NULL;
+*/
+
+-- ============================================================================
+-- NÂNG CẤP LÝ DO CHECK-IN SỚM TRÊN DATABASE CŨ
+-- ============================================================================
+/*
+USE carenest;
+
+ALTER TABLE Bookings
+    ADD COLUMN early_checkin_reason VARCHAR(255) NULL AFTER checkin_lng;
+*/
+
+-- ============================================================================
+-- NÂNG CẤP QUẢN LÝ VI PHẠM & XỬ PHẠT BẬC THANG ĐIỀU DƯỠNG (CAREGIVER VIOLATIONS)
+-- Chạy 1 lần trên DB cũ đã tồn tại.
+-- ============================================================================
+/*
+USE carenest;
+
+ALTER TABLE Caregivers
+    ADD COLUMN violation_count INT NOT NULL DEFAULT 0 AFTER total_reviews,
+    ADD COLUMN suspended_until DATETIME NULL AFTER violation_count,
+    ADD CONSTRAINT chk_caregiver_violation_count CHECK (violation_count >= 0);
+
+CREATE TABLE IF NOT EXISTS CaregiverViolations (
+    violation_id       INT           AUTO_INCREMENT PRIMARY KEY,
+    caregiver_id       INT           NOT NULL,
+    booking_id         INT           NULL,
+    ticket_id          INT           NULL,
+    violation_type     VARCHAR(30)   NOT NULL,
+    action_taken       VARCHAR(30)   NOT NULL,
+    suspend_until      DATETIME      NULL,
+    reason             VARCHAR(500)  NOT NULL,
+    handled_by_user_id INT           NULL,
+    status             VARCHAR(20)   NOT NULL DEFAULT 'ACTIVE',
+    created_at         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_cg_violation_caregiver FOREIGN KEY (caregiver_id) REFERENCES Caregivers(caregiver_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_cg_violation_booking FOREIGN KEY (booking_id) REFERENCES Bookings(booking_id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_cg_violation_ticket FOREIGN KEY (ticket_id) REFERENCES SupportTickets(ticket_id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT fk_cg_violation_handler FOREIGN KEY (handled_by_user_id) REFERENCES Users(user_id) ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT chk_cg_violation_type CHECK (violation_type IN ('NO_SHOW', 'FAKE_EVV', 'LATE_CANCEL', 'CUSTOMER_COMPLAINT')),
+    CONSTRAINT chk_cg_violation_action CHECK (action_taken IN ('WARNING', 'TEMP_SUSPEND', 'PERMANENT_BLOCK')),
+    CONSTRAINT chk_cg_violation_status CHECK (status IN ('ACTIVE', 'REVOKED')),
+    INDEX idx_cg_violation_caregiver_status (caregiver_id, status, created_at),
+    INDEX idx_cg_violation_ticket (ticket_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO SystemRules (rule_key, rule_value, description) VALUES
+('CAREGIVER_SUSPEND_THRESHOLD', '2', 'Số lần vi phạm của điều dưỡng dẫn tới tạm đình chỉ nhận đơn'),
+('CAREGIVER_SUSPEND_DAYS',      '7', 'Số ngày tạm đình chỉ nhận đơn khi chạm ngưỡng vi phạm'),
+('CAREGIVER_BLOCK_THRESHOLD',   '3', 'Số lần vi phạm của điều dưỡng dẫn tới khóa tài khoản vĩnh viễn');
 */

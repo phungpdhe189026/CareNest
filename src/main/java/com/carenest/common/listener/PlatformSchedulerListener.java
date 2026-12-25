@@ -1,5 +1,7 @@
 package com.carenest.common.listener;
 
+import com.carenest.device.dao.DeviceOrderDAO;
+import com.carenest.payment.dao.PaymentDAO;
 import com.carenest.booking.dao.BookingDAO;
 import com.carenest.common.DbContext;
 import com.carenest.health.dao.TelemetryLiveCache;
@@ -19,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 public class PlatformSchedulerListener implements ServletContextListener {
 
     private ScheduledExecutorService scheduler;
+    private final DeviceOrderDAO devices = new DeviceOrderDAO();
     private final BookingDAO bookingDAO = new BookingDAO();
     private final TelemetrySosService telemetrySosService = new TelemetrySosService();
 
@@ -29,14 +32,24 @@ public class PlatformSchedulerListener implements ServletContextListener {
             t.setDaemon(true);
             return t;
         });
-        scheduler.scheduleWithFixedDelay(this::runTickSafely, 10, 15, TimeUnit.SECONDS);
+        scheduler.scheduleWithFixedDelay(this::runTickSafely, 5, 5, TimeUnit.SECONDS);
     }
 
     private void runTickSafely() {
         try {
+            PaymentDAO.expirePending();
+        } catch (Exception e) {
+            System.err.println("[PlatformSchedulerListener] Payment expiry error: " + e.getMessage());
+        }
+        try {
             bookingDAO.processPlatformDispatchTick();
         } catch (Exception e) {
             System.err.println("[PlatformSchedulerListener] Booking dispatch tick error: " + e.getMessage());
+        }
+        try {
+            devices.expireUnpaid();
+        } catch (Exception e) {
+            System.err.println("[PlatformSchedulerListener] Device expiry error: " + e.getMessage());
         }
         try {
             telemetrySosService.runEscalationTick();

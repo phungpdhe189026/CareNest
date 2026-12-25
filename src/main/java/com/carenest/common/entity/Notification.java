@@ -2,6 +2,7 @@ package com.carenest.common.entity;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 /**
  * Entity mapped to table {@code Notifications}.
@@ -9,6 +10,7 @@ import java.time.LocalDateTime;
 public class Notification implements Serializable {
 
     private static final long serialVersionUID = 1L;
+    private static final DateTimeFormatter DISPLAY_FMT = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
     private int notificationId;
     private int userId;
@@ -56,6 +58,40 @@ public class Notification implements Serializable {
         this.notiType = notiType;
     }
 
+    public String getNotiTypeDisplay() {
+        if (notiType == null || notiType.isBlank()) {
+            return "Thông báo";
+        }
+        if (notiType.equals("SOS_RESOLVED")) {
+            return "Đã an toàn";
+        }
+        if (notiType.startsWith("SOS")) {
+            return "Cảnh báo khẩn";
+        }
+        if (notiType.equals("SHIFT_CHECKED_IN")) {
+            return "Điều dưỡng đã đến";
+        }
+        if (notiType.equals("SHIFT_COMPLETED")) {
+            return "Xong ca chăm sóc";
+        }
+        if (notiType.equals("TICKET_RESOLVED")) {
+            return "Phản hồi hỗ trợ";
+        }
+        if (notiType.equals("EVV_INCIDENT_REPORTED")) {
+            return "Báo cáo sự cố";
+        }
+        if (notiType.equals("PAYMENT_REFUND_REQUIRED")) {
+            return "Chờ hoàn tiền";
+        }
+        if (notiType.equals("BOOKING_CANCELLED")) {
+            return "Đơn đã hủy";
+        }
+        if (notiType.startsWith("BOOKING_") || notiType.startsWith("STAFF_")) {
+            return "Cập nhật lịch";
+        }
+        return "Thông báo";
+    }
+
     public String getTitle() {
         return title;
     }
@@ -94,5 +130,9 @@ public class Notification implements Serializable {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getCreatedAtDisplay() {
+        return createdAt != null ? createdAt.format(DISPLAY_FMT) : "";
     }
 }

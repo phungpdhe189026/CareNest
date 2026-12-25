@@ -31,7 +31,7 @@
     </div>
 
     <c:if test="${not empty param.msg}">
-      <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
+      <div data-auto-dismiss="5000" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-medium">
         <i class="fa-solid fa-circle-check mr-1.5"></i> Đã cập nhật danh sách thông báo.
       </div>
     </c:if>
@@ -54,18 +54,18 @@
                       <span class="w-2.5 h-2.5 rounded-full bg-brand-600 inline-block"></span>
                     </c:if>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${n.notiType.startsWith('SOS') ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700'}">
-                      <c:out value="${n.notiType}" />
+                      <c:out value="${n.notiTypeDisplay}" />
                     </span>
                     <h3 class="text-sm font-bold text-slate-900"><c:out value="${n.title}" /></h3>
                   </div>
                   <p class="text-sm text-slate-600"><c:out value="${n.message}" /></p>
-                  <div class="text-xs text-slate-400"><c:out value="${n.createdAt}" /></div>
+                  <div class="text-xs text-slate-400"><c:out value="${n.createdAtDisplay}" /></div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <c:if test="${not empty n.actionUrl}">
                     <a href="${pageContext.request.contextPath}${n.actionUrl}"
                        class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
-                      Mở trang
+                      Xem chi tiết
                     </a>
                   </c:if>
                   <c:if test="${!n.read}">

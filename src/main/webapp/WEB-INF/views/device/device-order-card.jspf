@@ -1,24 +1,68 @@
 <%@ page pageEncoding="UTF-8" %>
-<article class="space-y-4 break-words bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
-  <div class="flex flex-wrap justify-between gap-3">
-    <div><strong><c:out value="${o.order_code}"/></strong><div class="text-sm text-slate-500"><c:out value="${o.created_at.format(orderTime)}"/></div></div>
-    <div class="flex flex-wrap gap-2 text-sm"><span class="bg-brand-50 text-brand-700 px-3 py-1 rounded-full"><c:out value="${orderLabels[o.order_status]}"/></span><span class="bg-slate-100 px-3 py-1 rounded-full"><c:out value="${paymentLabels[o.payment_status]}"/></span></div>
-  </div>
-  <div class="grid sm:grid-cols-2 gap-4 text-sm">
-    <div><p class="font-bold"><c:out value="${o.device_name}"/></p><p class="text-slate-500">Model: <c:out value="${o.model}"/> · Số lượng: 1</p><p class="text-brand-600 font-bold mt-1"><fmt:formatNumber value="${o.total_amount}" maxFractionDigits="2"/> VNĐ</p><p>Phương thức: <c:out value="${o.payment_method == 'COD' ? 'Thanh toán khi nhận hàng (COD)' : o.payment_method}"/></p></div>
-    <div><p class="font-semibold"><c:out value="${o.receiver_name}"/> · <c:out value="${o.receiver_phone}"/></p><p><c:out value="${o.delivery_address}"/></p><c:if test="${not empty o.note}"><p class="text-slate-500 mt-1">Ghi chú: <c:out value="${o.note}"/></p></c:if></div>
-  </div>
-  <c:if test="${not empty o.paid_at}"><p class="text-xs text-slate-500">Ghi nhận thanh toán: <c:out value="${o.paid_at.format(orderTime)}"/></p></c:if>
-  <c:if test="${not empty o.delivered_at}"><p class="text-xs text-slate-500">Hoàn thành giao hàng: <c:out value="${o.delivered_at.format(orderTime)}"/></p></c:if>
-  <c:if test="${o.payment_status == 'REFUND_REQUIRED'}"><p class="text-sm text-amber-800 bg-amber-50 rounded-xl p-3">Đơn đã hủy và cần hoàn tiền. Chỉ ghi nhận hoàn tiền sau khi đã thực hiện thực tế.</p></c:if>
-  <div class="flex flex-wrap gap-3 items-center border-t border-slate-100 pt-4">
-    <c:if test="${o.order_status == 'CONFIRMED'}"><a href="${pageContext.request.contextPath}/payment?type=DEVICE&amp;id=${o.device_order_id}" class="px-4 py-2 rounded-xl bg-brand-50 text-brand-700 font-semibold text-sm">Thông tin thanh toán</a></c:if>
-    <c:if test="${o.order_status == 'PENDING'}">
-      <form method="post" action="${pageContext.request.contextPath}/customer/devices" class="flex flex-wrap items-center gap-3 text-sm">
-        <input type="hidden" name="csrfToken" value="${sessionScope.deviceCsrfToken}"/>
-        <input type="hidden" name="id" value="${o.device_order_id}"/>
-        <button name="action" value="cancel" class="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 font-semibold" onclick="return confirm('Hủy đơn hàng này?')">Hủy đơn</button>
-      </form>
+<c:set var="pending" value="${o.order_status == 'PENDING'}"/>
+<c:set var="confirmed" value="${o.order_status == 'CONFIRMED'}"/>
+<c:set var="unpaid" value="${o.payment_status == 'UNPAID'}"/>
+<c:set var="reported" value="${unpaid and not empty o.transfer_reported_at}"/>
+<c:set var="cod" value="${o.payment_method == 'COD'}"/>
+<c:set var="orderBadge" value="${pending ? 'waiting' : o.order_status == 'CANCELLED' or o.order_status == 'REJECTED' ? 'failed' : o.order_status == 'DELIVERED' ? '' : 'muted'}"/>
+<c:set var="paymentBadge" value="${o.payment_status == 'REFUND_REQUIRED' ? 'failed' : o.payment_status == 'REFUNDED_EXTERNAL' ? 'muted' : unpaid ? 'waiting' : ''}"/>
+<article class="panel order">
+    <div class="row order-heading">
+        <div>
+            <h3><c:out value="${o.order_code}"/></h3>
+            <p>Ngày đặt <c:out value="${o.created_at.format(orderTime)}"/></p>
+        </div>
+        <div class="actions">
+            <span class="badge ${orderBadge}"><c:out value="${orderLabels[o.order_status]}" default="${o.order_status}"/></span>
+            <span class="badge ${paymentBadge}"><c:out value="${reported ? 'Chờ đối soát' : paymentLabels[o.payment_status]}" default="${o.payment_status}"/></span>
+        </div>
+    </div>
+    <div class="row order-summary">
+        <div><strong><c:out value="${o.device_name}"/></strong>
+            <p>Model <c:out value="${o.model}"/> · Số lượng ${empty o.quantity ? 1 : o.quantity}</p>
+        </div>
+        <span>${cod ? 'Tiền mặt khi nhận hàng' : 'Online / Chuyển khoản'}</span>
+        <c:if test="${o.points_used gt 0}"><span>Giảm <fmt:formatNumber value="${o.points_discount}"/> ₫ từ ${o.points_used} điểm</span></c:if>
+        <strong class="price"><fmt:formatNumber value="${o.total_amount}"/> ₫</strong>
+    </div>
+    <details>
+        <summary>Xem chi tiết</summary>
+        <strong><c:out value="${o.receiver_name}"/> · <c:out value="${o.receiver_phone}"/></strong>
+        <p><c:out value="${o.delivery_address}"/></p>
+        <c:if test="${not empty o.note}"><p>Ghi chú: <c:out value="${o.note}"/></p></c:if>
+        <c:if test="${not empty o.transfer_reported_at}"><p>Khách báo chuyển khoản lúc ${o.transfer_reported_at.format(orderTime)}</p></c:if>
+        <c:if test="${not empty o.paid_at}"><p>Đã ghi nhận thanh toán lúc ${o.paid_at.format(orderTime)}</p></c:if>
+        <c:if test="${not empty o.delivered_at}"><p>Đã giao lúc ${o.delivered_at.format(orderTime)}</p></c:if>
+        <c:if test="${staffView and not empty o.device_codes}"><p>Mã thiết bị: <c:out value="${o.device_codes}"/></p></c:if>
+    </details>
+    <c:if test="${checkoutReady}">
+        <form method="post" action="${base}${staffView ? '' : '?tab=orders'}" class="actions">
+            <input type="hidden" name="csrfToken" value="${sessionScope.deviceCsrfToken}">
+            <input type="hidden" name="id" value="${o.device_order_id}">
+            <c:if test="${not staffView and o.canPayOnline}">
+                <a class="primary" href="${base}?pay=${o.device_order_id}">Tiếp tục thanh toán</a>
+            </c:if>
+            <c:if test="${staffView}">
+                <c:if test="${pending}">
+                    <button class="primary" name="action" value="confirm">Xác nhận đơn</button>
+                    <c:if test="${unpaid and not reported}"><button class="secondary" name="action" value="reject" data-confirm="Bạn có chắc muốn từ chối đơn hàng này?">Từ chối</button></c:if>
+                </c:if>
+                <c:if test="${confirmed and (cod or reported or not unpaid) or o.payment_status == 'REFUND_REQUIRED'}">
+                    <c:if test="${confirmed and reported}">
+                        <button class="secondary" name="action" value="unmatched_transfer" formnovalidate
+                                data-confirm="Đã kiểm tra và chưa thấy giao dịch? Đơn sẽ trở lại trạng thái chưa thanh toán.">Chưa thấy giao dịch</button>
+                    </c:if>
+                    <label class="ack"><input type="checkbox" name="acknowledged" value="yes" required>
+                        ${o.payment_status == 'REFUND_REQUIRED' ? 'Đã hoàn tiền thực tế' : not unpaid ? 'Đã giao đủ thiết bị' : cod ? 'Đã thu đủ tiền mặt' : 'Đã đối chiếu mã đơn và nhận đủ tiền trong tài khoản'}
+                    </label>
+                    <button class="primary" name="action" value="${o.payment_status == 'REFUND_REQUIRED' ? 'refund' : not unpaid ? 'complete' : cod ? 'receive_cod' : 'verify_transfer'}">
+                        ${o.payment_status == 'REFUND_REQUIRED' ? 'Ghi nhận hoàn tiền' : not unpaid ? 'Hoàn tất giao hàng' : cod ? 'Ghi nhận thu tiền' : 'Xác nhận thanh toán'}
+                    </button>
+                </c:if>
+            </c:if>
+            <c:if test="${not reported and (pending and unpaid or staffView and (pending or confirmed))}">
+                <button class="secondary danger" formnovalidate name="action" value="cancel" data-confirm="Bạn có chắc muốn hủy đơn hàng này?">Hủy đơn</button>
+            </c:if>
+        </form>
     </c:if>
-  </div>
 </article>

@@ -15,13 +15,13 @@
       <div class="max-w-7xl mx-auto px-4 grid lg:grid-cols-2 gap-10 items-center">
         <div class="space-y-5">
           <span class="inline-flex items-center gap-2 bg-white/15 px-3.5 py-1.5 rounded-full text-xs font-semibold text-teal-100 border border-white/20">
-            <i class="fa-solid fa-shield-heart"></i> Nền tảng chăm sóc sức khỏe người cao tuổi tại nhà chuẩn SOP
+            <i class="fa-solid fa-shield-heart"></i> Nền tảng chăm sóc sức khỏe người cao tuổi tại nhà an toàn, tận tâm
           </span>
           <h1 class="text-3xl sm:text-5xl font-extrabold leading-tight">
             AnTâmCare — <span class="text-teal-200">Chăm sóc tận tâm, An tâm mỗi ngày</span>
           </h1>
           <p class="text-teal-50/90 text-base sm:text-lg leading-relaxed">
-            Thiết kế tối ưu cho người 50–75 tuổi tự chủ và gia đình bận rộn: đặt điều dưỡng tại nhà hoặc đồng hành đi khám, tự động ghép người quen gần nhất, giám sát sinh tồn &amp; cảnh báo SOS đa tầng 24/7.
+            Thiết kế tối ưu cho người 50–75 tuổi tự chủ và gia đình bận rộn: đặt điều dưỡng tại nhà hoặc đồng hành đi khám, tự động ghép người quen gần nhất, theo dõi sức khỏe &amp; báo khẩn cấp cho người thân 24/7.
           </p>
           <div class="flex flex-wrap gap-3 pt-2">
             <c:if test="${sessionScope.currentUser.role == 'ELDERLY' || sessionScope.currentUser.role == 'FAMILY'}">
@@ -52,18 +52,18 @@
           <div class="grid grid-cols-3 gap-3 text-center">
             <div class="bg-white/10 rounded-2xl p-3.5">
               <i class="fa-solid fa-wand-magic-sparkles text-teal-200 text-xl mb-1"></i>
-              <div class="text-sm font-extrabold">Auto-Match</div>
+              <div class="text-sm font-extrabold">Tự ghép điều dưỡng</div>
               <div class="text-[11px] text-teal-100">Ưu tiên người quen &amp; gần nhà</div>
             </div>
             <div class="bg-white/10 rounded-2xl p-3.5">
               <i class="fa-solid fa-location-dot text-amber-300 text-xl mb-1"></i>
-              <div class="text-sm font-extrabold">EVV Check-in</div>
-              <div class="text-[11px] text-teal-100">GPS + OTP minh bạch</div>
+              <div class="text-sm font-extrabold">Xác nhận đến nơi</div>
+              <div class="text-[11px] text-teal-100">Vị trí &amp; mã 6 số rõ ràng</div>
             </div>
             <div class="bg-white/10 rounded-2xl p-3.5">
               <i class="fa-solid fa-heart-pulse text-rose-300 text-xl mb-1"></i>
-              <div class="text-sm font-extrabold">SOS Đa Tầng</div>
-              <div class="text-[11px] text-teal-100">Cảnh báo thông minh</div>
+              <div class="text-sm font-extrabold">Báo khẩn 24/7</div>
+              <div class="text-[11px] text-teal-100">Hỏi thăm &amp; báo người thân</div>
             </div>
           </div>
         </div>
@@ -94,15 +94,15 @@
             <span class="text-xs font-bold text-slate-400">02</span>
           </div>
           <h3 class="font-bold text-slate-900 text-sm mb-1">Thanh toán linh hoạt</h3>
-          <p class="text-xs text-slate-600">Hỗ trợ Pay Now, nhờ người thân Family Pay hoặc Pay Later trả sau khi xong ca đơn lẻ.</p>
+          <p class="text-xs text-slate-600">Hỗ trợ trả ngay, nhờ người thân trả hộ hoặc trả sau khi xong ca đơn lẻ.</p>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
           <div class="flex items-center justify-between mb-3">
             <div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-700 flex items-center justify-center"><i class="fa-solid fa-list-check"></i></div>
             <span class="text-xs font-bold text-slate-400">03</span>
           </div>
-          <h3 class="font-bold text-slate-900 text-sm mb-1">EVV &amp; Chuẩn SOP</h3>
-          <p class="text-xs text-slate-600">Xác thực GPS + OTP khi điều dưỡng đến nơi và thực hiện checklist y khoa đầy đủ.</p>
+          <h3 class="font-bold text-slate-900 text-sm mb-1">Xác thực rõ ràng</h3>
+          <p class="text-xs text-slate-600">Kiểm tra vị trí &amp; mã 6 số khi điều dưỡng đến nơi và làm đủ các bước chăm sóc.</p>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
           <div class="flex items-center justify-between mb-3">
@@ -110,15 +110,15 @@
             <span class="text-xs font-bold text-slate-400">04</span>
           </div>
           <h3 class="font-bold text-slate-900 text-sm mb-1">Báo cáo đồng bộ</h3>
-          <p class="text-xs text-slate-600">Lưu chỉ số sinh hiệu và đơn thuốc sau ca tự động vào hồ sơ sức khỏe dài hạn.</p>
+          <p class="text-xs text-slate-600">Lưu chỉ số sức khỏe (huyết áp, nhịp tim) và đơn thuốc sau ca vào hồ sơ dài hạn.</p>
         </div>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
           <div class="flex items-center justify-between mb-3">
             <div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-700 flex items-center justify-center"><i class="fa-solid fa-shield-halved"></i></div>
             <span class="text-xs font-bold text-slate-400">05</span>
           </div>
-          <h3 class="font-bold text-slate-900 text-sm mb-1">Giám sát SOS 24/7</h3>
-          <p class="text-xs text-slate-600">Xác nhận an toàn "I'm Okay", lọc cảnh báo đa tầng qua người thân trước khi báo Staff.</p>
+          <h3 class="font-bold text-slate-900 text-sm mb-1">Hỗ trợ khẩn cấp 24/7</h3>
+          <p class="text-xs text-slate-600">Xác nhận "Tôi ổn", tự động báo qua người thân trước khi gọi nhân viên tổng đài.</p>
         </div>
       </div>
     </section>
@@ -136,7 +136,7 @@
           <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
             <i class="fa-solid fa-hand-holding-heart text-brand-600 text-2xl mb-2"></i>
             <h3 class="font-bold text-slate-900 text-sm">Chăm sóc tại nhà</h3>
-            <p class="text-xs text-slate-600 mt-1">Đo sinh hiệu, nhắc uống thuốc đúng giờ, hỗ trợ sinh hoạt &amp; bầu bạn tinh thần.</p>
+            <p class="text-xs text-slate-600 mt-1">Đo huyết áp, nhịp tim, nhắc uống thuốc đúng giờ, hỗ trợ sinh hoạt &amp; bầu bạn tinh thần.</p>
           </div>
           <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
             <i class="fa-solid fa-person-walking-with-cane text-brand-600 text-2xl mb-2"></i>

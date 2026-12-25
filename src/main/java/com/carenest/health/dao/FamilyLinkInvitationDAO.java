@@ -73,6 +73,7 @@ public class FamilyLinkInvitationDAO {
         }
     }
 
+    /** Tìm các lời mời đang chờ gửi đến tài khoản người cao tuổi để họ phản hồi. */
     public List<FamilyLinkInvitationDTO> findPendingForElderly(int elderlyUserId) throws SQLException {
         // Chỉ lấy lời mời đang chờ, mới nhất hiển thị trước.
         String sql = "SELECT i.invitation_id, i.status, i.created_at, f.full_name AS family_name, "
@@ -99,6 +100,7 @@ public class FamilyLinkInvitationDAO {
         return rows;
     }
 
+    /** Tìm lịch sử lời mời do người thân đang đăng nhập gửi, gồm cả các trạng thái hiện tại. */
     public List<FamilyLinkInvitationDTO> findSentByFamily(int familyUserId) throws SQLException {
         // Danh sách bao gồm cả lời mời đang chờ, đã chấp nhận hoặc bị từ chối.
         String sql = "SELECT i.invitation_id, i.status, i.created_at, e.full_name AS elderly_name, "
@@ -123,7 +125,18 @@ public class FamilyLinkInvitationDAO {
         return rows;
     }
 
-    /** Tao loi moi neu so dien thoai thuoc mot tai khoan ELDERLY va chua co lien ket. */
+    /** Hủy lời mời đang chờ do chính tài khoản FAMILY đã gửi. */
+    public String cancelPendingByFamily(int invitationId, int familyUserId) throws SQLException {
+        String sql = "DELETE FROM FamilyLinkInvitations "
+                + "WHERE invitation_id = ? AND family_user_id = ? AND status = 'PENDING'";
+        try (Connection c = DbContext.getConnection(); PreparedStatement p = c.prepareStatement(sql)) {
+            p.setInt(1, invitationId);
+            p.setInt(2, familyUserId);
+            return p.executeUpdate() == 1 ? "cancelled" : "cancelNotFound";
+        }
+    }
+
+    /** Tạo lời mời nếu số điện thoại thuộc tài khoản người cao tuổi và hai bên chưa liên kết. */
     public String create(int familyUserId, String elderlyPhone) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
             // Các bước tìm tài khoản, kiểm tra trùng và tạo lời mời phải cùng thành công.
@@ -170,13 +183,13 @@ public class FamilyLinkInvitationDAO {
         }
     }
 
-    /** Chap nhan hoac tu choi dung loi moi gui cho tai khoan dang dang nhap. */
+    /** Chấp nhận hoặc từ chối đúng lời mời gửi đến tài khoản đang đăng nhập. */
     public String respond(int invitationId, int elderlyUserId, boolean accept) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
             // Cần transaction để trạng thái invitation và liên kết hồ sơ luôn đồng nhất.
             c.setAutoCommit(false);
             try {
-                // Khoa tai khoan nguoi cao tuoi de tranh hai loi moi cung duoc chap nhan dong thoi.
+                // Khóa dòng tài khoản người cao tuổi để hai lời mời không thể cùng được chấp nhận đồng thời.
                 try (PreparedStatement p = c.prepareStatement("SELECT user_id FROM Users WHERE user_id = ? FOR UPDATE")) {
                     p.setInt(1, elderlyUserId);
                     try (ResultSet rs = p.executeQuery()) {
@@ -242,6 +255,7 @@ public class FamilyLinkInvitationDAO {
         }
     }
 
+    // Kiểm tra trong cùng kết nối giao dịch xem người cao tuổi đã có người thân được cấp quyền chưa.
     private boolean hasAcceptedLink(Connection c, int elderlyUserId) throws SQLException {
         // Có guardian_user_id nghĩa là đã tồn tại kết nối được chấp nhận.
         String sql = "SELECT recipient_id FROM CareRecipients WHERE elderly_user_id = ? AND guardian_user_id IS NOT NULL LIMIT 1";
@@ -251,6 +265,7 @@ public class FamilyLinkInvitationDAO {
         }
     }
 
+    // Dùng khi một điều kiện nghiệp vụ không đạt: hoàn tác giao dịch và trả mã để Service/Controller báo kết quả.
     private String rollback(Connection c, String result) throws SQLException {
         // Hoàn tác transaction cho các trường hợp nghiệp vụ cần dừng sớm,
         // đồng thời trả mã kết quả để Service/Controller hiển thị thông báo phù hợp.

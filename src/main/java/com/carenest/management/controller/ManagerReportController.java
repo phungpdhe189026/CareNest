@@ -19,6 +19,11 @@ public class ManagerReportController extends HttpServlet {
 
     private final ManagerReportService reportService = new ManagerReportService();
 
+    /**
+     * Xử lý GET /manager/reports:
+     * gom 11 tham số lọc từ URL; nếu export=csv thì xuất file CSV tải về trực tiếp;
+     * ngược lại gọi ManagerReportService tổng hợp KPI/biểu đồ/bảng, đẩy vào request attribute và forward sang reports.jsp.
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {

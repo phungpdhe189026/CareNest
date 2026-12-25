@@ -11,6 +11,12 @@ import java.time.LocalDateTime;
 public class Caregiver implements Serializable {
 
     private static final long serialVersionUID = 1L;
+    public static final String CONTRACT_LABOR = "LABOR_CONTRACT";
+    public static final String CONTRACT_COLLABORATOR = "COLLABORATOR_CONTRACT";
+
+    public static boolean isLaborContract(String contractType) {
+        return CONTRACT_LABOR.equalsIgnoreCase(contractType);
+    }
 
     private int caregiverId;
     private String gender;

@@ -1,10 +1,9 @@
 package com.carenest.auth.controller;
 
-import com.carenest.auth.dao.AuthDAO;
 import com.carenest.auth.dto.UserSessionDTO;
-import com.carenest.auth.service.OtpDeliveryService;
+import com.carenest.auth.service.AuthService;
+import com.carenest.auth.service.AuthService.RegisterResult;
 import com.carenest.common.entity.User;
-import com.carenest.common.util.PasswordUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -19,7 +18,7 @@ import java.sql.SQLException;
 @WebServlet(name = "RegisterController", urlPatterns = {"/register"})
 public class RegisterController extends HttpServlet {
 
-    private final AuthDAO authDAO = new AuthDAO();
+    private final AuthService authService = new AuthService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -39,10 +38,10 @@ public class RegisterController extends HttpServlet {
         String fullName = request.getParameter("fullName");
         String rawPhone = request.getParameter("phone");
         String rawEmail = request.getParameter("email");
-        String password = request.getParameter("password"); 
+        String password = request.getParameter("password");
         String confirmPassword = request.getParameter("confirmPassword");
 
-        String phone = AuthDAO.normalizePhone(rawPhone);
+        String phone = authService.normalizePhone(rawPhone);
         String email = rawEmail != null ? rawEmail.trim() : "";
 
         request.setAttribute("prefillRole", role);
@@ -50,73 +49,15 @@ public class RegisterController extends HttpServlet {
         request.setAttribute("prefillPhone", phone);
         request.setAttribute("prefillEmail", email);
 
-        // Strictly allow only customer self-registration roles
-        if (!"ELDERLY".equals(role) && !"FAMILY".equals(role)) {
-            request.setAttribute("errorMessage", "Loại tài khoản đăng ký không hợp lệ.");
-            AuthSessionHelper.forwardAuth(request, response, "register");
-            return;
-        }
-        if (fullName == null || fullName.trim().length() < 2) {
-            request.setAttribute("errorMessage", "Vui lòng nhập họ và tên hợp lệ.");
-            AuthSessionHelper.forwardAuth(request, response, "register");
-            return;
-        }
-        if (!OtpDeliveryService.isValidVnPhone(phone)) {
-            request.setAttribute("errorMessage", "Số điện thoại phải bắt đầu bằng số 0 và gồm 10–11 chữ số.");
-            AuthSessionHelper.forwardAuth(request, response, "register");
-            return;
-        }
-        if (email.isEmpty()) {
-            request.setAttribute("errorMessage", "Vui lòng nhập địa chỉ Email (bắt buộc để nhận mã OTP và khôi phục mật khẩu).");
-            AuthSessionHelper.forwardAuth(request, response, "register");
-            return;
-        }
-        if (!OtpDeliveryService.isValidEmail(email)) {
-            request.setAttribute("errorMessage", "Định dạng email không hợp lệ (ví dụ: ten@gmail.com).");
-            AuthSessionHelper.forwardAuth(request, response, "register");
-            return;
-        }
-
-        String pwdError = PasswordUtil.validatePasswordForRole(password, role, phone);
-        if (pwdError != null) {
-            request.setAttribute("errorMessage", pwdError);
-            AuthSessionHelper.forwardAuth(request, response, "register");
-            return;
-        }
-        if (!password.equals(confirmPassword)) {
-            request.setAttribute("errorMessage", "Mật khẩu xác nhận không khớp.");
-            AuthSessionHelper.forwardAuth(request, response, "register");
-            return;
-        }
-
         try {
-            if (authDAO.isPhoneBlocked(phone)) {
-                request.setAttribute("errorMessage", "Số điện thoại này đang nằm trong danh sách hạn chế sử dụng dịch vụ.");
+            RegisterResult result = authService.registerCustomer(
+                    role, fullName, rawPhone, rawEmail, password, confirmPassword);
+            if (!result.ok()) {
+                request.setAttribute("errorMessage", result.errorMessage());
                 AuthSessionHelper.forwardAuth(request, response, "register");
                 return;
             }
-            if (authDAO.existsByPhone(phone)) {
-                request.setAttribute("errorMessage", "Số điện thoại này đã được đăng ký. Vui lòng chuyển sang Đăng nhập.");
-                AuthSessionHelper.forwardAuth(request, response, "register");
-                return;
-            }
-            if (authDAO.existsByEmail(email)) {
-                request.setAttribute("errorMessage", "Email này đã được sử dụng cho tài khoản khác.");
-                AuthSessionHelper.forwardAuth(request, response, "register");
-                return;
-            }
-
-            User newUser = new User();
-            newUser.setFullName(fullName.trim());
-            newUser.setPhone(phone);
-            newUser.setEmail(email);
-            newUser.setPasswordHash(PasswordUtil.hashPassword(password));
-            newUser.setRole(role);
-            newUser.setStatus("ACTIVE");
-            newUser.setEasyMode("ELDERLY".equals(role));
-
-            authDAO.registerCustomer(newUser);
-            User createdUser = authDAO.findById(newUser.getUserId());
+            User createdUser = result.user();
             AuthSessionHelper.completeLogin(request, response, createdUser,
                     "Đăng ký tài khoản thành công! Chào mừng " + createdUser.getFullName() + " đến với AnTâmCare.", false);
         } catch (SQLException e) {

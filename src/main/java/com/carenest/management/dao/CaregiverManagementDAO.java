@@ -3,13 +3,16 @@ package com.carenest.management.dao;
 import com.carenest.common.DbContext;
 import com.carenest.common.entity.Caregiver;
 import com.carenest.common.entity.User;
+import com.carenest.common.util.Pagination;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -230,86 +233,58 @@ public class CaregiverManagementDAO {
         }
     }
 
-    public void deleteCaregiverAccount(int caregiverId) throws SQLException {
-        String delServicesSql = "DELETE FROM CaregiverServices WHERE caregiver_id = ?";
-        String delCaregiverSql = "DELETE FROM Caregivers WHERE caregiver_id = ?";
-        String delUserSql = "DELETE FROM Users WHERE user_id = ? AND role = 'CAREGIVER'";
-        try (Connection conn = DbContext.getConnection()) {
-            conn.setAutoCommit(false);
-            try {
-                try (PreparedStatement ps1 = conn.prepareStatement(delServicesSql)) {
-                    ps1.setInt(1, caregiverId);
-                    ps1.executeUpdate();
-                }
-                try (PreparedStatement ps2 = conn.prepareStatement(delCaregiverSql)) {
-                    ps2.setInt(1, caregiverId);
-                    ps2.executeUpdate();
-                }
-                try (PreparedStatement ps3 = conn.prepareStatement(delUserSql)) {
-                    ps3.setInt(1, caregiverId);
-                    ps3.executeUpdate();
-                }
-                conn.commit();
-            } catch (SQLException ex) {
-                conn.rollback();
-                throw ex;
-            } finally {
-                conn.setAutoCommit(true);
-            }
-        }
-    }
+    private static final String CAREGIVER_FROM = "FROM Users u JOIN Caregivers c ON u.user_id = c.caregiver_id ";
 
-    public List<Map<String, Object>> getAllCaregiversSummary() throws SQLException {
-        return searchCaregivers(null, null, null, null);
-    }
+    public record CaregiverPage(Map<String, Long> counts, Pagination pagination, List<Map<String, Object>> rows) {}
 
-    public List<Map<String, Object>> searchCaregivers(String keyword, String status, String contractType, Integer serviceId)
+    public CaregiverPage searchCaregivers(String keyword, String status, String contractType, Integer serviceId, int page)
             throws SQLException {
-        StringBuilder sql = new StringBuilder(
-                "SELECT u.user_id, u.full_name, u.phone, u.email, u.status AS account_status, c.gender, c.age, c.bio, "
-                + "c.experience_years, c.license_number, c.license_file_url, c.license_expiry_date, c.contract_type, c.base_address, "
-                + "c.is_available, c.rating_avg, c.total_reviews, "
-                + "GROUP_CONCAT(s.service_name SEPARATOR ', ') AS services, "
-                + "GROUP_CONCAT(cs.service_id SEPARATOR ',') AS service_ids "
-                + "FROM Users u "
-                + "JOIN Caregivers c ON u.user_id = c.caregiver_id "
-                + "LEFT JOIN CaregiverServices cs ON c.caregiver_id = cs.caregiver_id "
-                + "LEFT JOIN Services s ON cs.service_id = s.service_id "
-                + "WHERE u.role = 'CAREGIVER' ");
-
+        StringBuilder filter = new StringBuilder("1=1");
         List<Object> params = new ArrayList<>();
         if (keyword != null && !keyword.isBlank()) {
-            sql.append("AND (u.full_name LIKE ? OR u.phone LIKE ? OR u.email LIKE ?) ");
-            String kw = "%" + keyword.trim() + "%";
-            params.add(kw);
-            params.add(kw);
-            params.add(kw);
+            filter.append(" AND (LOCATE(?, u.full_name) > 0 OR LOCATE(?, u.phone) > 0 OR LOCATE(?, u.email) > 0 OR CAST(u.user_id AS CHAR) = ?)");
+            String q = keyword.trim();
+            params.addAll(List.of(q, q, q, q));
         }
         if (status != null && !status.isBlank()) {
-            sql.append("AND u.status = ? ");
+            filter.append(" AND ").append(ManagedAccountDAO.STATUS).append(" = ?");
             params.add(status.trim());
         }
         if (contractType != null && !contractType.isBlank()) {
-            sql.append("AND c.contract_type = ? ");
+            filter.append(" AND c.contract_type = ?");
             params.add(contractType.trim());
         }
         if (serviceId != null) {
-            sql.append("AND EXISTS (SELECT 1 FROM CaregiverServices cs2 WHERE cs2.caregiver_id = c.caregiver_id AND cs2.service_id = ?) ");
+            filter.append(" AND EXISTS (SELECT 1 FROM CaregiverServices cs2 WHERE cs2.caregiver_id = c.caregiver_id AND cs2.service_id = ?)");
             params.add(serviceId);
         }
 
-        sql.append("GROUP BY u.user_id, u.full_name, u.phone, u.email, u.status, c.gender, c.age, c.bio, "
+        String sql = "SELECT u.user_id, u.full_name, u.phone, u.email, " + ManagedAccountDAO.STATUS + " AS account_status, c.gender, c.age, c.bio, "
                 + "c.experience_years, c.license_number, c.license_file_url, c.license_expiry_date, c.contract_type, c.base_address, "
-                + "c.is_available, c.rating_avg, c.total_reviews "
-                + "ORDER BY u.user_id DESC");
+                + "c.is_available, c.rating_avg, c.total_reviews, c.violation_count, c.suspended_until, "
+                + "GROUP_CONCAT(s.service_name ORDER BY s.service_id SEPARATOR ', ') AS services, "
+                + "GROUP_CONCAT(cs.service_id ORDER BY cs.service_id SEPARATOR ',') AS service_ids "
+                + CAREGIVER_FROM
+                + "LEFT JOIN CaregiverServices cs ON c.caregiver_id = cs.caregiver_id "
+                + "LEFT JOIN Services s ON cs.service_id = s.service_id "
+                + "WHERE u.role = 'CAREGIVER' AND " + filter
+                + " GROUP BY u.user_id, u.full_name, u.phone, u.email, u.status, u.is_blocked, c.gender, c.age, c.bio, "
+                + "c.experience_years, c.license_number, c.license_file_url, c.license_expiry_date, c.contract_type, c.base_address, "
+                + "c.is_available, c.rating_avg, c.total_reviews, c.violation_count, c.suspended_until "
+                + "ORDER BY u.user_id DESC LIMIT ? OFFSET ?";
 
+        Map<String, Long> counts;
+        Pagination pagination;
         List<Map<String, Object>> list = new ArrayList<>();
         Map<Integer, Map<String, Object>> byId = new HashMap<>();
         try (Connection conn = DbContext.getConnection()) {
-            try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
-                for (int i = 0; i < params.size(); i++) {
-                    ps.setObject(i + 1, params.get(i));
-                }
+            counts = ManagedAccountDAO.countAccounts(conn, CAREGIVER_FROM + "WHERE u.role = 'CAREGIVER'",
+                    filter.toString(), params);
+            pagination = new Pagination(page, counts.get("matched").intValue());
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ManagedAccountDAO.bindFilters(ps, params);
+                ps.setInt(params.size() + 1, Pagination.PAGE_SIZE);
+                ps.setInt(params.size() + 2, pagination.getOffset());
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         Map<String, Object> row = new HashMap<>();
@@ -332,6 +307,13 @@ public class CaregiverManagementDAO {
                         row.put("available", rs.getBoolean("is_available"));
                         row.put("ratingAvg", rs.getBigDecimal("rating_avg"));
                         row.put("totalReviews", rs.getInt("total_reviews"));
+                        row.put("violationCount", rs.getInt("violation_count"));
+                        Timestamp suspTs = rs.getTimestamp("suspended_until");
+                        boolean isSusp = suspTs != null && suspTs.getTime() > System.currentTimeMillis();
+                        row.put("suspended", isSusp);
+                        row.put("suspendedUntilStr", isSusp
+                                ? suspTs.toLocalDateTime().format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy"))
+                                : "");
                         row.put("services", rs.getString("services"));
                         row.put("serviceIds", rs.getString("service_ids"));
                         row.put("certificateEntries", "");
@@ -342,17 +324,21 @@ public class CaregiverManagementDAO {
             }
 
             if (!byId.isEmpty()) {
-                String certSql = "SELECT caregiver_id, file_url, expiry_date FROM CaregiverCertificates ORDER BY certificate_id ASC";
+                String placeholders = String.join(",", java.util.Collections.nCopies(byId.size(), "?"));
+                String certSql = "SELECT caregiver_id, file_url, expiry_date FROM CaregiverCertificates "
+                        + "WHERE caregiver_id IN (" + placeholders + ") ORDER BY certificate_id ASC";
                 Map<Integer, List<String>> certMap = new HashMap<>();
-                try (PreparedStatement psCert = conn.prepareStatement(certSql);
-                     ResultSet rsCert = psCert.executeQuery()) {
-                    while (rsCert.next()) {
-                        int cgId = rsCert.getInt("caregiver_id");
-                        if (!byId.containsKey(cgId)) continue;
-                        String url = rsCert.getString("file_url");
-                        Date exp = rsCert.getDate("expiry_date");
-                        certMap.computeIfAbsent(cgId, k -> new ArrayList<>())
-                               .add(url + "::" + (exp != null ? exp.toString() : ""));
+                try (PreparedStatement psCert = conn.prepareStatement(certSql)) {
+                    int index = 1;
+                    for (int id : byId.keySet()) psCert.setInt(index++, id);
+                    try (ResultSet rsCert = psCert.executeQuery()) {
+                        while (rsCert.next()) {
+                            int cgId = rsCert.getInt("caregiver_id");
+                            String url = rsCert.getString("file_url");
+                            Date exp = rsCert.getDate("expiry_date");
+                            certMap.computeIfAbsent(cgId, k -> new ArrayList<>())
+                                   .add(url + "::" + (exp != null ? exp.toString() : ""));
+                        }
                     }
                 }
                 for (Map.Entry<Integer, List<String>> e : certMap.entrySet()) {
@@ -360,16 +346,73 @@ public class CaregiverManagementDAO {
                 }
             }
         }
-        return list;
+        return new CaregiverPage(counts, pagination, list);
     }
 
-    public void toggleCaregiverStatus(int caregiverId, String status) throws SQLException {
-        String sql = "UPDATE Users SET status = ? WHERE user_id = ? AND role = 'CAREGIVER'";
-        try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, status);
-            ps.setInt(2, caregiverId);
-            ps.executeUpdate();
+    private String lockAccount(Connection conn, int caregiverId) throws SQLException {
+        String sql = "SELECT " + ManagedAccountDAO.STATUS + " " + CAREGIVER_FROM
+                + "WHERE u.user_id = ? AND u.role = 'CAREGIVER' FOR UPDATE";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy tài khoản Caregiver.");
+                return rs.getString(1);
+            }
+        }
+    }
+
+    private boolean hasActiveShift(Connection conn, int caregiverId) throws SQLException {
+        String sql = "SELECT 1 FROM Bookings WHERE caregiver_id = ? "
+                + "AND booking_status IN ('IN_PROGRESS', 'WAIT_REPORT') LIMIT 1 FOR UPDATE";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, caregiverId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    public void changeStatus(int caregiverId, String status, String releaseReason) throws SQLException {
+        boolean isBlock = "BLOCKED".equals(status);
+        String userSql = "UPDATE Users SET status = ?, is_blocked = ?, otp_code = NULL, otp_expires_at = NULL "
+                + "WHERE user_id = ? AND role = 'CAREGIVER'";
+        String cgSql = isBlock
+                ? "UPDATE Caregivers SET is_available = 0, is_online = 0 WHERE caregiver_id = ?"
+                : "UPDATE Caregivers SET is_available = 1 WHERE caregiver_id = ?";
+
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                // Lock the caregiver before bookings, in the same order as check-in.
+                String currentStatus = lockAccount(conn, caregiverId);
+                if (status.equals(currentStatus)) {
+                    conn.commit();
+                    return;
+                }
+                if (isBlock && hasActiveShift(conn, caregiverId)) {
+                    throw new IllegalArgumentException(
+                            "Không thể khóa Caregiver đang thực hiện ca hoặc chờ báo cáo. Vui lòng xử lý ca trước.");
+                }
+                try (PreparedStatement psUser = conn.prepareStatement(userSql)) {
+                    psUser.setString(1, status);
+                    psUser.setBoolean(2, isBlock);
+                    psUser.setInt(3, caregiverId);
+                    psUser.executeUpdate();
+                }
+                try (PreparedStatement psCg = conn.prepareStatement(cgSql)) {
+                    psCg.setInt(1, caregiverId);
+                    psCg.executeUpdate();
+                }
+                if (isBlock) {
+                    new CaregiverViolationDAO().releaseUpcomingConfirmedShifts(conn, caregiverId, releaseReason);
+                }
+                conn.commit();
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
         }
     }
 }

@@ -19,6 +19,10 @@ public class StaffReviewTicketController extends HttpServlet {
 
     private final StaffReviewTicketService service = new StaffReviewTicketService();
 
+    /**
+     * Xử lý GET /staff/reviews: nhận bộ lọc mức sao, trạng thái phản hồi, từ khóa và số trang,
+     * gọi StaffReviewTicketService tải KPI + danh sách đánh giá (20 dòng/trang) và forward sang staff/reviews.jsp.
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -26,7 +30,8 @@ public class StaffReviewTicketController extends HttpServlet {
             Map<String, Object> model = service.loadDashboard(
                     request.getParameter("ratingFilter"),
                     request.getParameter("replyFilter"),
-                    request.getParameter("rq"));
+                    request.getParameter("rq"),
+                    request.getParameter("page"));
             model.forEach(request::setAttribute);
         } catch (SQLException e) {
             throw new ServletException("Failed to load staff reviews", e);
@@ -34,6 +39,10 @@ public class StaffReviewTicketController extends HttpServlet {
         request.getRequestDispatcher("/WEB-INF/views/staff/reviews.jsp").forward(request, response);
     }
 
+    /**
+     * Xử lý POST /staff/reviews (action=reply_review): lưu phản hồi của Staff cho đánh giá,
+     * tự động gửi thông báo REVIEW_REPLIED về cho khách hàng rồi redirect về /staff/reviews.
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -53,16 +62,12 @@ public class StaffReviewTicketController extends HttpServlet {
                 String reply = request.getParameter("staffReply");
                 boolean ok = service.replyReview(reviewId, user.getUserId(), reply);
                 response.sendRedirect(baseRedirect + "?replied=" + (ok ? "1" : "0"));
-            } else if ("toggle_hide_review".equals(action)) {
-                int reviewId = Integer.parseInt(request.getParameter("reviewId"));
-                boolean hide = "1".equals(request.getParameter("hide")) || "true".equalsIgnoreCase(request.getParameter("hide"));
-                String reason = request.getParameter("hiddenReason");
-                boolean ok = service.toggleReviewVisibility(reviewId, hide, reason);
-                response.sendRedirect(baseRedirect + "?visibility=" + (ok ? "1" : "0"));
             } else {
                 response.sendRedirect(baseRedirect);
             }
-        } catch (SQLException | NumberFormatException e) {
+        } catch (NumberFormatException e) {
+            response.sendRedirect(baseRedirect + "?replied=0");
+        } catch (SQLException e) {
             throw new ServletException("Failed to process staff review action: " + action, e);
         }
     }

@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Data access object for {@code Services} (categories & service catalog).
@@ -29,8 +30,30 @@ public class ServiceDAO {
     }
 
     public List<String> getDistinctCategories() throws SQLException {
+        ensureCategoriesTable();
+        Set<String> categories = new java.util.LinkedHashSet<>();
+        String sql = "SELECT category_name FROM ServiceCategories ORDER BY category_name";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                categories.add(rs.getString("category_name"));
+            }
+        }
+        String sqlSvc = "SELECT DISTINCT service_type FROM Services ORDER BY service_type";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sqlSvc);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                categories.add(rs.getString("service_type"));
+            }
+        }
+        return new ArrayList<>(categories);
+    }
+
+    public List<String> getDistinctActiveCategories() throws SQLException {
         List<String> categories = new ArrayList<>();
-        String sql = "SELECT DISTINCT service_type FROM Services ORDER BY service_type";
+        String sql = "SELECT DISTINCT service_type FROM Services WHERE is_active = 1 ORDER BY service_type";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
@@ -39,6 +62,73 @@ public class ServiceDAO {
             }
         }
         return categories;
+    }
+
+    private void ensureCategoriesTable() throws SQLException {
+        String createSql = "CREATE TABLE IF NOT EXISTS ServiceCategories ("
+                + "category_id INT AUTO_INCREMENT PRIMARY KEY, "
+                + "category_name VARCHAR(100) NOT NULL UNIQUE"
+                + ")";
+        String syncSql = "INSERT IGNORE INTO ServiceCategories (category_name) "
+                + "SELECT DISTINCT service_type FROM Services WHERE service_type IS NOT NULL AND TRIM(service_type) <> ''";
+        try (Connection conn = DbContext.getConnection();
+             Statement st = conn.createStatement()) {
+            st.execute(createSql);
+            st.execute(syncSql);
+        }
+    }
+
+    public boolean categoryExists(String categoryName, String excludeCategoryName) throws SQLException {
+        ensureCategoriesTable();
+        String sql = (excludeCategoryName == null || excludeCategoryName.isBlank())
+                ? "SELECT 1 FROM ServiceCategories WHERE LOWER(TRIM(category_name)) = LOWER(TRIM(?)) LIMIT 1"
+                : "SELECT 1 FROM ServiceCategories WHERE LOWER(TRIM(category_name)) = LOWER(TRIM(?)) AND LOWER(TRIM(category_name)) <> LOWER(TRIM(?)) LIMIT 1";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, categoryName);
+            if (excludeCategoryName != null && !excludeCategoryName.isBlank()) {
+                ps.setString(2, excludeCategoryName);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    public void createCategory(String name) throws SQLException {
+        ensureCategoriesTable();
+        String sql = "INSERT INTO ServiceCategories (category_name) VALUES (?)";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, name);
+            ps.executeUpdate();
+        }
+    }
+
+    public void deleteCategory(String name) throws SQLException {
+        ensureCategoriesTable();
+        String sql = "DELETE FROM ServiceCategories WHERE category_name = ?";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, name);
+            ps.executeUpdate();
+        }
+    }
+
+    public boolean existsByName(String serviceName, Integer excludeServiceId) throws SQLException {
+        String sql = excludeServiceId == null
+                ? "SELECT 1 FROM Services WHERE LOWER(TRIM(service_name)) = LOWER(TRIM(?)) LIMIT 1"
+                : "SELECT 1 FROM Services WHERE LOWER(TRIM(service_name)) = LOWER(TRIM(?)) AND service_id <> ? LIMIT 1";
+        try (Connection conn = DbContext.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, serviceName);
+            if (excludeServiceId != null) {
+                ps.setInt(2, excludeServiceId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
     }
 
     public Service getServiceById(int serviceId) throws SQLException {
@@ -76,7 +166,7 @@ public class ServiceDAO {
             ps.setString(2, s.getServiceType());
             ps.setString(3, s.getDescription());
             ps.setBigDecimal(4, s.getBasePrice());
-            ps.setInt(5, s.getDurationHours());
+            ps.setDouble(5, s.getDurationHours());
             ps.setString(6, s.getTargetConditions());
             ps.setInt(7, s.getLateCancelFeePct());
             ps.setBoolean(8, s.isActive());
@@ -92,7 +182,10 @@ public class ServiceDAO {
 
     public boolean updateService(Service s) throws SQLException {
         String sql = "UPDATE Services SET service_name = ?, service_type = ?, description = ?, "
-                + "base_price = ?, duration_hours = ?, target_conditions = ?, late_cancel_fee_pct = ?, is_active = ? "
+                + "base_price = ?, duration_hours = ?, "
+                + "target_conditions = COALESCE(?, target_conditions), "
+                + "late_cancel_fee_pct = CASE WHEN ? > 0 THEN ? ELSE late_cancel_fee_pct END, "
+                + "is_active = ? "
                 + "WHERE service_id = ?";
         try (Connection conn = DbContext.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -100,11 +193,12 @@ public class ServiceDAO {
             ps.setString(2, s.getServiceType());
             ps.setString(3, s.getDescription());
             ps.setBigDecimal(4, s.getBasePrice());
-            ps.setInt(5, s.getDurationHours());
+            ps.setDouble(5, s.getDurationHours());
             ps.setString(6, s.getTargetConditions());
             ps.setInt(7, s.getLateCancelFeePct());
-            ps.setBoolean(8, s.isActive());
-            ps.setInt(9, s.getServiceId());
+            ps.setInt(8, s.getLateCancelFeePct());
+            ps.setBoolean(9, s.isActive());
+            ps.setInt(10, s.getServiceId());
             return ps.executeUpdate() > 0;
         }
     }
@@ -148,7 +242,7 @@ public class ServiceDAO {
         s.setServiceType(rs.getString("service_type"));
         s.setDescription(rs.getString("description"));
         s.setBasePrice(rs.getBigDecimal("base_price"));
-        s.setDurationHours(rs.getInt("duration_hours"));
+        s.setDurationHours(rs.getDouble("duration_hours"));
         s.setTargetConditions(rs.getString("target_conditions"));
         s.setLateCancelFeePct(rs.getInt("late_cancel_fee_pct"));
         s.setActive(rs.getBoolean("is_active"));
@@ -156,12 +250,40 @@ public class ServiceDAO {
     }
 
     public int renameCategory(String oldName, String newName) throws SQLException {
+        ensureCategoriesTable();
+        String sqlCat = "UPDATE ServiceCategories SET category_name = ? WHERE category_name = ?";
         String sql = "UPDATE Services SET service_type = ? WHERE service_type = ?";
-        try (Connection conn = DbContext.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, newName);
-            ps.setString(2, oldName);
-            return ps.executeUpdate();
+        try (Connection conn = DbContext.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement psCat = conn.prepareStatement(sqlCat)) {
+                    psCat.setString(1, newName);
+                    psCat.setString(2, oldName);
+                    psCat.executeUpdate();
+                }
+                int updated;
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setString(1, newName);
+                    ps.setString(2, oldName);
+                    updated = ps.executeUpdate();
+                } catch (SQLException e) {
+                    if (e.getMessage() != null && e.getMessage().contains("chk_service_type")) {
+                        dropServiceTypeCheckConstraint();
+                        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                            ps.setString(1, newName);
+                            ps.setString(2, oldName);
+                            updated = ps.executeUpdate();
+                        }
+                    } else {
+                        throw e;
+                    }
+                }
+                conn.commit();
+                return updated;
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
+            }
         }
     }
 

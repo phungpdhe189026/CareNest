@@ -22,7 +22,7 @@ public class BookingService {
 
     public Map<String, Object> loadBookingFormData(UserSessionDTO user) throws SQLException {
         Map<String, Object> data = new HashMap<>();
-        data.put("categories", serviceDAO.getDistinctCategories());
+        data.put("categories", serviceDAO.getDistinctActiveCategories());
         data.put("services", serviceDAO.getAllActiveServices());
         if ("FAMILY".equalsIgnoreCase(user.getRole())) {
             List<CareRecipient> recipients = bookingDAO.getRecipientsByGuardian(user.getUserId());

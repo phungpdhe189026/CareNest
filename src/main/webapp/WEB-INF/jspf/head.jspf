@@ -37,4 +37,4 @@
     }
   };
 </script>
-<link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/app.css?v=20261215-3" />
+<link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/app.css?v=20261218-1" />

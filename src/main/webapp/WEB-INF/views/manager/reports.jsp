@@ -30,7 +30,7 @@
         <h1 class="text-2xl font-extrabold text-slate-900">Báo cáo &amp; Thống kê Vận hành</h1>
         <p class="text-sm text-slate-500">
           Kỳ báo cáo: <strong class="text-slate-800">${fromDate}</strong> &rarr; <strong class="text-slate-800">${toDate}</strong>
-          &bull; Theo dõi hiệu suất ca chăm sóc tại nhà, cảnh báo sinh hiệu, chất lượng điều dưỡng và doanh thu.
+          &bull; Theo dõi tổng doanh thu dịch vụ &amp; bán thiết bị, hiệu suất ca chăm sóc và chất lượng điều dưỡng.
         </p>
       </div>
 
@@ -108,13 +108,13 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Trạng thái ca &amp; Cảnh báo</label>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Trạng thái ca</label>
           <select name="shiftFilter" id="shiftFilterSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
             <option value="ALL" ${shiftFilter == 'ALL' ? 'selected' : ''}>Tất cả ca chăm sóc</option>
             <option value="COMPLETED" ${shiftFilter == 'COMPLETED' ? 'selected' : ''}>Đã hoàn thành</option>
             <option value="IN_PROGRESS" ${shiftFilter == 'IN_PROGRESS' ? 'selected' : ''}>Đang thực hiện / Chờ xử lý</option>
             <option value="CANCELLED" ${shiftFilter == 'CANCELLED' ? 'selected' : ''}>Đã hủy</option>
-            <option value="ABNORMAL_HEALTH" ${shiftFilter == 'ABNORMAL_HEALTH' ? 'selected' : ''}>Có cảnh báo sức khỏe bất thường</option>
+
             <option value="LOW_RATING" ${shiftFilter == 'LOW_RATING' ? 'selected' : ''}>Phản ánh / Đánh giá thấp (&le; 3&#9733;)</option>
           </select>
         </div>
@@ -153,41 +153,27 @@
 
     <!-- ==================== 2. KPI SUMMARY CARDS (5 THẺ) ==================== -->
     <div class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-      <!-- KPI 1: Tổng ca chăm sóc -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+      <!-- KPI 1: Tổng doanh thu (Dịch vụ + Thiết bị) -->
+      <div class="bg-gradient-to-br from-brand-600 to-teal-700 text-white rounded-2xl p-5 shadow-sm flex flex-col justify-between">
         <div class="flex items-start justify-between gap-2">
-          <div class="text-xs font-bold text-slate-500">Tổng ca chăm sóc</div>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${summary.popTotalPct >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
-            ${summary.popTotalPct >= 0 ? '+' : ''}${summary.popTotalPct}% kỳ trước
+          <div class="text-xs font-bold text-teal-100">Tổng doanh thu (DV + Thiết bị)</div>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white">
+            ${summary.popCombinedRevenuePct >= 0 ? '+' : ''}${summary.popCombinedRevenuePct}% kỳ trước
           </span>
         </div>
-        <div class="text-2xl font-extrabold text-slate-900 mt-2">${summary.totalBookings} ca</div>
-        <div class="text-xs text-slate-500 mt-1.5">
-          Đang chạy: <strong class="text-indigo-600">${summary.activeBookings}</strong> &bull;
-          Hủy: <strong class="text-rose-600">${summary.cancelledBookings}</strong>
+        <div class="text-2xl font-extrabold text-white mt-2">
+          <fmt:formatNumber value="${summary.totalCombinedRevenue}" type="number" groupingUsed="true" />đ
+        </div>
+        <div class="text-[11px] text-teal-100 mt-1.5">
+          Dịch vụ: <strong class="text-white"><fmt:formatNumber value="${summary.grossRevenue}" type="number" groupingUsed="true" />đ</strong> &bull;
+          Thiết bị: <strong class="text-white"><fmt:formatNumber value="${summary.deviceRevenue}" type="number" groupingUsed="true" />đ</strong>
         </div>
       </div>
 
-      <!-- KPI 2: Tỷ lệ hoàn thành & Đúng giờ -->
+      <!-- KPI 2: Doanh thu dịch vụ thực thu -->
       <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
         <div class="flex items-start justify-between gap-2">
-          <div class="text-xs font-bold text-slate-500">Hoàn thành &amp; Đúng giờ</div>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${summary.popCompletionDiff >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
-            ${summary.popCompletionDiff >= 0 ? '+' : ''}${summary.popCompletionDiff} điểm %
-          </span>
-        </div>
-        <div class="text-2xl font-extrabold mt-2 ${summary.completionRate >= 85 ? 'text-emerald-600' : (summary.completionRate >= 65 ? 'text-amber-600' : 'text-rose-600')}">
-          ${summary.completionRate}% <span class="text-xs font-semibold text-slate-400">(${summary.completedBookings} ca)</span>
-        </div>
-        <div class="text-xs text-slate-500 mt-1.5">
-          Check-in đúng giờ (&le;10p): <strong class="text-slate-800">${summary.onTimeRate}%</strong>
-        </div>
-      </div>
-
-      <!-- KPI 3: Doanh thu dịch vụ thực thu -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
-        <div class="flex items-start justify-between gap-2">
-          <div class="text-xs font-bold text-slate-500">Doanh thu thực thu</div>
+          <div class="text-xs font-bold text-slate-500">Doanh thu dịch vụ</div>
           <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${summary.popRevenuePct >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
             ${summary.popRevenuePct >= 0 ? '+' : ''}${summary.popRevenuePct}% kỳ trước
           </span>
@@ -196,30 +182,43 @@
           <fmt:formatNumber value="${summary.grossRevenue}" type="number" groupingUsed="true" />đ
         </div>
         <div class="text-xs text-slate-500 mt-1.5">
-          Hoa hồng ròng: <strong class="text-brand-700"><fmt:formatNumber value="${summary.platformCommission}" type="number" groupingUsed="true" />đ</strong>
+          Hoa hồng: <strong class="text-brand-700"><fmt:formatNumber value="${summary.platformCommission}" type="number" groupingUsed="true" />đ</strong>
         </div>
       </div>
 
-      <!-- KPI 4: Cảnh báo sức khỏe bất thường -->
-      <div class="bg-white rounded-2xl border ${summary.abnormalCount > 0 ? 'border-rose-200' : 'border-slate-200'} p-5 shadow-sm flex flex-col justify-between">
+      <!-- KPI 3: Doanh thu bán thiết bị -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
         <div class="flex items-start justify-between gap-2">
-          <div class="text-xs font-bold text-slate-500">Cảnh báo sinh hiệu</div>
-          <%-- Đảo chiều màu: tăng ca bất thường là cảnh báo đỏ --%>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${summary.popAbnormalDiff > 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">
-            ${summary.popAbnormalDiff > 0 ? '+' : ''}${summary.popAbnormalDiff} so với kỳ trước
+          <div class="text-xs font-bold text-slate-500">Doanh thu bán thiết bị</div>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${summary.popDeviceRevenuePct >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
+            ${summary.popDeviceRevenuePct >= 0 ? '+' : ''}${summary.popDeviceRevenuePct}% kỳ trước
           </span>
         </div>
-        <div class="flex items-baseline justify-between mt-2">
-          <div class="text-2xl font-extrabold ${summary.abnormalCount > 0 ? 'text-rose-600' : 'text-slate-900'}">
-            ${summary.abnormalCount} ca
-          </div>
-          <button type="button" onclick="quickShiftFilter('ABNORMAL_HEALTH')"
-                  class="no-print text-[11px] font-bold text-rose-600 hover:underline">
-            Lọc xem &rarr;
-          </button>
+        <div class="text-2xl font-extrabold text-indigo-700 mt-2">
+          <fmt:formatNumber value="${summary.deviceRevenue}" type="number" groupingUsed="true" />đ
         </div>
         <div class="text-xs text-slate-500 mt-1.5">
-          Elderly bất thường lặp lại (&ge;2 ca): <strong class="text-rose-600">${summary.repeatAbnormalElderlyCount} người</strong>
+          Đã bán: <strong class="text-indigo-700">${summary.soldDeviceQty} thiết bị</strong> (${summary.paidDeviceOrders} đơn)
+        </div>
+      </div>
+
+      <!-- KPI 4: Tổng ca & Tỷ lệ hoàn thành -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-2">
+          <div class="text-xs font-bold text-slate-500">Tổng ca &amp; Hoàn thành</div>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${summary.popTotalPct >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
+            ${summary.popTotalPct >= 0 ? '+' : ''}${summary.popTotalPct}% kỳ trước
+          </span>
+        </div>
+        <div class="text-2xl font-extrabold text-slate-900 mt-2">
+          ${summary.totalBookings} ca
+          <span class="text-xs font-bold ${summary.completionRate >= 85 ? 'text-emerald-600' : (summary.completionRate >= 65 ? 'text-amber-600' : 'text-rose-600')}">
+            (${summary.completionRate}%)
+          </span>
+        </div>
+        <div class="text-xs text-slate-500 mt-1.5">
+          Đúng giờ: <strong class="text-slate-800">${summary.onTimeRate}%</strong> &bull;
+          Hủy: <strong class="text-rose-600">${summary.cancelledBookings}</strong>
         </div>
       </div>
 
@@ -289,6 +288,80 @@
       </div>
     </div>
 
+    <!-- ==================== 3B. BÁO CÁO DOANH THU BÁN THIẾT BỊ ==================== -->
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">
+            <i class="fa-solid fa-watch-smart text-indigo-600 mr-1.5"></i> Báo cáo Doanh thu Bán thiết bị
+          </h2>
+          <p class="text-xs text-slate-500">
+            Kỳ ${fromDate} &rarr; ${toDate} &bull; Đã bán <strong>${summary.soldDeviceQty}</strong> thiết bị (${summary.paidDeviceOrders} đơn thành công)
+          </p>
+        </div>
+        <div class="px-4 py-2 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-800">
+          Tổng doanh thu thiết bị: <span class="text-sm font-extrabold"><fmt:formatNumber value="${summary.deviceRevenue}" type="number" groupingUsed="true" />đ</span>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500 border-b border-slate-200">
+            <tr>
+              <th class="px-5 py-3">Mã đơn</th>
+              <th class="px-5 py-3">Thiết bị &amp; Model</th>
+              <th class="px-5 py-3 text-center">Số lượng</th>
+              <th class="px-5 py-3">Người nhận</th>
+              <th class="px-5 py-3">Trạng thái</th>
+              <th class="px-5 py-3">Ngày đặt</th>
+              <th class="px-5 py-3 text-right">Doanh thu</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <c:forEach var="d" items="${deviceOrders}">
+              <tr class="hover:bg-slate-50/70 transition">
+                <td class="px-5 py-3 font-mono text-xs font-bold text-slate-800">#<c:out value="${d.orderCode}" /></td>
+                <td class="px-5 py-3">
+                  <div class="font-bold text-slate-900"><c:out value="${d.deviceName}" /></div>
+                  <div class="text-xs text-slate-500"><c:out value="${d.model}" /></div>
+                </td>
+                <td class="px-5 py-3 text-center font-bold text-slate-800">${d.quantity}</td>
+                <td class="px-5 py-3">
+                  <div class="text-xs font-semibold text-slate-800"><c:out value="${d.receiverName}" /> (<c:out value="${d.receiverPhone}" />)</div>
+                  <div class="text-[11px] text-slate-500 max-w-xs truncate" title="${d.deliveryAddress}"><c:out value="${d.deliveryAddress}" /></div>
+                </td>
+                <td class="px-5 py-3 whitespace-nowrap">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${d.orderStatus == 'DELIVERED' ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}">
+                    <c:choose>
+                      <c:when test="${d.orderStatus == 'DELIVERED'}">Đã giao hàng</c:when>
+                      <c:when test="${d.orderStatus == 'SHIPPING'}">Đang giao</c:when>
+                      <c:when test="${d.orderStatus == 'CONFIRMED'}">Đã xác nhận</c:when>
+                      <c:otherwise>${d.orderStatus}</c:otherwise>
+                    </c:choose>
+                  </span>
+                  <div class="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                    ${d.paymentStatus == 'PAID' ? 'Đã thanh toán' : 'Thu khi giao (COD)'}
+                  </div>
+                </td>
+                <td class="px-5 py-3 text-xs text-slate-500 whitespace-nowrap">
+                  <fmt:formatDate value="${d.createdAt}" pattern="HH:mm dd/MM/yyyy" />
+                </td>
+                <td class="px-5 py-3 text-right font-extrabold text-indigo-700 whitespace-nowrap">
+                  <fmt:formatNumber value="${d.totalAmount}" type="number" groupingUsed="true" />đ
+                </td>
+              </tr>
+            </c:forEach>
+            <c:if test="${empty deviceOrders}">
+              <tr>
+                <td colspan="7" class="px-6 py-8 text-center text-slate-400 text-xs font-semibold">
+                  Chưa có đơn bán thiết bị thành công nào trong kỳ báo cáo này.
+                </td>
+              </tr>
+            </c:if>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- ==================== 4. DETAILED DATA TABLE ==================== -->
     <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
       <!-- Thanh công cụ trên bảng: Tìm kiếm, Sắp xếp, Số dòng/trang -->
@@ -303,7 +376,7 @@
         <div class="no-print flex flex-wrap items-center gap-2">
           <div class="relative">
             <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 text-xs"></i>
-            <input type="text" id="tableSearchInput" value="<c:out value='${q}' />"
+            <input type="text" id="tableSearchInput" maxlength="100" value="<c:out value='${q}' />"
                    onkeydown="if(event.key==='Enter'){applyTableControls();}"
                    placeholder="Mã ca, Elderly, Giám hộ, ĐD..."
                    class="rounded-xl border border-slate-300 pl-8 pr-3 py-1.5 text-xs w-56" />
@@ -343,7 +416,7 @@
               <th class="px-5 py-3.5">Người cao tuổi</th>
               <th class="px-5 py-3.5">Người giám hộ</th>
               <th class="px-5 py-3.5">Caregiver phụ trách</th>
-              <th class="px-5 py-3.5">Trạng thái &amp; Sức khỏe</th>
+              <th class="px-5 py-3.5">Trạng thái ca</th>
               <th class="px-5 py-3.5 text-right">Giá trị ca</th>
               <th class="px-5 py-3.5 text-center">Đánh giá</th>
               <th class="no-print px-5 py-3.5 text-right">Thao tác</th>
@@ -352,7 +425,7 @@
           <tbody class="divide-y divide-slate-100">
             <c:forEach var="r" items="${rows}">
               <c:set var="isLowRev" value="${not empty r.reviewRating && r.reviewRating <= 3}" />
-              <tr class="transition ${r.abnormal ? 'bg-rose-50/40 hover:bg-rose-50/80' : (isLowRev ? 'bg-amber-50/40 hover:bg-amber-50/80' : 'hover:bg-slate-50/70')}">
+              <tr class="transition ${isLowRev ? 'bg-amber-50/40 hover:bg-amber-50/80' : 'hover:bg-slate-50/70'}">
                 <!-- 1. Mã ca & Gói -->
                 <td class="px-5 py-3.5">
                   <div class="font-extrabold text-slate-900">#<c:out value="${r.bookingCode}" /></div>
@@ -362,15 +435,26 @@
                 <!-- 2. Thời gian ca -->
                 <td class="px-5 py-3.5 whitespace-nowrap">
                   <div class="text-xs font-bold text-slate-800">
-                    <fmt:formatDate value="${r.startTime}" pattern="HH:mm dd/MM/yyyy" />
+                    <span class="font-normal text-slate-500">Dự kiến:</span>
+                    <fmt:formatDate value="${r.startTime}" pattern="HH:mm" /> &ndash; <fmt:formatDate value="${r.endTime}" pattern="HH:mm" />
+                    <span class="font-normal text-slate-500">(<fmt:formatDate value="${r.startTime}" pattern="dd/MM/yyyy" />)</span>
                   </div>
                   <c:choose>
                     <c:when test="${not empty r.checkinTime}">
-                      <div class="text-[11px] text-slate-500 mt-0.5">
+                      <div class="text-[11px] text-emerald-700 font-semibold mt-0.5">
                         In: <fmt:formatDate value="${r.checkinTime}" pattern="HH:mm" />
-                        <c:if test="${not empty r.lateMinutes && r.lateMinutes > 10}">
-                          <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">Trễ ${r.lateMinutes}p</span>
+                        <c:if test="${not empty r.checkoutTime}">
+                          &bull; Out: <fmt:formatDate value="${r.checkoutTime}" pattern="HH:mm" />
+                          <c:if test="${not empty r.actualDurationDisplay}">(${r.actualDurationDisplay})</c:if>
                         </c:if>
+                        <c:choose>
+                          <c:when test="${not empty r.lateMinutes && r.lateMinutes > 10}">
+                            <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">Trễ ${r.lateMinutes}p</span>
+                          </c:when>
+                          <c:when test="${r.earlyCheckedInMinutes > 30}">
+                            <span class="ml-1 px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold">Sớm ${r.earlyCheckedInMinutes}p</span>
+                          </c:when>
+                        </c:choose>
                       </div>
                     </c:when>
                     <c:otherwise>
@@ -419,7 +503,7 @@
                   </c:choose>
                 </td>
 
-                <!-- 6. Trạng thái & Sức khỏe -->
+                <!-- 6. Trạng thái ca -->
                 <td class="px-5 py-3.5 whitespace-nowrap">
                   <div>
                     <c:choose>
@@ -435,20 +519,6 @@
                       <c:otherwise>
                         <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">${r.bookingStatus}</span>
                       </c:otherwise>
-                    </c:choose>
-                  </div>
-                  <div class="mt-1">
-                    <c:choose>
-                      <c:when test="${r.abnormal}">
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 text-[11px] font-bold">
-                          <i class="fa-solid fa-heart-circle-exclamation"></i> Sinh hiệu bất thường
-                        </span>
-                      </c:when>
-                      <c:when test="${r.hasReport}">
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 text-[11px] font-semibold">
-                          <i class="fa-solid fa-check"></i> Sinh hiệu ổn định
-                        </span>
-                      </c:when>
                     </c:choose>
                   </div>
                 </td>
@@ -480,20 +550,40 @@
 
                 <!-- 9. Thao tác (Drill-down Drawer & Điều phối) -->
                 <td class="no-print px-5 py-3.5 text-right whitespace-nowrap">
+                  <fmt:formatDate value="${r.startTime}" pattern="HH:mm" var="fmtStartHm"/>
+                  <fmt:formatDate value="${r.endTime}" pattern="HH:mm" var="fmtEndHm"/>
+                  <fmt:formatDate value="${r.startTime}" pattern="dd/MM/yyyy" var="fmtStartDate"/>
+                  <c:set var="drwScheduledStr" value="${fmtStartHm} - ${fmtEndHm} (${fmtStartDate})"/>
+                  <c:choose>
+                    <c:when test="${not empty r.checkinTime}">
+                      <fmt:formatDate value="${r.checkinTime}" pattern="HH:mm dd/MM" var="fmtInHm"/>
+                      <c:set var="drwActualStr" value="In ${fmtInHm}"/>
+                      <c:if test="${not empty r.checkoutTime}">
+                        <fmt:formatDate value="${r.checkoutTime}" pattern="HH:mm dd/MM" var="fmtOutHm"/>
+                        <c:set var="drwActualStr" value="${drwActualStr} - Out ${fmtOutHm}"/>
+                        <c:if test="${not empty r.actualDurationDisplay}">
+                          <c:set var="drwActualStr" value="${drwActualStr} (${r.actualDurationDisplay})"/>
+                        </c:if>
+                      </c:if>
+                      <c:if test="${not empty r.checkinMethodDisplay}">
+                        <c:set var="drwActualStr" value="${drwActualStr} • ${r.checkinMethodDisplay}"/>
+                      </c:if>
+                    </c:when>
+                    <c:otherwise>
+                      <c:set var="drwActualStr" value="Chưa Check-in"/>
+                    </c:otherwise>
+                  </c:choose>
                   <button type="button"
                           onclick="openDetailDrawer(this)"
                           data-code="<c:out value='${r.bookingCode}' />"
                           data-service="<c:out value='${r.serviceName}' />"
+                          data-scheduled="<c:out value='${drwScheduledStr}' />"
+                          data-actual="<c:out value='${drwActualStr}' />"
                           data-status="<c:out value='${r.bookingStatus}' />"
                           data-elderly="<c:out value='${r.recipientName}' />"
                           data-chronic="<c:out value='${not empty r.chronicConditions ? r.chronicConditions : "Không ghi nhận"}' />"
                           data-guardian="<c:out value='${r.guardianName}' /> (<c:out value='${r.guardianPhone}' />)"
                           data-caregiver="<c:out value='${r.caregiverName}' />"
-                          data-has-report="${r.hasReport}"
-                          data-abnormal="${r.abnormal}"
-                          data-bp="${not empty r.systolicBp ? r.systolicBp : '--'}/${not empty r.diastolicBp ? r.diastolicBp : '--'} mmHg"
-                          data-hr="${not empty r.heartRate ? r.heartRate : '--'} bpm"
-                          data-temp="${not empty r.temperature ? r.temperature : '--'} °C"
                           data-incidents="<c:out value='${not empty r.minorIncidents ? r.minorIncidents : "Không có"}' />"
                           data-summary="<c:out value='${not empty r.healthSummary ? r.healthSummary : "Chưa có báo cáo sau ca"}' />"
                           data-rating="${not empty r.reviewRating ? r.reviewRating : ''}"
@@ -555,7 +645,7 @@
       <div class="space-y-5">
         <div class="flex items-center justify-between border-b border-slate-100 pb-4">
           <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-brand-600">Chi tiết ca &amp; Báo cáo sức khỏe</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-brand-600">Chi tiết ca chăm sóc</span>
             <h3 id="drwCode" class="text-xl font-extrabold text-slate-900 mt-0.5">#BK</h3>
           </div>
           <button type="button" onclick="closeDetailDrawer()"
@@ -567,41 +657,19 @@
         <!-- Thông tin hành chính -->
         <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-2 text-sm">
           <div class="flex justify-between"><span class="text-slate-500">Gói dịch vụ:</span><strong id="drwService" class="text-slate-900 text-right"></strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Lịch đặt (dự kiến):</span><span id="drwScheduled" class="text-slate-800 font-semibold text-right"></span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Thực tế EVV:</span><span id="drwActual" class="text-emerald-700 font-bold text-right"></span></div>
           <div class="flex justify-between"><span class="text-slate-500">Người cao tuổi:</span><strong id="drwElderly" class="text-slate-900"></strong></div>
           <div class="flex justify-between"><span class="text-slate-500">Bệnh nền:</span><span id="drwChronic" class="text-slate-700 text-right"></span></div>
           <div class="flex justify-between"><span class="text-slate-500">Người giám hộ:</span><span id="drwGuardian" class="text-slate-800 font-semibold"></span></div>
           <div class="flex justify-between"><span class="text-slate-500">Caregiver:</span><span id="drwCaregiver" class="text-brand-700 font-bold"></span></div>
         </div>
 
-        <!-- Chỉ số sinh hiệu sau ca -->
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <h4 class="text-sm font-extrabold text-slate-900">
-              <i class="fa-solid fa-heart-pulse text-rose-500 mr-1.5"></i> Chỉ số sinh hiệu sau ca
-            </h4>
-            <span id="drwHealthBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
-          </div>
-          <div class="grid grid-cols-3 gap-2.5 text-center">
-            <div class="rounded-2xl border border-slate-200 p-3">
-              <div class="text-[11px] text-slate-500">Huyết áp</div>
-              <div id="drwBp" class="text-sm font-extrabold text-slate-900 mt-0.5"></div>
-            </div>
-            <div class="rounded-2xl border border-slate-200 p-3">
-              <div class="text-[11px] text-slate-500">Nhịp tim</div>
-              <div id="drwHr" class="text-sm font-extrabold text-slate-900 mt-0.5"></div>
-            </div>
-            <div class="rounded-2xl border border-slate-200 p-3">
-              <div class="text-[11px] text-slate-500">Nhiệt độ</div>
-              <div id="drwTemp" class="text-sm font-extrabold text-slate-900 mt-0.5"></div>
-            </div>
-          </div>
-          <div class="rounded-2xl bg-amber-50/60 border border-amber-200/80 p-3.5 text-xs space-y-1.5">
-            <div><strong class="text-slate-700">Sự cố nhỏ:</strong> <span id="drwIncidents" class="text-slate-700"></span></div>
-            <div><strong class="text-slate-700">Tóm tắt điều dưỡng:</strong> <span id="drwSummary" class="text-slate-800"></span></div>
-          </div>
+        <div class="rounded-2xl bg-amber-50/60 border border-amber-200/80 p-3.5 text-xs space-y-1.5">
+          <div><strong class="text-slate-700">S&#7921; c&#7889; nh&#7887;:</strong> <span id="drwIncidents" class="text-slate-700"></span></div>
+          <div><strong class="text-slate-700">T&#243;m t&#7855;t sau ca:</strong> <span id="drwSummary" class="text-slate-800"></span></div>
         </div>
 
-        <!-- Đánh giá của khách hàng -->
         <div id="drwReviewBox" class="space-y-2 hidden">
           <h4 class="text-sm font-extrabold text-slate-900">
             <i class="fa-solid fa-star text-amber-500 mr-1.5"></i> Đánh giá từ gia đình (<span id="drwRating"></span>&#9733;)
@@ -667,27 +735,14 @@
       const d = btn.dataset;
       document.getElementById('drwCode').textContent = '#' + d.code + ' (' + d.status + ')';
       document.getElementById('drwService').textContent = d.service;
+      document.getElementById('drwScheduled').textContent = d.scheduled || '--';
+      document.getElementById('drwActual').textContent = d.actual || '--';
       document.getElementById('drwElderly').textContent = d.elderly;
       document.getElementById('drwChronic').textContent = d.chronic;
       document.getElementById('drwGuardian').textContent = d.guardian;
       document.getElementById('drwCaregiver').textContent = d.caregiver;
-      document.getElementById('drwBp').textContent = d.bp;
-      document.getElementById('drwHr').textContent = d.hr;
-      document.getElementById('drwTemp').textContent = d.temp;
       document.getElementById('drwIncidents').textContent = d.incidents;
       document.getElementById('drwSummary').textContent = d.summary;
-
-      const badge = document.getElementById('drwHealthBadge');
-      if (d.abnormal === 'true') {
-        badge.textContent = 'Cảnh báo bất thường';
-        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
-      } else if (d.hasReport === 'true') {
-        badge.textContent = 'Sinh hiệu ổn định';
-        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
-      } else {
-        badge.textContent = 'Chưa nộp báo cáo';
-        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600';
-      }
 
       const revBox = document.getElementById('drwReviewBox');
       if (d.rating) {
