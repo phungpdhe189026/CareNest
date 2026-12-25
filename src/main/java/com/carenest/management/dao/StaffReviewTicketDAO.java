@@ -15,6 +15,9 @@ import java.util.Map;
  */
 public class StaffReviewTicketDAO {
 
+    /**
+     * Tính KPI tổng quan đánh giá cho Staff: tổng số đánh giá, số đánh giá thấp (<=3 sao) và số đánh giá chưa phản hồi.
+     */
     public Map<String, Integer> getKpis() throws SQLException {
         Map<String, Integer> kpis = new HashMap<>();
         kpis.put("totalReviews", 0);
@@ -39,6 +42,9 @@ public class StaffReviewTicketDAO {
         return kpis;
     }
 
+    /**
+     * Đếm tổng số đánh giá khớp bộ lọc để phục vụ phân trang phía server.
+     */
     public int countReviews(String ratingFilter, String replyFilter, String keyword) throws SQLException {
         List<Object> params = new ArrayList<>();
         String where = buildReviewWhere(ratingFilter, replyFilter, keyword, params);
@@ -58,6 +64,9 @@ public class StaffReviewTicketDAO {
         }
     }
 
+    /**
+     * Truy vấn danh sách đánh giá có phân trang (ưu tiên xếp đánh giá sao thấp lên đầu để Staff xử lý trước).
+     */
     public List<Map<String, Object>> searchReviews(
             String ratingFilter, String replyFilter, String keyword, int page, int pageSize)
             throws SQLException {
@@ -111,6 +120,9 @@ public class StaffReviewTicketDAO {
         return list;
     }
 
+    /**
+     * Xây dựng mệnh đề WHERE động theo bộ lọc số sao, trạng thái phản hồi và từ khóa tìm kiếm.
+     */
     private String buildReviewWhere(String ratingFilter, String replyFilter, String keyword, List<Object> params) {
         StringBuilder sql = new StringBuilder("WHERE 1=1 ");
         if ("LOW".equals(ratingFilter)) {
@@ -135,6 +147,9 @@ public class StaffReviewTicketDAO {
         return sql.toString();
     }
 
+    /**
+     * Gắn lần lượt danh sách tham số (Integer, String) vào PreparedStatement.
+     */
     private void bindParams(PreparedStatement ps, List<Object> params) throws SQLException {
         for (int i = 0; i < params.size(); i++) {
             Object val = params.get(i);
@@ -146,6 +161,10 @@ public class StaffReviewTicketDAO {
         }
     }
 
+    /**
+     * Lưu phản hồi của Staff vào bảng Reviews và gửi thông báo REVIEW_REPLIED cho khách hàng
+     * trong cùng một Transaction (khóa dòng FOR UPDATE).
+     */
     public boolean replyReview(int reviewId, int staffId, String staffReply) throws SQLException {
         String findSql = "SELECT r.customer_user_id, r.booking_id, b.booking_code "
                 + "FROM Reviews r JOIN Bookings b ON r.booking_id = b.booking_id "

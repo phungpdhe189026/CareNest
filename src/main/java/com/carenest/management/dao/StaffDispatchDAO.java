@@ -37,6 +37,10 @@ public class StaffDispatchDAO {
             "((b.booking_status IN ('SEARCHING_CAREGIVER', 'WAIT_CAREGIVER_ACCEPT', 'CONFIRMED', 'WAIT_REPLACEMENT_CONFIRM', 'CHECKIN_PENDING_OVERRIDE') AND b.start_time < NOW()) "
             + "OR (b.booking_status = 'IN_PROGRESS' AND b.end_time < NOW()))";
 
+    /**
+     * Tính 5 chỉ số KPI trên màn hình Điều phối ca: đơn trễ giờ, chờ gán người, đã có ĐD,
+     * đơn hủy do ĐD báo sự cố và tổng lượt loại trừ trong BookingExcludedCaregivers.
+     */
     public Map<String, Integer> getDispatchKpis() throws SQLException {
         Map<String, Integer> kpis = new HashMap<>();
         kpis.put("unassignedCount", 0);
@@ -73,6 +77,9 @@ public class StaffDispatchDAO {
         return kpis;
     }
 
+    /**
+     * Đếm tổng số đơn điều phối khớp bộ lọc để phục vụ phân trang 20 bản ghi/trang.
+     */
     public int countDispatchBookings(
             String tabFilter, String modeFilter, String slaFilter, LocalDate dateFilter, String keyword)
             throws SQLException {
@@ -94,6 +101,10 @@ public class StaffDispatchDAO {
         }
     }
 
+    /**
+     * Truy vấn danh sách đơn điều phối có phân trang, ưu tiên xếp các đơn trễ giờ và sự cố lên đầu,
+     * kèm thông tin điều dưỡng, khách hàng, báo cáo sau ca và tóm tắt lịch sử loại trừ.
+     */
     public List<Map<String, Object>> searchDispatchBookings(
             String tabFilter, String modeFilter, String slaFilter, LocalDate dateFilter,
             String keyword, int page, int pageSize) throws SQLException {
@@ -188,6 +199,11 @@ public class StaffDispatchDAO {
         return list;
     }
 
+    /**
+     * Lấy danh sách ứng viên điều dưỡng sẵn sàng cho modal Gán/Đổi ĐD:
+     * đúng dịch vụ, tài khoản ACTIVE/không khóa/không đình chỉ, không nằm trong danh sách loại trừ,
+     * không đang Check-in ca khác, không trùng lịch (đệm 30 phút), tính khoảng cách Haversine và xếp Online/gần nhất lên đầu.
+     */
     public Map<String, Object> getBookingCandidatesPayload(int bookingId) throws SQLException {
         Map<String, Object> payload = new HashMap<>();
         String bSql = "SELECT b.booking_id, b.booking_code, b.service_id, b.caregiver_id, "
@@ -320,10 +336,18 @@ public class StaffDispatchDAO {
         }
     }
 
+    /**
+     * Gán mới hoặc đổi điều dưỡng cho đơn đặt lịch (không ghi nhận vi phạm cho ĐD cũ).
+     */
     public String assignOrReplaceCaregiver(int bookingId, int newCaregiverId, String reason) throws SQLException {
         return assignOrReplaceCaregiver(bookingId, newCaregiverId, reason, false, null, null);
     }
 
+    /**
+     * Gán mới, đổi điều dưỡng hoặc khôi phục đơn hủy do sự cố trong Transaction (khóa dòng FOR UPDATE):
+     * chặn nếu đã có PostShiftReports hoặc quá giờ end_time; kiểm tra ứng viên không bị đình chỉ/đang bận/trùng lịch;
+     * ghi loại trừ + tùy chọn ghi vi phạm cho ĐD cũ; cập nhật CONFIRMED và gửi thông báo cho các bên liên quan.
+     */
     public String assignOrReplaceCaregiver(int bookingId, int newCaregiverId, String reason,
                                            boolean recordViolation, String violationType, Integer handledByUserId)
             throws SQLException {
@@ -516,10 +540,17 @@ public class StaffDispatchDAO {
         }
     }
 
+    /**
+     * Thu hồi đơn đặt trước về chợ đơn (không ghi nhận vi phạm cho ĐD hiện tại).
+     */
     public String unassignBackToMarket(int bookingId, String reason, boolean excludeCurrent) throws SQLException {
         return unassignBackToMarket(bookingId, reason, excludeCurrent, false, null, null);
     }
 
+    /**
+     * Thu hồi đơn đặt trước (SCHEDULED) về chợ đơn (WAIT_CAREGIVER_ACCEPT) trong Transaction:
+     * chặn đơn INSTANT, chặn nếu đã nộp báo cáo sau ca hoặc quá giờ kết thúc; tùy chọn loại trừ & ghi vi phạm ĐD cũ.
+     */
     public String unassignBackToMarket(int bookingId, String reason, boolean excludeCurrent,
                                        boolean recordViolation, String violationType, Integer handledByUserId)
             throws SQLException {
@@ -627,6 +658,10 @@ public class StaffDispatchDAO {
         }
     }
 
+    /**
+     * Hủy đơn đặt ngay (INSTANT) do điều dưỡng gặp sự cố trong Transaction:
+     * chuyển CANCELLED, hoàn điểm Loyalty, đánh dấu REFUND_REQUIRED nếu đã thanh toán và gửi thông báo.
+     */
     public String cancelInstantOrderByStaff(int bookingId, String reason, boolean excludeCurrent) throws SQLException {
         String lockSql = "SELECT booking_code, booking_mode, booking_status, payment_status, "
                 + "creator_user_id, caregiver_id, "
@@ -733,6 +768,10 @@ public class StaffDispatchDAO {
      * - If already PAID or markPaidExternal=true: marks COMPLETED (and PAID) with checkout_time = end_time.
      * - If UNPAID and markPaidExternal=false: moves to PENDING_FINAL_PAYMENT with checkout_time = end_time.
      */
+    /**
+     * Đóng cưỡng bức ca làm việc IN_PROGRESS đã quá giờ end_time (ĐD quên Check-out) trong Transaction:
+     * ghi checkout_time, chốt COMPLETED (tính thù lao & cộng điểm Loyalty) nếu đã thanh toán hoặc chuyển PENDING_FINAL_PAYMENT.
+     */
     public String forceCloseOverdueShift(int bookingId, String reason, boolean markPaidExternal) throws SQLException {
         String lockSql = "SELECT booking_code, booking_status, payment_status, creator_user_id, caregiver_id, "
                 + "CASE WHEN end_time <= NOW() THEN 1 ELSE 0 END AS is_past_end_time "
@@ -833,10 +872,17 @@ public class StaffDispatchDAO {
      * Cancels an overdue un-checked-in booking (No-show / expired past end_time) for both SCHEDULED and INSTANT modes.
      * Marks PAID orders as REFUND_REQUIRED and optionally logs assigned caregiver in BookingExcludedCaregivers.
      */
+    /**
+     * Hủy đơn quá hạn chưa Check-in (No-show) mà không ghi nhận vi phạm cho ĐD.
+     */
     public String cancelOverdueNoShowOrder(int bookingId, String reason, boolean excludeCurrent) throws SQLException {
         return cancelOverdueNoShowOrder(bookingId, reason, excludeCurrent, false, null, null);
     }
 
+    /**
+     * Hủy đơn quá hạn chưa Check-in (No-show) trong Transaction:
+     * chuyển CANCELLED, hoàn điểm Loyalty, đẩy hàng đợi hoàn tiền nếu đã thanh toán, ghi loại trừ & tùy chọn ghi vi phạm NO_SHOW.
+     */
     public String cancelOverdueNoShowOrder(int bookingId, String reason, boolean excludeCurrent,
                                            boolean recordViolation, String violationType, Integer handledByUserId)
             throws SQLException {
@@ -944,6 +990,9 @@ public class StaffDispatchDAO {
         }
     }
 
+    /**
+     * Đếm tổng số bản ghi nhật ký loại trừ (BookingExcludedCaregivers) khớp bộ lọc ngày và từ khóa.
+     */
     public int countExclusionLogs(LocalDate dateFilter, String keyword) throws SQLException {
         List<Object> params = new ArrayList<>();
         String where = buildExclusionWhere(dateFilter, keyword, params);
@@ -961,6 +1010,9 @@ public class StaffDispatchDAO {
         }
     }
 
+    /**
+     * Lấy danh sách nhật ký điều dưỡng bỏ ca / bị loại trừ có phân trang (tab Nhật ký loại trừ).
+     */
     public List<Map<String, Object>> getExclusionLogs(
             LocalDate dateFilter, String keyword, int page, int pageSize) throws SQLException {
         List<Object> params = new ArrayList<>();
@@ -1002,6 +1054,9 @@ public class StaffDispatchDAO {
         return list;
     }
 
+    /**
+     * Xóa bản ghi loại trừ theo cặp (booking_id, caregiver_id) để mở khóa nhận lại đơn cho điều dưỡng.
+     */
     public boolean removeExclusion(int bookingId, int caregiverId) throws SQLException {
         String sql = "DELETE FROM BookingExcludedCaregivers WHERE booking_id = ? AND caregiver_id = ?";
         try (Connection conn = DbContext.getConnection();
@@ -1012,6 +1067,9 @@ public class StaffDispatchDAO {
         }
     }
 
+    /**
+     * Xây dựng mệnh đề WHERE động cho danh sách đơn điều phối theo tab, chế độ đặt, tiến độ SLA, ngày và từ khóa.
+     */
     private String buildDispatchWhere(
             String tabFilter, String modeFilter, String slaFilter, LocalDate dateFilter,
             String keyword, List<Object> params) {
@@ -1057,6 +1115,9 @@ public class StaffDispatchDAO {
         return sb.toString();
     }
 
+    /**
+     * Xây dựng mệnh đề WHERE động cho tab Nhật ký loại trừ theo ngày và từ khóa.
+     */
     private String buildExclusionWhere(LocalDate dateFilter, String keyword, List<Object> params) {
         StringBuilder sb = new StringBuilder("WHERE 1=1 ");
         if (dateFilter != null) {
@@ -1073,6 +1134,9 @@ public class StaffDispatchDAO {
         return sb.toString();
     }
 
+    /**
+     * Gắn lần lượt danh sách tham số (Date, Integer, String) vào PreparedStatement.
+     */
     private void bindParams(PreparedStatement ps, List<Object> params) throws SQLException {
         for (int i = 0; i < params.size(); i++) {
             Object val = params.get(i);
@@ -1086,6 +1150,9 @@ public class StaffDispatchDAO {
         }
     }
 
+    /**
+     * Chuẩn hóa mã loại vi phạm theo whitelist (trả về fallback nếu null hoặc không hợp lệ).
+     */
     private String normalizeViolationType(String raw, String fallback) {
         if (raw == null || raw.isBlank()) {
             return fallback;
@@ -1096,6 +1163,9 @@ public class StaffDispatchDAO {
         };
     }
 
+    /**
+     * Chèn một bản ghi thông báo mới vào bảng Notifications trong cùng Connection Transaction.
+     */
     private void insertNotification(Connection conn, int userId, int bookingId,
                                     String type, String title, String message, String actionUrl)
             throws SQLException {

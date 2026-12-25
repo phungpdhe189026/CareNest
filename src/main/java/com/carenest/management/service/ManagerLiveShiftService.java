@@ -18,6 +18,10 @@ public class ManagerLiveShiftService {
 
     private final ManagerLiveShiftDAO liveShiftDAO = new ManagerLiveShiftDAO();
 
+    /**
+     * Tải toàn bộ dữ liệu cho màn hình Giám sát ca làm việc trực tiếp của Manager (/manager/shifts):
+     * chuẩn hóa bộ lọc, lấy KPI nhân sự, phân trang 20 bản ghi và gắn badge cảnh báo trễ/treo ca.
+     */
     public Map<String, Object> loadLiveShiftDashboard(
             String rawKeyword,
             String rawStatus,
@@ -70,10 +74,17 @@ public class ManagerLiveShiftService {
         return model;
     }
 
+    /**
+     * Bật/tắt trạng thái sẵn sàng nhận ca (is_available) của một điều dưỡng.
+     */
     public boolean toggleCaregiverAvailability(int caregiverId) throws SQLException {
         return liveShiftDAO.toggleCaregiverAvailability(caregiverId);
     }
 
+    /**
+     * Gắn badge cảnh báo vận hành cho từng dòng ca làm việc:
+     * Trễ Check-in (quá start_time chưa vào ca), Treo Check-out (quá end_time chưa kết thúc), hoặc Vào trễ (> 10 phút).
+     */
     private void enrichAlertBadge(Map<String, Object> row) {
         String st = (String) row.get("bookingStatus");
         int minsSinceStart = ((Number) row.getOrDefault("minsSinceStart", 0)).intValue();
@@ -96,6 +107,9 @@ public class ManagerLiveShiftService {
         row.put("alertLabel", alertLabel);
     }
 
+    /**
+     * Định dạng thời lượng từ tổng số phút sang chuỗi dễ đọc (VD: 25p, 2h 15p, 1 ngày 3h).
+     */
     private String formatDuration(int totalMinutes) {
         int mins = Math.max(1, totalMinutes);
         if (mins < 60) {
@@ -111,6 +125,9 @@ public class ManagerLiveShiftService {
         return remHours > 0 ? (days + " ngày " + remHours + "h") : (days + " ngày");
     }
 
+    /**
+     * Chuẩn hóa tab trạng thái ca theo whitelist (mặc định IN_PROGRESS).
+     */
     private String normalizeStatus(String raw) {
         if (raw == null || raw.isBlank()) {
             return "IN_PROGRESS";
@@ -121,6 +138,9 @@ public class ManagerLiveShiftService {
         };
     }
 
+    /**
+     * Chuẩn hóa bộ lọc trạng thái sẵn sàng của điều dưỡng (AVAILABLE, UNAVAILABLE, ALL).
+     */
     private String normalizeAvailability(String raw) {
         if (raw == null || raw.isBlank()) {
             return "ALL";
@@ -131,6 +151,9 @@ public class ManagerLiveShiftService {
         };
     }
 
+    /**
+     * Chuẩn hóa tiêu chí sắp xếp danh sách ca theo whitelist.
+     */
     private String normalizeSort(String raw) {
         if (raw == null || raw.isBlank()) {
             return "checkin_desc";
@@ -141,14 +164,23 @@ public class ManagerLiveShiftService {
         };
     }
 
+    /**
+     * Cắt khoảng trắng chuỗi tìm kiếm; trả về null nếu chuỗi rỗng.
+     */
     private String trimOrNull(String val) {
         return (val != null && !val.isBlank()) ? val.trim() : null;
     }
 
+    /**
+     * Cắt khoảng trắng chuỗi; trả về giá trị mặc định nếu null hoặc rỗng.
+     */
     private String trimOrDefault(String val, String fallback) {
         return (val != null && !val.isBlank()) ? val.trim() : fallback;
     }
 
+    /**
+     * Parse chuỗi sang số nguyên; trả về fallback nếu sai định dạng.
+     */
     private int parseIntOrDefault(String raw, int fallback) {
         if (raw == null || raw.isBlank()) {
             return fallback;
@@ -160,6 +192,9 @@ public class ManagerLiveShiftService {
         }
     }
 
+    /**
+     * Parse chuỗi ngày yyyy-MM-dd sang LocalDate; trả về null nếu rỗng hoặc không hợp lệ.
+     */
     private LocalDate parseDateOrNull(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;

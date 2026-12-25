@@ -295,250 +295,311 @@ SELECT u.user_id, NULL, 0, 'NONE', 'Ông Đỗ Văn Hùng', '1948-06-22', 'MALE'
 FROM Users u WHERE u.phone = '0901000026'
   AND NOT EXISTS (SELECT 1 FROM CareRecipients cr WHERE cr.elderly_user_id = u.user_id);
 
--- 7. Bookings (Đa dạng trạng thái, từ nhiều Customer khác nhau, KHÔNG chồng chéo lịch của cùng 1 Caregiver)
+-- ============================================================================
+-- 7. BỘ DỮ LIỆU DEMO THUYẾT TRÌNH — SÁNG 26/12/2026 LÚC 07:30
+-- Đã loại bỏ toàn bộ dữ liệu cũ bị trùng/lệch; chỉ giữ đúng các case chuẩn cho 7 màn hình.
+-- ============================================================================
 
--- 7a. WAIT_CAREGIVER_ACCEPT (5 đơn chờ nhận ca - caregiver_id = NULL)
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-FUT-001', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, NULL,
-       DATE_ADD(NOW(), INTERVAL 2 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 2 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_LATER', 'UNPAID', 'WAIT_CAREGIVER_ACCEPT'
+-- 7a. Bật Online cho 5 Caregiver rảnh (để KPI "Đang bật nhận đơn" & modal Điều phối có ứng viên Online)
+UPDATE Caregivers c
+JOIN Users u ON u.user_id = c.caregiver_id
+SET c.is_online = 1, c.is_available = 1
+WHERE u.phone IN ('0901000009', '0901000032', '0901000036', '0901000037', '0901000038');
+
+-- 7b. ĐƠN CHƯA CÓ NGƯỜI (/staff/dispatch -> Tab "Chưa có người")
+-- 3 đơn Đặt trước (SCHEDULED - WAIT_CAREGIVER_ACCEPT) + 1 đơn Đặt ngay (INSTANT - SEARCHING_CAREGIVER)
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-WAIT-01', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, NULL,
+       '2026-12-26 10:00:00', '2026-12-26 14:00:00',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, 'PAY_NOW', 'PAID', 'WAIT_CAREGIVER_ACCEPT'
 FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc sinh hoạt tại nhà'
 WHERE u.phone = '0901000005' LIMIT 1;
 
 INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-FUT-002', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, NULL,
-       DATE_ADD(NOW(), INTERVAL 3 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 3 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_NOW', 'PAID', 'WAIT_CAREGIVER_ACCEPT'
+SELECT 'CN-2612-WAIT-02', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, NULL,
+       '2026-12-27 08:00:00', '2026-12-27 12:00:00',
+       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_LATER', 'UNPAID', 'WAIT_CAREGIVER_ACCEPT'
 FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Đồng hành đi khám bệnh'
 WHERE u.phone = '0901000004' LIMIT 1;
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-FUT-003', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, NULL,
-       DATE_ADD(NOW(), INTERVAL 1 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 1 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_NOW', 'PAID', 'WAIT_CAREGIVER_ACCEPT'
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-WAIT-03', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, NULL,
+       '2026-12-26 13:30:00', '2026-12-26 15:30:00',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, 'PAY_NOW', 'PAID', 'WAIT_CAREGIVER_ACCEPT'
 FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Tập vật lý trị liệu tại nhà'
 WHERE u.phone = '0901000013' LIMIT 1;
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-FUT-004', 'INSTANT', u.user_id, u.user_id, cr.recipient_id, s.service_id, NULL,
-       DATE_ADD(NOW(), INTERVAL 1 HOUR), DATE_ADD(NOW(), INTERVAL (1 + s.duration_hours) HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_NOW', 'PAID', 'WAIT_CAREGIVER_ACCEPT'
-FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc ăn uống & dinh dưỡng tại nhà'
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, search_expires_at, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-INST-01', 'INSTANT', u.user_id, u.user_id, cr.recipient_id, s.service_id, NULL,
+       '2026-12-26 07:25:00', '2026-12-26 11:25:00', '2026-12-26 09:00:00',
+       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_LATER', 'UNPAID', 'SEARCHING_CAREGIVER'
+FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc sinh hoạt tại nhà'
 WHERE u.phone = '0901000020' LIMIT 1;
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-FUT-005', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, NULL,
-       DATE_ADD(NOW(), INTERVAL 5 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 5 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_LATER', 'UNPAID', 'WAIT_CAREGIVER_ACCEPT'
-FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc toàn diện tại nhà'
-WHERE u.phone = '0901000026' LIMIT 1;
-
--- 7b. IN_PROGRESS (3 đơn đang thực hiện - thuộc 3 Caregiver Online khác nhau)
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-PROG-001', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_SUB(NOW(), INTERVAL 1 HOUR), DATE_ADD(NOW(), INTERVAL 3 HOUR), DATE_SUB(NOW(), INTERVAL 1 HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_NOW', 'PAID', 'IN_PROGRESS'
+-- 7c. ĐƠN ĐÃ CÓ NGƯỜI (/staff/dispatch -> Tab "Đã có người" & /manager/shifts)
+-- Case 1: Đang trong ca ĐÚNG GIỜ (06:30 - 10:30, Check-in 06:28) — ĐD Nguyễn Thị Mai (0901000003)
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkin_method, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-PROG-01', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-12-26 06:30:00', '2026-12-26 10:30:00', '2026-12-26 06:28:00', 'OTP_GPS',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, 'PAY_NOW', 'PAID', 'IN_PROGRESS'
 FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc sinh hoạt tại nhà' JOIN Users cg ON cg.phone = '0901000003'
 WHERE u.phone = '0901000005' LIMIT 1;
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-PROG-002', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_ADD(NOW(), INTERVAL 2 HOUR), DATE_SUB(NOW(), INTERVAL 2 HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_NOW', 'PAID', 'IN_PROGRESS'
+-- Case 2: Đang trong ca VÀO TRỄ 20 PHÚT (06:00 - 10:00, Check-in 06:20) -> badge vàng "Vào trễ 20p" — ĐD Trần Văn Hùng (0901000006)
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkin_method, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-PROG-02', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-12-26 06:00:00', '2026-12-26 10:00:00', '2026-12-26 06:20:00', 'OTP_GPS',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, 'PAY_NOW', 'PAID', 'IN_PROGRESS'
 FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Phục hồi chức năng sau chấn thương' JOIN Users cg ON cg.phone = '0901000006'
 WHERE u.phone = '0901000021' LIMIT 1;
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-PROG-003', 'INSTANT', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_SUB(NOW(), INTERVAL 1 HOUR), DATE_ADD(NOW(), INTERVAL 5 HOUR), DATE_SUB(NOW(), INTERVAL 1 HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_LATER', 'UNPAID', 'IN_PROGRESS'
-FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc phục hồi sau phẫu thuật' JOIN Users cg ON cg.phone = '0901000030'
-WHERE u.phone = '0901000020' LIMIT 1;
-
--- 7c. ACCEPTED (5 đơn đã nhận ca trong tương lai - không trùng lịch với IN_PROGRESS hay với nhau)
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-ACC-001', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_ADD(NOW(), INTERVAL 4 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 4 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_NOW', 'PAID', 'ACCEPTED'
-FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc sinh hoạt tại nhà' JOIN Users cg ON cg.phone = '0901000007'
+-- Case 3: Ca đêm TREO CHECK-OUT quá 1h30 lúc 07:30 (25/12 22:00 - 26/12 06:00) -> demo nút "Đóng ca quá hạn" (force_close) & badge đỏ "Treo Check-out" — ĐD Phạm Quốc Bảo (0901000008)
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkin_method, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-STUCK-01', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-12-25 22:00:00', '2026-12-26 06:00:00', '2026-12-25 22:02:00', 'OTP_GPS',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'IN_PROGRESS'
+FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Trông nom ca đêm tại nhà' JOIN Users cg ON cg.phone = '0901000008'
 WHERE u.phone = '0901000014' LIMIT 1;
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-ACC-002', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_ADD(NOW(), INTERVAL 6 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 6 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_LATER', 'UNPAID', 'ACCEPTED'
-FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Đồng hành đi khám bệnh' JOIN Users cg ON cg.phone = '0901000007'
+-- Case 4: Ca CONFIRMED TRỄ CHECK-IN 30 phút lúc 07:30 (07:00 - 11:00) -> badge đỏ "Trễ Check-in 30p", demo Đổi ĐD / Thu hồi — ĐD Lê Thị Hương (0901000007)
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-LATE-01', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-12-26 07:00:00', '2026-12-26 11:00:00',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, 'PAY_NOW', 'PAID', 'CONFIRMED'
+FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc sinh hoạt tại nhà' JOIN Users cg ON cg.phone = '0901000007'
+WHERE u.phone = '0901000004' LIMIT 1;
+
+-- Case 5: Ca CONFIRMED chiều nay (14:00 - 18:00, Đúng tiến độ) -> demo Đổi ĐD / Thu hồi bình thường — ĐD Bùi Thị Ngọc (0901000030)
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-CONF-01', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-12-26 14:00:00', '2026-12-26 18:00:00',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, 'PAY_NOW', 'PAID', 'CONFIRMED'
+FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc phục hồi sau phẫu thuật' JOIN Users cg ON cg.phone = '0901000030'
 WHERE u.phone = '0901000022' LIMIT 1;
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-ACC-003', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_ADD(NOW(), INTERVAL 2 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 2 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_NOW', 'PAID', 'ACCEPTED'
-FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Trông nom ca đêm tại nhà' JOIN Users cg ON cg.phone = '0901000008'
-WHERE u.phone = '0901000023' LIMIT 1;
+-- 7d. ĐƠN HOÀN THÀNH (COMPLETED) — Phủ đủ Màn 3 (Đánh giá), Màn 6 (Khiếu nại <24h vs >24h) & Màn 1 (Báo cáo kỳ này vs kỳ trước)
+-- Case 6: Hoàn thành chiều 25/12 (cách 07:30 ngày 26/12 là 13.5h < 24h), CÓ PostShiftReports, CHƯA Review & CHƯA Ticket
+-- -> Tài khoản 0901000005 (Ông Nguyễn Văn An) dùng để demo Gửi đánh giá 1 lần & Báo cáo sự cố (< 24h)
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, checkin_method, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-NEW-REV', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-12-25 14:00:00', '2026-12-25 18:00:00', '2026-12-25 13:58:00', '2026-12-25 18:02:00', 'OTP_GPS',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'COMPLETED'
+FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc sinh hoạt tại nhà' JOIN Users cg ON cg.phone = '0901000036'
+WHERE u.phone = '0901000005' LIMIT 1;
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-ACC-004', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_ADD(NOW(), INTERVAL 3 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 3 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_NOW', 'PAID', 'ACCEPTED'
-FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Tập vật lý trị liệu tại nhà' JOIN Users cg ON cg.phone = '0901000031'
-WHERE u.phone = '0901000024' LIMIT 1;
+INSERT IGNORE INTO PostShiftReports (booking_id, caregiver_id, systolic_bp, diastolic_bp, heart_rate, temperature, minor_incidents, health_summary, has_abnormal_trend, submitted_at)
+SELECT b.booking_id, b.caregiver_id, 124, 78, 74, 36.6, 'Không có sự cố bất thường',
+       'Ông ăn uống tốt, uống thuốc huyết áp đúng giờ, tinh thần thoải mái, đi lại nhẹ nhàng trong nhà.', 0, '2026-12-25 18:00:00'
+FROM Bookings b WHERE b.booking_code = 'CN-2612-NEW-REV'
+  AND NOT EXISTS (SELECT 1 FROM PostShiftReports r WHERE r.booking_id = b.booking_id);
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-ACC-005', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_ADD(NOW(), INTERVAL 3 DAY), DATE_ADD(DATE_ADD(NOW(), INTERVAL 3 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_NOW', 'PAID', 'ACCEPTED'
-FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Đồng hành đi khám bệnh' JOIN Users cg ON cg.phone = '0901000003'
-WHERE u.phone = '0901000025' LIMIT 1;
-
--- 7d. COMPLETED (6 đơn hoàn thành trong quá khứ) + Reviews
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
-SELECT 'CN-DONE-001', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 5 DAY), INTERVAL s.duration_hours HOUR),
-       DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 5 DAY), INTERVAL s.duration_hours HOUR),
+-- Case 7: Hoàn thành 22/12 (> 24h) cho 0901000005 — ĐÃ có Review 5★ + Staff phản hồi -> chứng minh ẩn nút Báo cáo sự cố (>24h) & chỉ đọc Review
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, checkin_method, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-DONE-01', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-12-22 08:00:00', '2026-12-22 12:00:00', '2026-12-22 07:55:00', '2026-12-22 12:00:00', 'OTP_GPS',
        cr.address, cr.lat, cr.lng, s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'COMPLETED'
 FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc sinh hoạt tại nhà' JOIN Users cg ON cg.phone = '0901000003'
 WHERE u.phone = '0901000005' LIMIT 1;
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
-SELECT 'CN-REV-001', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 4 DAY), INTERVAL s.duration_hours HOUR),
-       DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 4 DAY), INTERVAL s.duration_hours HOUR),
+-- Các đơn COMPLETED khác trong tháng 12/2026 (ngày 18, 20, 23, 24/12) cho Báo cáo & Đánh giá Staff
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, checkin_method, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-DONE-02', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-12-24 08:00:00', '2026-12-24 12:00:00', '2026-12-24 08:22:00', '2026-12-24 12:05:00', 'OTP_GPS',
        cr.address, cr.lat, cr.lng, s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'COMPLETED'
 FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc sinh hoạt tại nhà' JOIN Users cg ON cg.phone = '0901000003'
 WHERE u.phone = '0901000004' LIMIT 1;
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
-SELECT 'CN-REV-002', 'INSTANT', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 3 DAY), INTERVAL s.duration_hours HOUR),
-       DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 3 DAY), INTERVAL s.duration_hours HOUR),
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, checkin_method, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-DONE-03', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-12-23 09:00:00', '2026-12-23 13:00:00', '2026-12-23 09:00:00', '2026-12-23 13:00:00', 'OTP_GPS',
        cr.address, cr.lat, cr.lng, s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'COMPLETED'
-FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Tập vật lý trị liệu tại nhà' JOIN Users cg ON cg.phone = '0901000006'
-WHERE u.phone = '0901000005' LIMIT 1;
-
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
-SELECT 'CN-DONE-002', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 7 DAY), INTERVAL s.duration_hours HOUR),
-       DATE_SUB(NOW(), INTERVAL 7 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 7 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'COMPLETED'
-FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc toàn diện tại nhà' JOIN Users cg ON cg.phone = '0901000032'
+FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Đồng hành đi khám bệnh' JOIN Users cg ON cg.phone = '0901000032'
 WHERE u.phone = '0901000022' LIMIT 1;
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
-SELECT 'CN-DONE-003', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 10 DAY), INTERVAL s.duration_hours HOUR),
-       DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 10 DAY), INTERVAL s.duration_hours HOUR),
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, checkin_method, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-DONE-04', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-12-20 08:00:00', '2026-12-20 16:00:00', '2026-12-20 07:58:00', '2026-12-20 16:00:00', 'OTP_GPS',
        cr.address, cr.lat, cr.lng, s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'COMPLETED'
-FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Trông nom ca đêm tại nhà' JOIN Users cg ON cg.phone = '0901000033'
+FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc toàn diện tại nhà' JOIN Users cg ON cg.phone = '0901000032'
 WHERE u.phone = '0901000024' LIMIT 1;
 
--- Reviews cho các đơn COMPLETED
-INSERT IGNORE INTO Reviews (booking_id, customer_user_id, caregiver_id, rating, comment)
-SELECT b.booking_id, b.creator_user_id, b.caregiver_id, 5, 'Điều dưỡng Mai rất tận tâm, chu đáo và đúng giờ.'
-FROM Bookings b WHERE b.booking_code = 'CN-DONE-001'
-  AND NOT EXISTS (SELECT 1 FROM Reviews r WHERE r.booking_id = b.booking_id);
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, checkin_method, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
+SELECT 'CN-2612-DONE-05', 'INSTANT', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-12-18 13:00:00', '2026-12-18 19:00:00', '2026-12-18 13:02:00', '2026-12-18 19:00:00', 'OTP_GPS',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'COMPLETED'
+FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc phục hồi sau phẫu thuật' JOIN Users cg ON cg.phone = '0901000006'
+WHERE u.phone = '0901000021' LIMIT 1;
 
-INSERT IGNORE INTO Reviews (booking_id, customer_user_id, caregiver_id, rating, comment)
-SELECT b.booking_id, b.creator_user_id, b.caregiver_id, 2,
-       'Điều dưỡng đến trễ khoảng 20 phút so với giờ hẹn, tuy nhiên thái độ chăm sóc vẫn nhẹ nhàng.'
-FROM Bookings b WHERE b.booking_code = 'CN-REV-001' AND b.caregiver_id IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM Reviews r WHERE r.booking_id = b.booking_id);
-
-INSERT IGNORE INTO Reviews (booking_id, customer_user_id, caregiver_id, rating, comment, staff_reply, replied_by_staff_id, replied_at)
-SELECT b.booking_id, b.creator_user_id, b.caregiver_id, 5,
-       'Chăm sóc rất chu đáo, hướng dẫn tập vận động nhẹ nhàng, gia đình rất hài lòng.',
-       'AnTâmCare cảm ơn gia đình đã tin tưởng và gửi đánh giá tích cực!',
-       stf.user_id, NOW()
-FROM Bookings b
-JOIN Users stf ON stf.phone = '0901000002'
-WHERE b.booking_code = 'CN-REV-002' AND b.caregiver_id IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM Reviews r WHERE r.booking_id = b.booking_id);
-
-INSERT IGNORE INTO Reviews (booking_id, customer_user_id, caregiver_id, rating, comment)
-SELECT b.booking_id, b.creator_user_id, b.caregiver_id, 5, 'Chị Thanh làm việc rất chuyên nghiệp, mẹ tôi rất quý.'
-FROM Bookings b WHERE b.booking_code = 'CN-DONE-002' AND b.caregiver_id IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM Reviews r WHERE r.booking_id = b.booking_id);
-
--- 8. Xử lý sự cố thanh toán & Đơn CANCELLED (/staff/incidents)
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-PAY-INC-001', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 2 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_LATER', 'UNPAID', 'COMPLETED'
-FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc sinh hoạt tại nhà' JOIN Users cg ON cg.phone = '0901000003'
+-- 3 đơn COMPLETED tháng 11/2026 (kỳ trước liền kề để so sánh % PoP trên /manager/reports)
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, checkin_method, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
+SELECT 'CN-2611-PREV-01', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-11-24 08:00:00', '2026-11-24 16:00:00', '2026-11-24 08:00:00', '2026-11-24 16:00:00', 'OTP_GPS',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'COMPLETED'
+FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc toàn diện tại nhà' JOIN Users cg ON cg.phone = '0901000003'
 WHERE u.phone = '0901000005' LIMIT 1;
 
-INSERT IGNORE INTO Payments (booking_id, payer_user_id, gateway_txn_ref, amount, channel, status, paid_at)
-SELECT b.booking_id, b.payer_user_id, 'PAYLATER-PEND-9002', b.total_amount, 'CASH', 'PENDING', NULL
-FROM Bookings b WHERE b.booking_code = 'CN-PAY-INC-001'
-  AND NOT EXISTS (SELECT 1 FROM Payments p WHERE p.booking_id = b.booking_id);
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, checkin_method, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
+SELECT 'CN-2611-PREV-02', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-11-20 08:00:00', '2026-11-20 14:00:00', '2026-11-20 08:00:00', '2026-11-20 14:00:00', 'OTP_GPS',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'COMPLETED'
+FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc phục hồi sau phẫu thuật' JOIN Users cg ON cg.phone = '0901000006'
+WHERE u.phone = '0901000013' LIMIT 1;
 
-INSERT IGNORE INTO SupportTickets (booking_id, customer_user_id, ticket_type, description, status, assigned_staff_id, staff_reply, resolved_at)
-SELECT b.booking_id, b.creator_user_id, 'PAYMENT_OVERDUE',
-       'Đơn CN-PAY-INC-001 đã hoàn thành ca nhưng quá hạn thanh toán sau 2 giờ.',
-       'OPEN', st.user_id, NULL, NULL
-FROM Bookings b JOIN Users st ON st.phone = '0901000002'
-WHERE b.booking_code = 'CN-PAY-INC-001'
-  AND NOT EXISTS (SELECT 1 FROM SupportTickets t WHERE t.booking_id = b.booking_id AND t.ticket_type = 'PAYMENT_OVERDUE');
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, checkin_time, checkout_time, checkin_method, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, caregiver_payout, payment_method, payment_status, booking_status)
+SELECT 'CN-2611-PREV-03', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
+       '2026-11-16 09:00:00', '2026-11-16 13:00:00', '2026-11-16 09:00:00', '2026-11-16 13:00:00', 'OTP_GPS',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, ROUND(s.base_price * 0.8, 2), 'PAY_NOW', 'PAID', 'COMPLETED'
+FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Đồng hành đi khám bệnh' JOIN Users cg ON cg.phone = '0901000032'
+WHERE u.phone = '0901000020' LIMIT 1;
 
--- Đơn đã thanh toán trước (PAY_NOW + PAID) hoặc PAY_LATER nhưng bị hủy (CANCELLED)
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-CANC-002', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, NULL,
-       DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 1 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_NOW', 'PAID', 'CANCELLED'
-FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Chăm sóc sinh hoạt tại nhà'
-WHERE u.phone = '0901000004' LIMIT 1;
+-- 7e. ĐÁNH GIÁ MẪU (/staff/reviews & /customer/review)
+INSERT IGNORE INTO Reviews (booking_id, customer_user_id, caregiver_id, rating, comment, staff_reply, replied_by_staff_id, replied_at, created_at)
+SELECT b.booking_id, b.creator_user_id, b.caregiver_id, 5,
+       '[Tiêu chí: Thái độ tận tâm, nhẹ nhàng; Đúng giờ, tác phong chuyên nghiệp] Điều dưỡng Mai chăm sóc rất chu đáo, gia đình rất yên tâm.',
+       'AnTâmCare cảm ơn gia đình đã tin tưởng và gửi đánh giá tích cực!',
+       stf.user_id, '2026-12-22 15:00:00', '2026-12-22 13:00:00'
+FROM Bookings b JOIN Users stf ON stf.phone = '0901000002'
+WHERE b.booking_code = 'CN-2612-DONE-01'
+  AND NOT EXISTS (SELECT 1 FROM Reviews r WHERE r.booking_id = b.booking_id);
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-CANC-003', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, cg.user_id,
-       DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 2 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_NOW', 'PAID', 'CANCELLED'
-FROM Users u JOIN CareRecipients cr ON cr.elderly_user_id = u.user_id JOIN Services s ON s.service_name = 'Trông nom ca đêm tại nhà' JOIN Users cg ON cg.phone = '0901000008'
-WHERE u.phone = '0901000014' LIMIT 1;
+INSERT IGNORE INTO Reviews (booking_id, customer_user_id, caregiver_id, rating, comment, created_at)
+SELECT b.booking_id, b.creator_user_id, b.caregiver_id, 2,
+       '[Tiêu chí: Cần đúng giờ hơn] Điều dưỡng đến trễ khoảng 20 phút so với giờ hẹn, tuy nhiên thái độ chăm sóc vẫn nhẹ nhàng.',
+       '2026-12-24 13:15:00'
+FROM Bookings b WHERE b.booking_code = 'CN-2612-DONE-02'
+  AND NOT EXISTS (SELECT 1 FROM Reviews r WHERE r.booking_id = b.booking_id);
 
-INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, payment_method, payment_status, booking_status)
-SELECT 'CN-CANC-004', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, NULL,
-       DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_ADD(DATE_SUB(NOW(), INTERVAL 3 DAY), INTERVAL s.duration_hours HOUR),
-       cr.address, cr.lat, cr.lng, s.base_price, 'PAY_LATER', 'UNPAID', 'CANCELLED'
+INSERT IGNORE INTO Reviews (booking_id, customer_user_id, caregiver_id, rating, comment, created_at)
+SELECT b.booking_id, b.creator_user_id, b.caregiver_id, 3,
+       '[Tiêu chí: Thái độ tận tâm, nhẹ nhàng; Cần chuẩn bị đầy đủ dụng cụ] Chăm sóc tốt nhưng cần mang thêm máy đo huyết áp dự phòng.',
+       '2026-12-23 14:30:00'
+FROM Bookings b WHERE b.booking_code = 'CN-2612-DONE-03'
+  AND NOT EXISTS (SELECT 1 FROM Reviews r WHERE r.booking_id = b.booking_id);
+
+INSERT IGNORE INTO Reviews (booking_id, customer_user_id, caregiver_id, rating, comment, staff_reply, replied_by_staff_id, replied_at, created_at)
+SELECT b.booking_id, b.creator_user_id, b.caregiver_id, 5,
+       '[Tiêu chí: Hoàn thành tốt công việc; Chăm sóc kỹ lưỡng, sạch sẽ] Chị Thanh làm việc rất chuyên nghiệp, ông rất quý.',
+       'Cảm ơn gia đình đã đồng hành cùng AnTâmCare!',
+       stf.user_id, '2026-12-20 19:00:00', '2026-12-20 17:00:00'
+FROM Bookings b JOIN Users stf ON stf.phone = '0901000002'
+WHERE b.booking_code = 'CN-2612-DONE-04'
+  AND NOT EXISTS (SELECT 1 FROM Reviews r WHERE r.booking_id = b.booking_id);
+
+INSERT IGNORE INTO Reviews (booking_id, customer_user_id, caregiver_id, rating, comment, created_at)
+SELECT b.booking_id, b.creator_user_id, b.caregiver_id, 5,
+       '[Tiêu chí: Kiên nhẫn với người cao tuổi; Theo dõi sức khỏe cẩn thận] Anh Hùng hướng dẫn tập phục hồi rất tận tình.',
+       '2026-12-18 20:00:00'
+FROM Bookings b WHERE b.booking_code = 'CN-2612-DONE-05'
+  AND NOT EXISTS (SELECT 1 FROM Reviews r WHERE r.booking_id = b.booking_id);
+
+-- 8. SỰ CỐ HOÀN TIỀN & XỬ LÝ KHIẾU NẠI (/staff/incidents?tab=tickets)
+-- 1 đơn hủy đã trả tiền cần đối soát hoàn tiền
+INSERT IGNORE INTO Bookings (booking_code, booking_mode, creator_user_id, payer_user_id, recipient_id, service_id, caregiver_id, start_time, end_time, pickup_address, pickup_lat, pickup_lng, total_amount, gateway_paid, payment_method, payment_status, booking_status, cancel_reason, cancelled_at)
+SELECT 'CN-2612-REF-01', 'SCHEDULED', u.user_id, u.user_id, cr.recipient_id, s.service_id, NULL,
+       '2026-12-24 09:00:00', '2026-12-24 13:00:00',
+       cr.address, cr.lat, cr.lng, s.base_price, s.base_price, 'PAY_NOW', 'REFUND_REQUIRED', 'CANCELLED',
+       'Khách hàng thay đổi kế hoạch đi khám', '2026-12-23 15:00:00'
 FROM Users u JOIN CareRecipients cr ON cr.guardian_user_id = u.user_id JOIN Services s ON s.service_name = 'Đồng hành đi khám bệnh'
 WHERE u.phone = '0901000023' LIMIT 1;
 
--- 9. Lịch sử vi phạm mẫu của Caregiver (CaregiverViolations)
+-- 2 phiếu khiếu nại CHƯA XỬ LÝ (OPEN) + 1 phiếu ĐÃ XỬ LÝ (RESOLVED)
+INSERT IGNORE INTO SupportTickets (booking_id, customer_user_id, ticket_type, description, status, created_at)
+SELECT b.booking_id, b.creator_user_id, 'EVV_MISMATCH',
+       'Điều dưỡng báo đã đến nhưng thực tế chưa thấy tới nơi — Gia đình gọi điện mới thấy 20 phút sau mới vào nhà.',
+       'OPEN', '2026-12-25 19:00:00'
+FROM Bookings b WHERE b.booking_code = 'CN-2612-DONE-02'
+  AND NOT EXISTS (SELECT 1 FROM SupportTickets t WHERE t.booking_id = b.booking_id AND t.ticket_type = 'EVV_MISMATCH');
+
+INSERT IGNORE INTO SupportTickets (booking_id, customer_user_id, ticket_type, description, status, created_at)
+SELECT b.booking_id, b.creator_user_id, 'SHIFT_INCIDENT',
+       'Sự cố dịch vụ trong ca chăm sóc — Điều dưỡng đến trễ 20 phút chưa báo trước với gia đình.',
+       'OPEN', '2026-12-26 06:45:00'
+FROM Bookings b WHERE b.booking_code = 'CN-2612-PROG-02'
+  AND NOT EXISTS (SELECT 1 FROM SupportTickets t WHERE t.booking_id = b.booking_id AND t.ticket_type = 'SHIFT_INCIDENT');
+
+INSERT IGNORE INTO SupportTickets (booking_id, customer_user_id, ticket_type, description, status, assigned_staff_id, staff_reply, created_at, resolved_at)
+SELECT b.booking_id, b.creator_user_id, 'SHIFT_INCIDENT',
+       'Sự cố dịch vụ trong ca chăm sóc — Gia đình nhờ bổ sung ghi chú đơn thuốc sau ca.',
+       'RESOLVED', stf.user_id,
+       'CSKH đã liên hệ xác minh 2 bên, điều dưỡng đã bổ sung đầy đủ thông tin thuốc cho gia đình.',
+       '2026-12-21 09:00:00', '2026-12-21 11:30:00'
+FROM Bookings b JOIN Users stf ON stf.phone = '0901000002'
+WHERE b.booking_code = 'CN-2612-DONE-04'
+  AND NOT EXISTS (SELECT 1 FROM SupportTickets t WHERE t.booking_id = b.booking_id AND t.ticket_type = 'SHIFT_INCIDENT');
+
+-- 9. LỊCH SỬ VI PHẠM & ĐÌNH CHỈ ĐIỀU DƯỠNG (CaregiverViolations)
 INSERT INTO CaregiverViolations (caregiver_id, booking_id, ticket_id, violation_type, action_taken, suspend_until, reason, handled_by_user_id, status, created_at)
-SELECT cg.user_id, b.booking_id, NULL, 'NO_SHOW', 'WARNING', NULL,
-       'Bỏ ca đột xuất không báo trước khi khách đã thanh toán.',
-       stf.user_id, 'ACTIVE', DATE_SUB(NOW(), INTERVAL 2 DAY)
-FROM Users cg
-JOIN Users stf ON stf.phone = '0901000002'
-LEFT JOIN Bookings b ON b.booking_code = 'CN-CANC-003'
+SELECT cg.user_id, NULL, NULL, 'NO_SHOW', 'WARNING', NULL,
+       'Cảnh cáo lần 1: Bỏ ca đột xuất không báo trước.',
+       stf.user_id, 'ACTIVE', '2026-12-21 10:00:00'
+FROM Users cg JOIN Users stf ON stf.phone = '0901000002'
 WHERE cg.phone = '0901000008'
   AND NOT EXISTS (SELECT 1 FROM CaregiverViolations v WHERE v.caregiver_id = cg.user_id AND v.violation_type = 'NO_SHOW');
 
-UPDATE Caregivers c
-JOIN Users u ON u.user_id = c.caregiver_id
+UPDATE Caregivers c JOIN Users u ON u.user_id = c.caregiver_id
 SET c.violation_count = (SELECT COUNT(*) FROM CaregiverViolations v WHERE v.caregiver_id = c.caregiver_id AND v.status = 'ACTIVE')
 WHERE u.phone = '0901000008';
 
 INSERT INTO CaregiverViolations (caregiver_id, booking_id, ticket_id, violation_type, action_taken, suspend_until, reason, handled_by_user_id, status, created_at)
 SELECT cg.user_id, NULL, NULL, 'LATE_CANCEL', 'WARNING', NULL,
        'Hủy ca sát giờ trước ca dưới 12 giờ.',
-       stf.user_id, 'ACTIVE', DATE_SUB(NOW(), INTERVAL 4 DAY)
-FROM Users cg
-JOIN Users stf ON stf.phone = '0901000002'
+       stf.user_id, 'ACTIVE', '2026-12-20 14:00:00'
+FROM Users cg JOIN Users stf ON stf.phone = '0901000002'
 WHERE cg.phone = '0901000031'
   AND NOT EXISTS (SELECT 1 FROM CaregiverViolations v WHERE v.caregiver_id = cg.user_id AND v.violation_type = 'LATE_CANCEL');
 
 INSERT INTO CaregiverViolations (caregiver_id, booking_id, ticket_id, violation_type, action_taken, suspend_until, reason, handled_by_user_id, status, created_at)
-SELECT cg.user_id, NULL, NULL, 'FAKE_EVV', 'TEMP_SUSPEND', DATE_ADD(NOW(), INTERVAL 7 DAY),
+SELECT cg.user_id, NULL, NULL, 'FAKE_EVV', 'TEMP_SUSPEND', '2027-01-02 07:30:00',
        'Xác minh khách hàng phản ánh Check-in ngoài vị trí thực tế — tạm đình chỉ nhận ca 7 ngày.',
-       stf.user_id, 'ACTIVE', DATE_SUB(NOW(), INTERVAL 1 DAY)
-FROM Users cg
-JOIN Users stf ON stf.phone = '0901000002'
+       stf.user_id, 'ACTIVE', '2026-12-24 16:00:00'
+FROM Users cg JOIN Users stf ON stf.phone = '0901000002'
 WHERE cg.phone = '0901000031'
   AND NOT EXISTS (SELECT 1 FROM CaregiverViolations v WHERE v.caregiver_id = cg.user_id AND v.violation_type = 'FAKE_EVV');
 
-UPDATE Caregivers c
-JOIN Users u ON u.user_id = c.caregiver_id
+UPDATE Caregivers c JOIN Users u ON u.user_id = c.caregiver_id
 SET c.violation_count = (SELECT COUNT(*) FROM CaregiverViolations v WHERE v.caregiver_id = c.caregiver_id AND v.status = 'ACTIVE'),
-    c.suspended_until = DATE_ADD(NOW(), INTERVAL 7 DAY),
+    c.suspended_until = '2027-01-02 07:30:00',
     c.is_online = 0
 WHERE u.phone = '0901000031';
+
+-- 10. KHO THIẾT BỊ & DOANH THU BÁN THIẾT BỊ (/manager/reports: 2 đơn tháng 12 + 1 đơn tháng 11)
+INSERT IGNORE INTO Devices (device_code, device_name, model, sale_price, status, import_date, created_by, notes)
+SELECT 'DEV-00001', 'Đồng hồ sức khỏe AnTâm Watch', 'ATW-ESP32-Pro', 1450000.00, 'SOLD', '2026-11-10', m.user_id, 'Lô thiết bị đợt 1'
+FROM Users m WHERE m.phone = '0901000001' LIMIT 1;
+
+INSERT IGNORE INTO Devices (device_code, device_name, model, sale_price, status, import_date, created_by, notes)
+SELECT 'DEV-00002', 'Đồng hồ sức khỏe AnTâm Watch', 'ATW-ESP32-Pro', 1450000.00, 'SOLD', '2026-11-10', m.user_id, 'Lô thiết bị đợt 1'
+FROM Users m WHERE m.phone = '0901000001' LIMIT 1;
+
+INSERT IGNORE INTO Devices (device_code, device_name, model, sale_price, status, import_date, created_by, notes)
+SELECT 'DEV-00003', 'Đồng hồ sức khỏe AnTâm Watch', 'ATW-ESP32-Pro', 1450000.00, 'SOLD', '2026-11-10', m.user_id, 'Lô thiết bị đợt 1'
+FROM Users m WHERE m.phone = '0901000001' LIMIT 1;
+
+INSERT IGNORE INTO Devices (device_code, device_name, model, sale_price, status, import_date, created_by, notes)
+SELECT 'DEV-00004', 'Đồng hồ sức khỏe AnTâm Watch', 'ATW-ESP32-Pro', 1450000.00, 'AVAILABLE', '2026-12-15', m.user_id, 'Sẵn sàng bán'
+FROM Users m WHERE m.phone = '0901000001' LIMIT 1;
+
+INSERT IGNORE INTO DeviceOrders (order_code, customer_id, device_id, staff_id, device_name, model, quantity, total_amount, receiver_name, receiver_phone, delivery_address, order_status, payment_method, payment_status, paid_at, created_at, delivered_at)
+SELECT 'DEV-ORD-001', cust.user_id, d.device_id, stf.user_id, d.device_name, d.model, 1, 1450000.00,
+       'Ông Nguyễn Văn An', '0901000005', '123 Tràng Tiền, Quận Hoàn Kiếm, TP. Hà Nội',
+       'DELIVERED', 'BANK_TRANSFER', 'PAID', '2026-12-22 10:00:00', '2026-12-22 09:45:00', '2026-12-23 14:00:00'
+FROM Users cust JOIN Devices d ON d.device_code = 'DEV-00001' JOIN Users stf ON stf.phone = '0901000002'
+WHERE cust.phone = '0901000005' LIMIT 1;
+
+INSERT IGNORE INTO DeviceOrders (order_code, customer_id, device_id, staff_id, device_name, model, quantity, total_amount, receiver_name, receiver_phone, delivery_address, order_status, payment_method, payment_status, paid_at, created_at, delivered_at)
+SELECT 'DEV-ORD-002', cust.user_id, d.device_id, stf.user_id, d.device_name, d.model, 1, 1450000.00,
+       'Bà Trần Thị Bình', '0901000004', '456 Kim Mã, Quận Ba Đình, TP. Hà Nội',
+       'DELIVERED', 'COD', 'PAID', '2026-12-24 15:00:00', '2026-12-24 11:00:00', '2026-12-24 15:00:00'
+FROM Users cust JOIN Devices d ON d.device_code = 'DEV-00002' JOIN Users stf ON stf.phone = '0901000002'
+WHERE cust.phone = '0901000004' LIMIT 1;
+
+INSERT IGNORE INTO DeviceOrders (order_code, customer_id, device_id, staff_id, device_name, model, quantity, total_amount, receiver_name, receiver_phone, delivery_address, order_status, payment_method, payment_status, paid_at, created_at, delivered_at)
+SELECT 'DEV-ORD-003', cust.user_id, d.device_id, stf.user_id, d.device_name, d.model, 1, 1450000.00,
+       'Ông Nguyễn Văn Cường', '0901000013', '25 Trần Duy Hưng, Quận Cầu Giấy, TP. Hà Nội',
+       'DELIVERED', 'BANK_TRANSFER', 'PAID', '2026-11-22 10:00:00', '2026-11-22 09:30:00', '2026-11-23 16:00:00'
+FROM Users cust JOIN Devices d ON d.device_code = 'DEV-00003' JOIN Users stf ON stf.phone = '0901000002'
+WHERE cust.phone = '0901000013' LIMIT 1;
+
+INSERT IGNORE INTO DeviceOrderItems (device_order_id, device_id)
+SELECT o.device_order_id, o.device_id FROM DeviceOrders o
+WHERE o.order_code IN ('DEV-ORD-001', 'DEV-ORD-002', 'DEV-ORD-003') AND o.device_id IS NOT NULL;

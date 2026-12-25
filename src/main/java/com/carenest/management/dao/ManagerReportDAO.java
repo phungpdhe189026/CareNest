@@ -43,6 +43,9 @@ public class ManagerReportDAO {
         public int pageSize = 10;
     }
 
+    /**
+     * Lấy danh sách các nhóm dịch vụ (service_type) không trùng lặp để đổ vào dropdown lọc.
+     */
     public List<String> getDistinctServiceTypes() throws SQLException {
         String sql = "SELECT DISTINCT service_type FROM Services ORDER BY service_type";
         List<String> list = new ArrayList<>();
@@ -59,6 +62,9 @@ public class ManagerReportDAO {
         return list;
     }
 
+    /**
+     * Lấy danh sách toàn bộ tài khoản điều dưỡng để đổ vào dropdown lọc theo Caregiver.
+     */
     public List<Map<String, Object>> getActiveCaregiverOptions() throws SQLException {
         String sql = "SELECT u.user_id, u.full_name, u.phone "
                 + "FROM Users u JOIN Caregivers c ON u.user_id = c.caregiver_id "
@@ -78,6 +84,10 @@ public class ManagerReportDAO {
         return list;
     }
 
+    /**
+     * Truy vấn tổng hợp các chỉ số KPI dịch vụ trong kỳ lọc: tổng ca, hoàn thành, đang chạy, hủy,
+     * tỷ lệ đúng giờ, doanh thu dịch vụ (PAID & != CANCELLED), thù lao ĐD, hoa hồng ròng và điểm đánh giá.
+     */
     public Map<String, Object> getPeriodKpis(FilterCriteria f) throws SQLException {
         Map<String, Object> kpi = new HashMap<>();
         kpi.put("totalBookings", 0);
@@ -165,6 +175,10 @@ public class ManagerReportDAO {
         return kpi;
     }
 
+    /**
+     * Truy vấn dữ liệu chuỗi thời gian cho biểu đồ xu hướng (tự động gom nhóm theo ngày nếu <=31 ngày,
+     * theo tuần nếu <=90 ngày, hoặc theo tháng nếu >90 ngày).
+     */
     public List<Map<String, Object>> getTimeSeriesData(FilterCriteria f) throws SQLException {
         long days = ChronoUnit.DAYS.between(f.fromDate, f.toDate) + 1;
         String bucketLabelExpr;
@@ -209,6 +223,9 @@ public class ManagerReportDAO {
         return series;
     }
 
+    /**
+     * Truy vấn cơ cấu số lượng ca và doanh thu theo từng nhóm dịch vụ (service_type) cho biểu đồ Doughnut.
+     */
     public List<Map<String, Object>> getServiceDistribution(FilterCriteria f) throws SQLException {
         List<Object> params = new ArrayList<>();
         String where = buildWhereClause(f, params, true);
@@ -235,6 +252,9 @@ public class ManagerReportDAO {
         return list;
     }
 
+    /**
+     * Đếm tổng số ca chăm sóc khớp bộ lọc để phục vụ tính tổng số trang (phân trang phía server).
+     */
     public int countDetailedBookings(FilterCriteria f) throws SQLException {
         List<Object> params = new ArrayList<>();
         String where = buildWhereClause(f, params, true);
@@ -248,6 +268,9 @@ public class ManagerReportDAO {
         }
     }
 
+    /**
+     * Truy vấn bảng chi tiết đối soát từng ca chăm sóc (có thể bật/tắt LIMIT OFFSET khi xuất CSV).
+     */
     public List<Map<String, Object>> getDetailedBookings(FilterCriteria f, boolean paginated) throws SQLException {
         List<Object> params = new ArrayList<>();
         String where = buildWhereClause(f, params, true);
@@ -354,6 +377,9 @@ public class ManagerReportDAO {
         return list;
     }
 
+    /**
+     * Trả về mệnh đề FROM + JOIN dùng chung giữa Bookings, Services, CareRecipients, Users, Caregivers, PostShiftReports và Reviews.
+     */
     private String baseFromJoins() {
         return "FROM Bookings b "
                 + "JOIN Services s ON b.service_id = s.service_id "
@@ -366,6 +392,9 @@ public class ManagerReportDAO {
                 + "LEFT JOIN Reviews rev ON b.booking_id = rev.booking_id ";
     }
 
+    /**
+     * Xây dựng mệnh đề WHERE động theo bộ lọc ngày, quận, loại dịch vụ, điều dưỡng, trạng thái ca và từ khóa tìm kiếm.
+     */
     private String buildWhereClause(FilterCriteria f, List<Object> params, boolean includeShiftAndKeyword) {
         StringBuilder sb = new StringBuilder("WHERE DATE(b.start_time) BETWEEN ? AND ? ");
         params.add(Date.valueOf(f.fromDate));
@@ -409,6 +438,9 @@ public class ManagerReportDAO {
         return sb.toString();
     }
 
+    /**
+     * Ánh xạ tiêu chí sắp xếp sang mệnh đề ORDER BY cố định (chống SQL injection).
+     */
     private String resolveOrderBy(String sortBy) {
         if (sortBy == null) {
             return "ORDER BY b.start_time DESC";
@@ -424,8 +456,7 @@ public class ManagerReportDAO {
     }
 
     /**
-     * Computes device sales KPIs (revenue, order count, quantity sold) from {@code DeviceOrders}
-     * within the selected date range and optional district filter.
+     * Tính KPI doanh thu bán thiết bị (tổng doanh thu, số đơn đã trả/giao, tổng số lượng máy) từ bảng DeviceOrders.
      */
     public Map<String, Object> getDevicePeriodKpis(LocalDate fromDate, LocalDate toDate, String district)
             throws SQLException {
@@ -468,7 +499,7 @@ public class ManagerReportDAO {
     }
 
     /**
-     * Lists sold/paid device orders in the selected period for the Manager Device Sales Report table.
+     * Lấy danh sách các đơn thiết bị đã thanh toán/giao hàng trong kỳ lọc cho bảng đối soát doanh thu thiết bị.
      */
     public List<Map<String, Object>> getSoldDeviceOrders(LocalDate fromDate, LocalDate toDate, String district, int limit)
             throws SQLException {
@@ -519,6 +550,9 @@ public class ManagerReportDAO {
         return list;
     }
 
+    /**
+     * Gắn lần lượt danh sách tham số (Date, Integer, String) vào PreparedStatement.
+     */
     private void bindParams(PreparedStatement ps, List<Object> params) throws SQLException {
         for (int i = 0; i < params.size(); i++) {
             Object val = params.get(i);

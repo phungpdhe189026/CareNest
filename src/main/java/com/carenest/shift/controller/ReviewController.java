@@ -19,6 +19,10 @@ public class ReviewController extends HttpServlet {
 
     private final ReviewService reviewService = new ReviewService();
 
+    /**
+     * Xử lý GET /customer/review: kiểm tra đăng nhập và quyền sở hữu booking, tải báo cáo sau ca
+     * cùng đánh giá hiện có (nếu đã gửi thì hiển thị chỉ đọc) và forward sang customer/review.jsp.
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -56,6 +60,10 @@ public class ReviewController extends HttpServlet {
         }
     }
 
+    /**
+     * Xử lý POST /customer/review: nhận số sao, các tiêu chí chọn và nhận xét, gọi ReviewService lưu đánh giá 1 lần duy nhất
+     * (chặn gửi lại nếu ALREADY_REVIEWED) rồi redirect về trang review theo mẫu PRG.
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {

@@ -22,6 +22,11 @@ public class StaffDispatchController extends HttpServlet {
 
     private final StaffDispatchService dispatchService = new StaffDispatchService();
 
+    /**
+     * Xử lý GET /staff/dispatch:
+     * - Nếu ajax=candidates: trả JSON danh sách điều dưỡng rảnh phù hợp để đổ vào modal Gán/Đổi ĐD.
+     * - Ngược lại: tải KPI + danh sách đơn điều phối / nhật ký loại trừ (20 dòng/trang) và forward sang staff/dispatch.jsp.
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -57,6 +62,11 @@ public class StaffDispatchController extends HttpServlet {
         request.getRequestDispatcher("/WEB-INF/views/staff/dispatch.jsp").forward(request, response);
     }
 
+    /**
+     * Xử lý POST /staff/dispatch (kiểm tra quyền STAFF): rẽ nhánh 6 thao tác điều phối theo tham số action
+     * (assign, unassign, cancel_instant, force_close, cancel_overdue, remove_exclusion), tùy chọn ghi nhận vi phạm ĐD
+     * rồi redirect về đúng tab hiện tại kèm kết quả (PRG pattern).
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {

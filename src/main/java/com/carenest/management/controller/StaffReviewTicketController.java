@@ -19,6 +19,10 @@ public class StaffReviewTicketController extends HttpServlet {
 
     private final StaffReviewTicketService service = new StaffReviewTicketService();
 
+    /**
+     * Xử lý GET /staff/reviews: nhận bộ lọc mức sao, trạng thái phản hồi, từ khóa và số trang,
+     * gọi StaffReviewTicketService tải KPI + danh sách đánh giá (20 dòng/trang) và forward sang staff/reviews.jsp.
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -35,6 +39,10 @@ public class StaffReviewTicketController extends HttpServlet {
         request.getRequestDispatcher("/WEB-INF/views/staff/reviews.jsp").forward(request, response);
     }
 
+    /**
+     * Xử lý POST /staff/reviews (action=reply_review): lưu phản hồi của Staff cho đánh giá,
+     * tự động gửi thông báo REVIEW_REPLIED về cho khách hàng rồi redirect về /staff/reviews.
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {

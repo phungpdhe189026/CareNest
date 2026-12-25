@@ -37,8 +37,8 @@ public class ShiftIncidentTicketDAO {
     }
 
     /**
-     * Locks an eligible checked-in/checked-out booking related to {@code customerUserId}
-     * and returns its {@code booking_code}, or {@code null} if not found / ineligible.
+     * Khóa dòng (FOR UPDATE) đơn đặt lịch thuộc quyền sở hữu của khách hàng nếu đủ điều kiện báo sự cố
+     * (đã check-in/đang chạy hoặc COMPLETED chưa quá 24 giờ), trả về booking_code hoặc null nếu không hợp lệ.
      */
     public String lockEligibleBookingCode(Connection conn, int bookingId, int customerUserId) throws SQLException {
         String verifySql = "SELECT b.booking_code "
@@ -62,7 +62,7 @@ public class ShiftIncidentTicketDAO {
     }
 
     /**
-     * Checks whether {@code bookingId} already has an unresolved EVV/shift incident ticket.
+     * Kiểm tra đơn đặt lịch đã có phiếu khiếu nại EVV/sự cố nào đang mở (OPEN/IN_PROGRESS) hay chưa để chặn gửi trùng.
      */
     public boolean hasOpenIncidentTicket(Connection conn, int bookingId) throws SQLException {
         String sql = "SELECT 1 FROM SupportTickets t "
@@ -78,7 +78,7 @@ public class ShiftIncidentTicketDAO {
     }
 
     /**
-     * Inserts a new {@code OPEN} support ticket row for an EVV or shift incident.
+     * Tạo mới một bản ghi phiếu khiếu nại trạng thái OPEN trong bảng SupportTickets.
      */
     public void insertTicket(Connection conn, int bookingId, int customerUserId,
                              String ticketType, String description) throws SQLException {
@@ -94,7 +94,7 @@ public class ShiftIncidentTicketDAO {
     }
 
     /**
-     * Lists customer-reported check-in/check-out &amp; attendance tickets for Staff review.
+     * Lấy danh sách phiếu khiếu nại sự cố ca làm việc của khách hàng (ưu tiên OPEN/IN_PROGRESS lên đầu) cho màn Staff.
      */
     public List<Map<String, Object>> listShiftIncidentTickets() throws SQLException {
         String sql = "SELECT t.ticket_id, t.booking_id, t.customer_user_id, t.ticket_type, t.description, "
@@ -128,7 +128,7 @@ public class ShiftIncidentTicketDAO {
     }
 
     /**
-     * Locks an EVV/shift ticket row inside a transaction for resolution.
+     * Khóa dòng (FOR UPDATE) phiếu khiếu nại trong Transaction trước khi Staff đánh dấu xử lý.
      */
     public TicketLockSnapshot lockTicketForResolve(Connection conn, int ticketId) throws SQLException {
         String lockSql = "SELECT t.customer_user_id, t.booking_id, t.status, b.booking_code, b.caregiver_id "
@@ -152,7 +152,7 @@ public class ShiftIncidentTicketDAO {
     }
 
     /**
-     * Marks an open/in-progress support ticket as {@code RESOLVED} with Staff response.
+     * Cập nhật phiếu khiếu nại từ OPEN/IN_PROGRESS sang RESOLVED kèm nhân viên xử lý, phản hồi và thời gian đóng.
      */
     public boolean markTicketResolved(Connection conn, int ticketId, int staffId, String staffReply)
             throws SQLException {
@@ -168,7 +168,7 @@ public class ShiftIncidentTicketDAO {
     }
 
     /**
-     * Counts pending Staff refund bookings plus open/in-progress shift incident tickets.
+     * Đếm tổng số đơn hủy cần hoàn tiền cộng với số phiếu khiếu nại chưa xử lý để hiển thị badge trên thanh menu Staff.
      */
     public int countPendingStaffIncidents() throws SQLException {
         String sql = "SELECT "
@@ -182,6 +182,9 @@ public class ShiftIncidentTicketDAO {
         }
     }
 
+    /**
+     * Ánh xạ một dòng ResultSet truy vấn SupportTickets (JOIN Bookings/Users/Services) sang Map trả về cho tầng View.
+     */
     private Map<String, Object> mapTicketRow(ResultSet rs) throws SQLException {
         Map<String, Object> row = new HashMap<>();
         row.put("ticketId", rs.getInt("ticket_id"));
@@ -220,6 +223,9 @@ public class ShiftIncidentTicketDAO {
         return row;
     }
 
+    /**
+     * Trả về điều kiện SQL lọc đúng các loại phiếu sự cố ca làm (EVV_MISMATCH, SHIFT_INCIDENT).
+     */
     private static String ticketTypesPredicate() {
         return "t.ticket_type IN (" + ALLOWED_TICKET_TYPES_SQL + ")";
     }

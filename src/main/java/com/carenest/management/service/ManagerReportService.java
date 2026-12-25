@@ -30,6 +30,11 @@ public class ManagerReportService {
     private final ManagerReportDAO reportDAO = new ManagerReportDAO();
     private final Gson gson = new Gson();
 
+    /**
+     * Tải toàn bộ dữ liệu cho màn hình Báo cáo vận hành Manager (/manager/reports):
+     * chuẩn hóa bộ lọc, tính KPI kỳ hiện tại & kỳ trước (dịch vụ + bán thiết bị + tổng gộp),
+     * tính % biến động so với kỳ trước, chuẩn bị JSON biểu đồ và danh sách ca phân trang.
+     */
     public Map<String, Object> loadReportDashboard(Map<String, String> rawParams) throws SQLException {
         FilterCriteria f = buildCriteria(rawParams);
         String preset = resolvePresetLabel(rawParams.get("preset"), f.fromDate, f.toDate);
@@ -137,6 +142,10 @@ public class ManagerReportService {
         return model;
     }
 
+    /**
+     * Xuất chuỗi CSV (có UTF-8 BOM để Excel không lỗi font tiếng Việt)
+     * chứa toàn bộ danh sách ca đối soát khớp bộ lọc hiện tại (không giới hạn phân trang).
+     */
     public String buildSettlementCsv(Map<String, String> rawParams) throws SQLException {
         FilterCriteria f = buildCriteria(rawParams);
         List<Map<String, Object>> rows = reportDAO.getDetailedBookings(f, false);
@@ -173,6 +182,10 @@ public class ManagerReportService {
         return sb.toString();
     }
 
+    /**
+     * Chuẩn hóa và validate toàn bộ tham số lọc từ Request (preset thời gian, khoảng ngày tối đa 365 ngày,
+     * quận/huyện, loại dịch vụ, trạng thái ca, caregiverId, từ khóa, sắp xếp và phân trang).
+     */
     private FilterCriteria buildCriteria(Map<String, String> p) {
         FilterCriteria f = new FilterCriteria();
         LocalDate today = LocalDate.now();
@@ -214,6 +227,9 @@ public class ManagerReportService {
         return f;
     }
 
+    /**
+     * Chuẩn hóa nhãn preset thời gian theo whitelist (TODAY, LAST_7_DAYS, THIS_MONTH, CUSTOM).
+     */
     private String normalizePreset(String raw) {
         if (raw == null) return "CUSTOM";
         return switch (raw.trim()) {
@@ -222,6 +238,9 @@ public class ManagerReportService {
         };
     }
 
+    /**
+     * Xác định lại nhãn preset đang active trên giao diện dựa vào cặp ngày fromDate - toDate thực tế.
+     */
     private String resolvePresetLabel(String rawPreset, LocalDate from, LocalDate to) {
         LocalDate today = LocalDate.now();
         if (from.equals(today) && to.equals(today)) {
@@ -236,6 +255,10 @@ public class ManagerReportService {
         return normalizePreset(rawPreset);
     }
 
+    /**
+     * Tính bổ sung các tỷ lệ phần trăm suy diễn từ KPI thô:
+     * tỷ lệ hoàn thành (completionRate), tỷ lệ check-in đúng giờ (onTimeRate) và tỷ lệ đánh giá thấp (lowRatingRate).
+     */
     private void enrichDerivedRates(Map<String, Object> kpi) {
         int total = (Integer) kpi.getOrDefault("totalBookings", 0);
         int completed = (Integer) kpi.getOrDefault("completedBookings", 0);
@@ -252,6 +275,10 @@ public class ManagerReportService {
         kpi.put("lowRatingRate", lowRatingRate);
     }
 
+    /**
+     * Tính chỉ số chênh lệch / phần trăm tăng giảm so với kỳ trước liền kề (Period-over-Period)
+     * cho tổng ca, tỷ lệ hoàn thành, doanh thu dịch vụ, doanh thu thiết bị, tổng gộp và điểm đánh giá.
+     */
     private void computePopDeltas(Map<String, Object> cur, Map<String, Object> prev) {
         cur.put("popTotalPct", pctChange(
                 ((Number) cur.get("totalBookings")).doubleValue(),
@@ -273,6 +300,9 @@ public class ManagerReportService {
                 - ((BigDecimal) prev.get("avgRating")).doubleValue()));
     }
 
+    /**
+     * Tính phần trăm biến động giữa kỳ hiện tại và kỳ trước (nếu kỳ trước <= 0 thì trả 100% hoặc 0%).
+     */
     private double pctChange(double current, double previous) {
         if (previous <= 0.0) {
             return current > 0.0 ? 100.0 : 0.0;
@@ -280,10 +310,16 @@ public class ManagerReportService {
         return round1(((current - previous) * 100.0) / previous);
     }
 
+    /**
+     * Làm tròn số thực tới 1 chữ số thập phân.
+     */
     private double round1(double v) {
         return Math.round(v * 10.0) / 10.0;
     }
 
+    /**
+     * Chuẩn hóa bộ lọc trạng thái ca theo whitelist (COMPLETED, IN_PROGRESS, CANCELLED, LOW_RATING, ALL).
+     */
     private String normalizeShiftFilter(String raw) {
         if (raw == null || raw.isBlank()) {
             return "ALL";
@@ -294,6 +330,9 @@ public class ManagerReportService {
         };
     }
 
+    /**
+     * Chuẩn hóa tiêu chí sắp xếp bảng chi tiết theo whitelist để chống SQL injection.
+     */
     private String normalizeSort(String raw) {
         if (raw == null || raw.isBlank()) {
             return "start_desc";
@@ -304,11 +343,17 @@ public class ManagerReportService {
         };
     }
 
+    /**
+     * Chuẩn hóa số dòng mỗi trang, chỉ chấp nhận 10, 25 hoặc 50 (mặc định 10).
+     */
     private int normalizePageSize(String raw) {
         int val = parseIntOrDefault(raw, 10);
         return (val == 25 || val == 50) ? val : 10;
     }
 
+    /**
+     * Parse chuỗi ngày yyyy-MM-dd sang LocalDate; trả về giá trị mặc định nếu rỗng hoặc sai định dạng.
+     */
     private LocalDate parseDateOrDefault(String raw, LocalDate fallback) {
         if (raw == null || raw.isBlank()) {
             return fallback;
@@ -320,6 +365,9 @@ public class ManagerReportService {
         }
     }
 
+    /**
+     * Parse số nguyên dương tùy chọn (dùng cho caregiverId); trả về null nếu rỗng hoặc không hợp lệ.
+     */
     private Integer parseOptionalPositiveInt(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -332,6 +380,9 @@ public class ManagerReportService {
         }
     }
 
+    /**
+     * Parse chuỗi sang int; trả về fallback nếu null, rỗng hoặc sai định dạng số.
+     */
     private int parseIntOrDefault(String raw, int fallback) {
         if (raw == null || raw.isBlank()) {
             return fallback;
@@ -343,12 +394,18 @@ public class ManagerReportService {
         }
     }
 
+    /**
+     * Cắt khoảng trắng đầu/cuối và giới hạn độ dài chuỗi; trả về fallback nếu rỗng.
+     */
     private String trimLimitOrDefault(String raw, String fallback, int maxLength) {
         if (raw == null || raw.isBlank()) return fallback;
         String value = raw.trim();
         return value.length() <= maxLength ? value : value.substring(0, maxLength);
     }
 
+    /**
+     * Escape giá trị ô CSV (bọc trong ngoặc kép và nhân đôi dấu ngoặc kép bên trong).
+     */
     private String csvCell(Object val) {
         String s = val != null ? String.valueOf(val) : "";
         return "\"" + s.replace("\"", "\"\"") + "\"";

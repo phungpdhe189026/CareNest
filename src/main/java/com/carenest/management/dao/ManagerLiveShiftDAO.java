@@ -20,6 +20,10 @@ import java.util.Map;
  */
 public class ManagerLiveShiftDAO {
 
+    /**
+     * Tính các chỉ số KPI giám sát ca trực tiếp: số ca đang chạy, chờ check-in hôm nay, chờ báo cáo,
+     * tổng số ĐD, số ĐD sẵn sàng và số ĐD đang bật nhận đơn (đều loại trừ ĐD đang Check-in trong ca bằng NOT EXISTS).
+     */
     public Map<String, Integer> getLiveShiftKpis(LocalDate date) throws SQLException {
         Map<String, Integer> kpis = new HashMap<>();
         kpis.put("onlineCount", 0);
@@ -78,6 +82,9 @@ public class ManagerLiveShiftDAO {
         return kpis;
     }
 
+    /**
+     * Lấy danh sách nhóm dịch vụ đang hoạt động (is_active = 1) để đổ dropdown lọc.
+     */
     public List<String> getDistinctServiceTypes() throws SQLException {
         String sql = "SELECT DISTINCT service_type FROM Services WHERE is_active = 1 ORDER BY service_type";
         List<String> types = new ArrayList<>();
@@ -91,6 +98,9 @@ public class ManagerLiveShiftDAO {
         return types;
     }
 
+    /**
+     * Đếm tổng số ca khớp bộ lọc để tính phân trang (20 bản ghi/trang).
+     */
     public int countLiveShifts(
             String keyword,
             String statusFilter,
@@ -115,6 +125,9 @@ public class ManagerLiveShiftDAO {
         }
     }
 
+    /**
+     * Tìm kiếm, sắp xếp và phân trang danh sách ca làm việc của điều dưỡng, kèm tính số phút trễ check-in / quá giờ kết thúc.
+     */
     public List<Map<String, Object>> searchLiveShifts(
             String keyword,
             String statusFilter,
@@ -202,6 +215,9 @@ public class ManagerLiveShiftDAO {
         return list;
     }
 
+    /**
+     * Đảo trạng thái sẵn sàng (is_available) của một điều dưỡng trong bảng Caregivers.
+     */
     public boolean toggleCaregiverAvailability(int caregiverId) throws SQLException {
         String sql = "UPDATE Caregivers SET is_available = NOT is_available WHERE caregiver_id = ?";
         try (Connection conn = DbContext.getConnection();
@@ -211,6 +227,9 @@ public class ManagerLiveShiftDAO {
         }
     }
 
+    /**
+     * Xây dựng mệnh đề WHERE động theo tab trạng thái ca, ngày làm việc, loại dịch vụ, trạng thái sẵn sàng và từ khóa.
+     */
     private String buildLiveShiftWhere(
             String keyword,
             String statusFilter,
@@ -268,6 +287,9 @@ public class ManagerLiveShiftDAO {
         return sql.toString();
     }
 
+    /**
+     * Gắn lần lượt danh sách tham số vào PreparedStatement.
+     */
     private void bindParams(PreparedStatement ps, List<Object> params) throws SQLException {
         for (int i = 0; i < params.size(); i++) {
             Object val = params.get(i);

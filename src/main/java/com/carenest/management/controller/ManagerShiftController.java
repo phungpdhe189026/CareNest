@@ -20,6 +20,10 @@ public class ManagerShiftController extends HttpServlet {
 
     private final ManagerLiveShiftService liveShiftService = new ManagerLiveShiftService();
 
+    /**
+     * Xử lý GET /manager/shifts: nhận bộ lọc & trang, gọi ManagerLiveShiftService lấy KPI + danh sách ca phân trang
+     * (kèm badge trễ/treo ca), gắn vào request attribute và forward sang shifts.jsp.
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -39,6 +43,10 @@ public class ManagerShiftController extends HttpServlet {
         request.getRequestDispatcher("/WEB-INF/views/manager/shifts.jsp").forward(request, response);
     }
 
+    /**
+     * Xử lý POST /manager/shifts: đảo trạng thái sẵn sàng nhận ca (toggle_available) của điều dưỡng
+     * rồi redirect về /manager/shifts (PRG pattern) và giữ nguyên các tham số lọc đang chọn.
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -65,6 +73,9 @@ public class ManagerShiftController extends HttpServlet {
         response.sendRedirect(redirect.toString());
     }
 
+    /**
+     * Nối thêm tham số query đã URL-encode vào URL redirect nếu giá trị không rỗng.
+     */
     private void appendQueryParam(StringBuilder sb, String name, String val) {
         if (val != null && !val.isBlank()) {
             sb.append('&').append(name).append('=')

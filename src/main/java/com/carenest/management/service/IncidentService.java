@@ -60,25 +60,37 @@ public class IncidentService {
         this.tx = tx;
     }
 
+    /**
+     * Lấy danh sách các đơn đã hủy nhưng có phát sinh thanh toán cần Staff đối soát hoàn tiền.
+     */
     public List<Map<String, Object>> getCancelledPaidIncidents() throws SQLException {
         return bookingDAO.getCancelledPaidBookings();
     }
 
+    /**
+     * Đánh dấu một đơn hủy đã hoàn tiền ngoài hệ thống (REFUNDED_EXTERNAL).
+     */
     public boolean resolveIncident(int bookingId) throws SQLException {
         return bookingId > 0 && bookingDAO.markIncidentResolved(bookingId);
     }
 
+    /**
+     * Lấy toàn bộ danh sách phiếu khiếu nại / sự cố ca làm việc của khách hàng.
+     */
     public List<Map<String, Object>> listShiftIncidentTickets() throws SQLException {
         return ticketDAO.listShiftIncidentTickets();
     }
 
+    /**
+     * Đóng phiếu khiếu nại (RESOLVED) mà không ghi nhận vi phạm cho điều dưỡng.
+     */
     public boolean resolveShiftIncidentTicket(int ticketId, int staffId, String reply) throws SQLException {
         return resolveShiftIncidentTicketWithPenalty(ticketId, staffId, reply, false, null, null, null, null);
     }
 
     /**
-     * Resolves an open/in-progress incident ticket inside one transaction, optionally recording a
-     * caregiver penalty via {@link CaregiverViolationDAO} and notifying the customer.
+     * Xử lý và đóng phiếu khiếu nại trong cùng một Transaction: khóa dòng ticket, đánh dấu RESOLVED,
+     * tùy chọn ghi nhận vi phạm bậc thang cho điều dưỡng và gửi thông báo kết quả về cho khách hàng.
      */
     public boolean resolveShiftIncidentTicketWithPenalty(
             int ticketId,
@@ -124,13 +136,17 @@ public class IncidentService {
         });
     }
 
+    /**
+     * Đếm tổng số sự cố/khiếu nại đang chờ Staff xử lý (dùng hiển thị badge đỏ trên menu).
+     */
     public int countPendingStaffIncidents() throws SQLException {
         return ticketDAO.countPendingStaffIncidents();
     }
 
     /**
-     * Validates incident report inputs, creates an EVV/shift ticket in {@code SupportTickets},
-     * and notifies active {@code STAFF} users inside one transaction.
+     * Validate và tiếp nhận khiếu nại sự cố ca làm từ khách hàng (/customer/report-incident):
+     * kiểm tra loại sự cố, độ dài chi tiết, quyền sở hữu & hạn 24h sau COMPLETED, chặn gửi trùng
+     * ticket đang mở, lưu SupportTickets và gửi thông báo tới các Staff đang hoạt động.
      */
     public CustomerIncidentResult submitCustomerIncident(Integer bookingId, int customerUserId,
                                                        String category, String details) throws SQLException {
@@ -182,11 +198,17 @@ public class IncidentService {
         });
     }
 
+    /**
+     * Chuẩn hóa nội dung phản hồi của Staff (dùng câu mặc định nếu bỏ trống, giới hạn tối đa 1000 ký tự).
+     */
     private String normalizeReply(String reply) {
         String clean = (reply != null && !reply.isBlank()) ? reply.trim() : DEFAULT_STAFF_REPLY;
         return truncate(clean, MAX_STAFF_REPLY_LEN);
     }
 
+    /**
+     * Chuẩn hóa mã loại vi phạm theo whitelist (NO_SHOW, FAKE_EVV, LATE_CANCEL, CUSTOMER_COMPLAINT).
+     */
     private String normalizeViolationType(String rawViolationType) {
         if (rawViolationType == null) {
             return "CUSTOMER_COMPLAINT";
@@ -198,6 +220,9 @@ public class IncidentService {
         };
     }
 
+    /**
+     * Chuẩn hóa mức xử lý vi phạm theo whitelist (WARNING, TEMP_SUSPEND, PERMANENT_BLOCK).
+     */
     private String normalizeActionTaken(String rawActionTaken) {
         if (rawActionTaken == null) {
             return "WARNING";
@@ -209,6 +234,9 @@ public class IncidentService {
         };
     }
 
+    /**
+     * Parse số ngày tạm đình chỉ sang số nguyên dương; trả về null nếu rỗng hoặc không hợp lệ.
+     */
     private Integer parsePositiveIntOrNull(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -221,6 +249,9 @@ public class IncidentService {
         }
     }
 
+    /**
+     * Cắt chuỗi an toàn không vượt quá độ dài tối đa maxLen.
+     */
     private static String truncate(String text, int maxLen) {
         if (text == null) {
             return "";

@@ -23,7 +23,10 @@ public class StaffViewController extends HttpServlet {
     private final IncidentService incidentService = new IncidentService();
     private final TelemetrySosService telemetrySosService = new TelemetrySosService();
 
-    // Nhận GET /staff/incidents -> gọi incidentService.getCancelledPaidIncidents() -> forward sang staff/incidents.jsp
+    /**
+     * Xử lý GET cho /staff/incidents (tải danh sách đơn hủy cần hoàn tiền + danh sách phiếu khiếu nại khách hàng)
+     * và /staff/sos (tải hàng đợi cảnh báo SOS dạng HTML hoặc JSON polling).
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -62,7 +65,11 @@ public class StaffViewController extends HttpServlet {
         response.sendError(HttpServletResponse.SC_NOT_FOUND);
     }
 
-    // Nhận POST /staff/incidents (action=resolve) -> gọi incidentService.resolveIncident() chuyển sang REFUNDED_EXTERNAL -> redirect về /staff/incidents
+    /**
+     * Xử lý POST cho /staff/incidents (action=resolve: đánh dấu đã hoàn tiền ngoài hệ thống;
+     * action=resolve_ticket: đóng phiếu khiếu nại & tùy chọn ghi nhận vi phạm bậc thang cho điều dưỡng)
+     * và /staff/sos (action=resolve: đóng cảnh báo SOS).
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {

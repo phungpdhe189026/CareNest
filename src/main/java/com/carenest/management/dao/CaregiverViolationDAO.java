@@ -36,9 +36,8 @@ public class CaregiverViolationDAO {
     }
 
     /**
-     * Records a caregiver violation inside a transaction, applies tiered escalation based on
-     * {@code SystemRules}, updates {@code Caregivers}/{@code Users}, releases upcoming confirmed
-     * shifts when suspended/blocked, and notifies caregiver &amp; staff.
+     * Ghi nhận vi phạm điều dưỡng trong một Transaction độc lập (commit/rollback an toàn),
+     * áp dụng nâng bậc phạt tự động theo SystemRules, nhả ca sắp tới và gửi thông báo.
      */
     public ViolationOutcome recordViolation(
             int caregiverId,
@@ -72,7 +71,9 @@ public class CaregiverViolationDAO {
     }
 
     /**
-     * Transactional core for recording a violation (reusable by other DAOs within an existing transaction).
+     * Hàm lõi ghi nhận vi phạm trong Transaction hiện có (dùng chung cho IncidentService, StaffDispatchDAO và ShiftDAO):
+     * khóa dòng Caregiver, đọc ngưỡng từ SystemRules, nâng bậc WARNING -> TEMP_SUSPEND -> PERMANENT_BLOCK,
+     * đồng bộ Users/Caregivers, nhả các ca CONFIRMED sắp tới và tạo thông báo.
      */
     public ViolationOutcome recordViolationInTx(
             Connection conn,
@@ -214,8 +215,8 @@ public class CaregiverViolationDAO {
     }
 
     /**
-     * Releases all upcoming CONFIRMED / WAIT_REPLACEMENT_CONFIRM / CHECKIN_PENDING_OVERRIDE shifts
-     * of a suspended or blocked caregiver back to the marketplace and notifies Staff + Customers.
+     * Tự động gỡ toàn bộ các ca CONFIRMED/chờ duyệt sắp tới (start_time > NOW()) của điều dưỡng
+     * bị tạm đình chỉ/khóa tài khoản về chợ đơn/tìm người mới, đồng thời báo cho Staff và khách hàng.
      */
     public int releaseUpcomingConfirmedShifts(Connection conn, int caregiverId, String releaseReason)
             throws SQLException {
@@ -287,7 +288,7 @@ public class CaregiverViolationDAO {
     }
 
     /**
-     * Lists all violation records (ACTIVE and REVOKED) for a given caregiver, newest first.
+     * Lấy toàn bộ lịch sử vi phạm (cả ACTIVE và REVOKED) của một điều dưỡng, sắp xếp mới nhất lên đầu.
      */
     public List<Map<String, Object>> listViolationsByCaregiver(int caregiverId) throws SQLException {
         String sql = "SELECT v.violation_id, v.caregiver_id, v.booking_id, v.ticket_id, "
@@ -338,8 +339,8 @@ public class CaregiverViolationDAO {
     }
 
     /**
-     * Revokes an ACTIVE violation (gỡ oan), recalculates {@code Caregivers.violation_count} and
-     * {@code suspended_until}, and unblocks the account if a PERMANENT_BLOCK was revoked below threshold.
+     * Gỡ oan một bản ghi vi phạm (chuyển status sang REVOKED) trong Transaction:
+     * đếm lại violation_count, xóa suspended_until hoặc mở khóa Users/Caregivers nếu tụt dưới ngưỡng, và báo cho ĐD.
      */
     public boolean revokeViolation(int violationId, int managerUserId, String revokeNote) throws SQLException {
         String lockSql = "SELECT caregiver_id, booking_id, action_taken, status, reason "
@@ -467,7 +468,7 @@ public class CaregiverViolationDAO {
     }
 
     /**
-     * Lifts a caregiver's temporary suspension early so they can go Online and accept new shifts immediately.
+     * Mở tạm đình chỉ sớm (xóa Caregivers.suspended_until = NULL) để điều dưỡng có thể bật Online và nhận ca lại ngay.
      */
     public boolean liftSuspensionEarly(int caregiverId, int managerUserId, String note) throws SQLException {
         try (Connection conn = DbContext.getConnection()) {
@@ -501,7 +502,8 @@ public class CaregiverViolationDAO {
     }
 
     /**
-     * Loads a caregiver's current penalty/suspension status for rendering warning banners on {@code /caregiver/shifts}.
+     * Lấy trạng thái kỷ luật hiện tại của điều dưỡng (số lỗi active, đang đình chỉ đến bao giờ, lý do gần nhất)
+     * để hiển thị banner cảnh báo đỏ trên trang /caregiver/shifts.
      */
     public Map<String, Object> getCaregiverPenaltyStatus(int caregiverId) throws SQLException {
         Map<String, Object> map = new HashMap<>();
@@ -535,6 +537,9 @@ public class CaregiverViolationDAO {
         return map;
     }
 
+    /**
+     * Chuyển đổi mã loại vi phạm (NO_SHOW, FAKE_EVV, LATE_CANCEL, CUSTOMER_COMPLAINT) sang nhãn tiếng Việt.
+     */
     public static String toViolationTypeLabel(String type) {
         if (type == null) return "Vi phạm khác";
         return switch (type) {
@@ -546,6 +551,9 @@ public class CaregiverViolationDAO {
         };
     }
 
+    /**
+     * Chuyển đổi mã mức xử lý (WARNING, TEMP_SUSPEND, PERMANENT_BLOCK) sang nhãn tiếng Việt.
+     */
     public static String toActionLabel(String action) {
         if (action == null) return "Cảnh cáo";
         return switch (action) {
@@ -556,6 +564,9 @@ public class CaregiverViolationDAO {
         };
     }
 
+    /**
+     * Gửi thông báo điều phối lại đơn tới toàn bộ tài khoản STAFF đang hoạt động.
+     */
     private void notifyActiveStaff(Connection conn, Integer bookingId, String title, String message, String actionUrl)
             throws SQLException {
         String staffSql = "SELECT user_id FROM Users WHERE role = 'STAFF' AND status = 'ACTIVE' AND is_blocked = 0";
@@ -568,6 +579,9 @@ public class CaregiverViolationDAO {
         }
     }
 
+    /**
+     * Chèn một bản ghi thông báo mới vào bảng Notifications trong cùng Connection Transaction.
+     */
     private void insertNotification(Connection conn, int userId, Integer bookingId,
                                     String type, String title, String message, String actionUrl)
             throws SQLException {
@@ -584,6 +598,9 @@ public class CaregiverViolationDAO {
         }
     }
 
+    /**
+     * Đọc giá trị cấu hình kiểu số nguyên từ bảng SystemRules theo rule_key (trả về defaultValue nếu không có).
+     */
     private int getRuleInt(Connection conn, String key, int defaultValue) {
         String sql = "SELECT rule_value FROM SystemRules WHERE rule_key = ? LIMIT 1";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -598,6 +615,9 @@ public class CaregiverViolationDAO {
         return defaultValue;
     }
 
+    /**
+     * Gắn giá trị Integer có thể null (hoặc <= 0 -> SQL NULL) vào PreparedStatement.
+     */
     private void setNullableInt(PreparedStatement ps, int idx, Integer val) throws SQLException {
         if (val != null && val > 0) {
             ps.setInt(idx, val);
@@ -606,6 +626,9 @@ public class CaregiverViolationDAO {
         }
     }
 
+    /**
+     * Cắt chuỗi an toàn không vượt quá độ dài max.
+     */
     private String truncate(String raw, int max) {
         if (raw == null) return "";
         return raw.length() > max ? raw.substring(0, max) : raw;

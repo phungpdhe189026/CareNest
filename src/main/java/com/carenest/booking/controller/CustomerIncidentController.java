@@ -21,6 +21,11 @@ public class CustomerIncidentController extends HttpServlet {
 
     private final IncidentService incidentService = new IncidentService();
 
+    /**
+     * Xử lý POST /customer/report-incident (quyền ELDERLY hoặc FAMILY):
+     * tiếp nhận khiếu nại sự cố ca làm việc từ khách hàng, gọi IncidentService kiểm tra hạn 24h & lưu SupportTickets,
+     * sau đó redirect về /customer/appointments kèm cờ kết quả.
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -46,6 +51,9 @@ public class CustomerIncidentController extends HttpServlet {
         }
     }
 
+    /**
+     * Parse chuỗi sang số nguyên dương; trả về null nếu rỗng, <= 0 hoặc sai định dạng.
+     */
     private Integer parsePositiveInt(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
