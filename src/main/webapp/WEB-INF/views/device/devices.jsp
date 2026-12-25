@@ -160,7 +160,6 @@
                                 <input id="quantity" name="quantity" type="number" required min="1" max="${maxImportQuantity}" step="1"
                                        value="<c:out value='${param.quantity == null ? 1 : param.quantity}'/>" aria-describedby="quantityHint"
                                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
-                                <p id="quantityHint" class="mt-1 text-xs text-slate-500">Hệ thống tự tạo mã riêng cho từng thiết bị. Tối đa ${maxImportQuantity} thiết bị mỗi lần nhập.</p>
                             </div>
                             <div>
                                 <label for="salePrice" class="block text-sm font-semibold text-slate-600 mb-1">Giá bán mỗi thiết bị (VNĐ) <span class="text-red-500">*</span></label>

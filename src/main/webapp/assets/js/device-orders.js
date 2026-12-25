@@ -36,6 +36,7 @@
     return !message;
   }
 
+  //sum
   function update() {
     const n = Number(qty.value);
     let error = '';
