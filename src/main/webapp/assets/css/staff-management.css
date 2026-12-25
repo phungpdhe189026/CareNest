@@ -37,9 +37,12 @@
 .staff-badge-inactive { background: #f4f4f5; color: #52525b; }
 .staff-actions-heading { text-align: right; }
 .staff-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; white-space: nowrap; font-size: .75rem; font-weight: 600; }
-.staff-actions a { display: inline-flex; align-items: center; min-height: 36px; color: #525252; }
+.staff-actions :is(a, button) { display: inline-flex; align-items: center; min-height: 36px; color: #525252; }
 .staff-actions .staff-status-action { color: #be123c; }
-.staff-actions a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.staff-actions :is(a, button):hover { text-decoration: underline; text-underline-offset: 4px; }
+.caregiver-warning, .staff-actions .caregiver-warning { color: #b45309; }
+#caregiverFilters, #caregiverFilters .staff-search { min-width: 0; }
+#caregiverFilters .staff-select { max-width: 220px; text-overflow: ellipsis; }
 .staff-table .staff-empty { padding: 32px 16px; text-align: center; color: #737373; }
 .manager-pagination {
   display: flex;
@@ -76,7 +79,10 @@
   .staff-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .staff-table { min-width: 1050px; }
 }
+.employee-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 640px) {
+  .employee-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .employee-stats .staff-stat:first-child { grid-column: 1 / -1; }
   .manager-pagination { flex-direction: column; padding: 12px; }
   .manager-page-links { width: 100%; justify-content: space-between; }
   .manager-page-links :is(a:not([rel]), [aria-current], [aria-hidden]) { display: none; }
@@ -89,5 +95,6 @@
   .staff-toolbar { padding: 12px; }
   .staff-search { flex-basis: 100%; }
   .staff-select { flex: 1; min-width: 0; }
+  #caregiverFilters .staff-select { flex-basis: 100%; max-width: none; }
   .staff-result-count { width: 100%; text-align: right; }
 }

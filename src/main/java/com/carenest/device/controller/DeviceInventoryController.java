@@ -15,15 +15,20 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 
-/** Manager inventory administration; order processing stays on /staff/devices. */
+/**
+ * Manager inventory administration; order processing stays on /staff/devices.
+ */
 @WebServlet(name = "DeviceInventoryController", urlPatterns = "/manager/devices")
 public class DeviceInventoryController extends HttpServlet {
+
     private final DeviceOrderService service = new DeviceOrderService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
         UserSessionDTO user = AuthUtil.requireRole(req, res, "MANAGER");
-        if (user == null) return;
+        if (user == null) {
+            return;
+        }
         if ("orders".equals(req.getParameter("tab"))) {
             res.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
@@ -78,7 +83,9 @@ public class DeviceInventoryController extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
         UserSessionDTO user = AuthUtil.requireRole(req, res, "MANAGER");
-        if (user == null) return;
+        if (user == null) {
+            return;
+        }
         if (!"import".equals(req.getParameter("action"))) {
             res.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;

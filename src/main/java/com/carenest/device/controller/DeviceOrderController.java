@@ -3,6 +3,7 @@ package com.carenest.device.controller;
 import com.carenest.loyalty.controller.LoyaltyView;
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.device.service.DeviceOrderService;
+import com.carenest.device.service.DeviceOrderService.Checkout;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
@@ -11,18 +12,20 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
 @WebServlet(name = "DeviceOrderController", urlPatterns = {"/customer/devices", "/staff/devices"})
 public class DeviceOrderController extends HttpServlet {
+
     private final DeviceOrderService service = new DeviceOrderService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
         UserSessionDTO user = authorize(req, res);
-        if (user == null) return;
+        if (user == null) {
+            return;
+        }
         renderPage(req, res, user, "orders".equals(req.getParameter("tab")));
     }
 
@@ -47,19 +50,25 @@ public class DeviceOrderController extends HttpServlet {
                 orders = transfer == null;
             }
             HttpSession session = req.getSession();
-            if (session.getAttribute("deviceCsrfToken") == null) session.setAttribute("deviceCsrfToken", UUID.randomUUID().toString());
+            if (session.getAttribute("deviceCsrfToken") == null) {
+                session.setAttribute("deviceCsrfToken", UUID.randomUUID().toString());
+            }
             String notice = parameter(req, "notice");
             synchronized (session) {
                 Object message = !staff && orders && !notice.isEmpty()
                         ? checkoutMessages(session, user).remove(notice) : session.getAttribute("deviceMessage");
                 session.removeAttribute("deviceMessage");
-                if (req.getAttribute("deviceError") == null) req.setAttribute("deviceMessage", message);
+                if (req.getAttribute("deviceError") == null) {
+                    req.setAttribute("deviceMessage", message);
+                }
             }
             req.setAttribute("staffView", staff);
             req.setAttribute("ordersTab", orders);
             req.setAttribute("checkoutReady", service.checkoutReady());
             req.setAttribute("bank", service.bankDetails());
-            if (staff) req.setAttribute("availableDeviceCount", service.getAvailableDeviceCount(user));
+            if (staff) {
+                req.setAttribute("availableDeviceCount", service.getAvailableDeviceCount(user));
+            }
             if (orders) {
                 req.setAttribute("orderLabels", Map.of("PENDING", "Chờ xác nhận", "CONFIRMED", "Đã xác nhận", "DELIVERED", "Đã giao",
                         "CANCELLED", "Đã hủy", "REJECTED", "Đã từ chối", "SHIPPING", "Đang giao"));
@@ -74,7 +83,7 @@ public class DeviceOrderController extends HttpServlet {
                 req.setAttribute("product", product);
                 req.setAttribute("maxOrderQuantity", DeviceOrderService.MAX_ORDER_QUANTITY);
                 if (product != null && "AVAILABLE".equals(product.get("status"))) {
-                    req.setAttribute("checkoutCode", quote(session, user, product));
+                    req.setAttribute("checkoutToken", quote(session, user, product));
                 }
                 req.setAttribute("defaultAddress", service.defaultAddress(user));
             }
@@ -86,23 +95,27 @@ public class DeviceOrderController extends HttpServlet {
 
     // Bound session data even when a form or its redirect is abandoned.
     private static <T> void remember(Map<String, T> entries, String key, T value) {
-        if (entries.size() >= 16) entries.remove(entries.keySet().iterator().next());
+        if (entries.size() >= 16) {
+            entries.remove(entries.keySet().iterator().next());
+        }
         entries.put(key, value);
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Map<String, Object>> quotes(HttpSession session, UserSessionDTO user) {
-        String key = "deviceQuotes." + user.getUserId();
-        if (session.getAttribute(key) == null) session.setAttribute(key, new LinkedHashMap<>());
-        return (Map<String, Map<String, Object>>) session.getAttribute(key);
+    private Map<String, Checkout> quotes(HttpSession session, UserSessionDTO user) {
+        String key = "deviceCheckouts." + user.getUserId();
+        if (session.getAttribute(key) == null) {
+            session.setAttribute(key, new LinkedHashMap<>());
+        }
+        return (Map<String, Checkout>) session.getAttribute(key);
     }
 
     private String quote(HttpSession session, UserSessionDTO user, Map<String, Object> product) {
-        String code = "DO-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24).toUpperCase(Locale.ROOT);
+        Checkout checkout = new Checkout(product);
         synchronized (session) {
-            remember(quotes(session, user), code, product);
+            remember(quotes(session, user), checkout.token, checkout);
         }
-        return code;
+        return checkout.token;
     }
 
     private static String parameter(HttpServletRequest req, String name) {
@@ -115,7 +128,9 @@ public class DeviceOrderController extends HttpServlet {
         if (values != null && values.length == 1 && values[0].matches("[0-9]+")) {
             try {
                 int id = Integer.parseInt(values[0]);
-                if (id > 0) return id;
+                if (id > 0) {
+                    return id;
+                }
             } catch (NumberFormatException outOfRange) {
                 // The numeric value exceeds the range of the order ID column.
             }
@@ -129,7 +144,9 @@ public class DeviceOrderController extends HttpServlet {
     @SuppressWarnings("unchecked")
     private static Map<String, String> checkoutMessages(HttpSession session, UserSessionDTO user) {
         String key = "deviceCheckoutMessages." + user.getUserId();
-        if (session.getAttribute(key) == null) session.setAttribute(key, new LinkedHashMap<String, String>());
+        if (session.getAttribute(key) == null) {
+            session.setAttribute(key, new LinkedHashMap<String, String>());
+        }
         return (Map<String, String>) session.getAttribute(key);
     }
 
@@ -144,19 +161,27 @@ public class DeviceOrderController extends HttpServlet {
 
     private static String existingOrderMessage(String status) {
         return switch (status) {
-            case "CONFIRMED" -> "Đơn hàng này đã được xác nhận.";
-            case "SHIPPING" -> "Đơn hàng này đang được giao.";
-            case "DELIVERED" -> "Đơn hàng này đã được giao thành công.";
-            case "CANCELLED" -> "Đơn hàng này đã bị hủy. Vui lòng tạo đơn hàng mới.";
-            case "REJECTED" -> "Đơn hàng này đã bị từ chối. Vui lòng tạo đơn hàng mới.";
-            default -> "Đơn hàng này đã được ghi nhận.";
+            case "CONFIRMED" ->
+                "Đơn hàng này đã được xác nhận.";
+            case "SHIPPING" ->
+                "Đơn hàng này đang được giao.";
+            case "DELIVERED" ->
+                "Đơn hàng này đã được giao thành công.";
+            case "CANCELLED" ->
+                "Đơn hàng này đã bị hủy. Vui lòng tạo đơn hàng mới.";
+            case "REJECTED" ->
+                "Đơn hàng này đã bị từ chối. Vui lòng tạo đơn hàng mới.";
+            default ->
+                "Đơn hàng này đã được ghi nhận.";
         };
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
         UserSessionDTO user = authorize(req, res);
-        if (user == null) return;
+        if (user == null) {
+            return;
+        }
         String action = req.getParameter("action");
         boolean allowed = service.isStaff(user)
                 ? List.of("confirm", "reject", "cancel", "unmatched_transfer", "verify_transfer", "receive_cod", "complete", "refund", "expire").contains(action == null ? "" : action)
@@ -179,12 +204,12 @@ public class DeviceOrderController extends HttpServlet {
                 for (String name : List.of("quantity", "receiverName", "receiverPhone", "deliveryAddress", "note", "paymentMethod")) {
                     fields.put(name, parameter(req, name));
                 }
-                String code = parameter(req, "checkoutCode");
-                Map<String, Object> product;
+                String checkoutToken = parameter(req, "checkoutToken");
+                Checkout checkout;
                 synchronized (req.getSession()) {
-                    product = quotes(req.getSession(), user).get(code);
+                    checkout = quotes(req.getSession(), user).get(checkoutToken);
                 }
-                var result = service.createOrder(user, fields, code, product, LoyaltyView.choice(req, user.getUserId()));
+                var result = service.createOrder(user, fields, checkout, LoyaltyView.choice(req, user.getUserId()));
                 var saved = service.getCustomerOrder(user, result.orderId());
                 if (saved == null) {
                     res.sendError(HttpServletResponse.SC_NOT_FOUND);

@@ -1,6 +1,5 @@
 ﻿(() => {
   const byId = id => document.getElementById(id);
-  byId('guide-open')?.addEventListener('click', () => byId('guide').showModal());
   for (const button of document.querySelectorAll('[data-copy]')) {
     button.addEventListener('click', async () => {
       const source = byId(button.dataset.copy);

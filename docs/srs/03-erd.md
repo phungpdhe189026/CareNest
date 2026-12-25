@@ -146,6 +146,8 @@ CHECK (late_cancel_count >= 0)
 CHECK (loyalty_points >= 0)
 ```
 
+[AccountValidation](../../src/main/java/com/carenest/management/service/AccountValidation.java#L12) giới hạn trạng thái Staff và Caregiver ở `ACTIVE` và `BLOCKED` trong ứng dụng. [Ràng buộc SQL của Users](../../database/schema.sql#L70) vẫn cho phép `INACTIVE` với mọi vai trò.
+
 ### E02 · SystemRules
 
 Cặp khóa và giá trị dùng cho điều phối, EVV, giám sát, điểm thưởng. Bảng độc lập, không có FK.

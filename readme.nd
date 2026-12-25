@@ -1,0 +1,513 @@
+# CareNest | Đọc luồng code từ giao diện đến MySQL
+
+| Muốn theo dõi thao tác nào? | Bắt đầu ở đâu? |
+|---|---|
+| Khách mua thiết bị, thanh toán, Staff giao hàng | [Mục 1–9 · Device Booking](#device) |
+| Manager tìm, tạo, sửa, đổi mật khẩu hoặc khóa Staff | [Mục 10–11 · Nhân sự Staff](#staff) |
+| Admin đăng nhập, tra cứu, tạo Manager, sửa và khóa tài khoản | [Mục 12–13 · Vai trò Admin](#admin) |
+| Admin tra cứu lịch sử hoặc thay đổi quy tắc điểm | [Mục 14 · Quản lý tích điểm](#admin-loyalty) |
+| Tìm điểm dừng khi debug Staff và Admin | [Mục 15 · Breakpoint](#account-debug) |
+
+Phần thiết bị đối chiếu với commit `ff80313`. Phần Staff và Admin đối chiếu với commit `3630d87`. Các đường dẫn HTTP tính từ thư mục gốc ứng dụng. Nếu triển khai tại `/CareNest`, trang mua có đường dẫn `/CareNest/customer/devices`. Các liên kết trỏ tới file và dòng code tương ứng.
+
+<a id="device"></a>
+
+## Đặt mua thiết bị (Device Booking)
+
+## Đọc luồng nào trước?
+
+Hãy theo dõi một đơn **mua 2 máy, trả tiền mặt, có dùng điểm**. Đây là đường đi ngắn nhất qua giao diện, servlet, xử lý nghiệp vụ và MySQL. Sau đó đọc mục 6 để thấy VNPAY thay đổi đoạn nào.
+
+| Thao tác | Điểm vào trong Java | Nơi thực sự đọc hoặc ghi dữ liệu |
+|---|---|---|
+| Khách mở trang mua | [DeviceOrderController.doGet()](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L23) | [DeviceOrderDAO.getProduct()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L36) đọc máy đang bán. |
+| Khách bấm **Đặt hàng** | [DeviceOrderController.doPost()](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L157), `action=create` | [DeviceOrderDAO.createOrder()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L153) tạo đơn, gọi xử lý điểm và giữ máy. |
+| Khách mở **Đơn của tôi** hoặc Staff mở danh sách | [DeviceOrderController.renderPage()](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L29) | [DeviceOrderDAO.getOrders()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L83) chọn dữ liệu theo vai trò. |
+| Staff xác nhận, thu tiền, giao đủ hoặc hủy | Cùng `doPost()`, đi vào [nhánh còn lại](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L205) | [DeviceOrderDAO.transition()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L267) chọn việc cần làm bằng `switch (action)`. |
+| VNPAY gửi kết quả | [VnpayReturnController.doGet()](src/main/java/com/carenest/payment/controller/VnpayReturnController.java#L50) | [DeviceOrderDAO.recordOnlinePayment()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L223) ghi trạng thái tiền. |
+| Không ai mở trang nhưng đơn vẫn tự hủy | [PlatformSchedulerListener.runTickSafely()](src/main/java/com/carenest/common/listener/PlatformSchedulerListener.java#L38) | [DeviceOrderDAO.expireUnpaid()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L255) tìm đơn đến hạn và gọi `transition()`. |
+
+**Một lần mua có nhiều HTTP request.** Khi khách bấm đặt hàng, Java lưu đơn rồi trả về một địa chỉ mới. Trình duyệt gọi địa chỉ đó bằng một request khác. Khi Staff bấm xác nhận, Tomcat lại chạy servlet từ đầu với phiên đăng nhập của Staff. Phần kết nối các lần gọi là ID đơn và dữ liệu đã lưu trong MySQL.
+
+### Theo dấu một lần bấm Đặt hàng COD trong VS Code
+
+Đọc từ trên xuống. Dòng thụt vào là hàm được gọi bên trong hàm phía trên. Phần sau `commit()` cho thấy kết quả quay về servlet như thế nào.
+
+```text
+device-checkout.jspf → trình duyệt gửi POST /customer/devices, action=create
+AuthFilter.doFilter() → chain.doFilter(...)
+  DeviceOrderController.doPost()
+    authorize()                                   lấy người đang đăng nhập
+    quotes(session, user).get(code)                tìm báo giá ứng với form
+    LoyaltyView.choice(...)                        đọc lựa chọn dùng điểm
+    DeviceOrderService.createOrder(...)            kiểm tra dữ liệu đầu vào
+      DeviceOrderDAO.createOrder(...)              bắt đầu giao dịch MySQL
+        SELECT ... FOR UPDATE                      khóa người mua và chọn máy
+        INSERT INTO DeviceOrders                   tạo đơn, lấy ID
+        LoyaltyService.checkout(...)               chốt tiền và trừ điểm nếu có
+        reserve(...)
+          INSERT INTO DeviceOrderItems             gắn từng máy với đơn
+          moveStock(...)                           AVAILABLE → RESERVED
+        commit()
+      ← OrderCreation(orderId=42, created=true)
+    ← service trả kết quả cho controller
+    service.getCustomerOrder(user, 42)             đọc lại trạng thái đơn
+    sendRedirect(...)                              kết thúc POST
+
+Trình duyệt gửi GET mới → doGet() → renderPage() → device-orders.jsp
+```
+
+## 1. Bấm “Mua thiết bị” thì file nào chạy đầu tiên?
+
+1. Liên kết trong [navbar.jspf](src/main/webapp/WEB-INF/jspf/navbar.jspf#L44) khiến trình duyệt gửi `GET /customer/devices`.
+2. [AuthFilter.doFilter()](src/main/java/com/carenest/common/filter/AuthFilter.java#L50) chạy vì filter được gắn với `/*`. Nó kiểm tra đăng nhập và quyền theo đường dẫn. `/customer/` cho phép `ELDERLY` và `FAMILY`, còn `/staff/` dành cho `STAFF`.
+3. Tomcat tìm [@WebServlet trên DeviceOrderController](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L18). Cả `/customer/devices` và `/staff/devices` đều trỏ vào lớp này. Vì là GET, Tomcat gọi `doGet()`.
+4. `doGet()` gọi [authorize()](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L234) để lấy `currentUser` từ session và kiểm tra lại vai trò. Sau đó nó gọi `renderPage()` với thông tin có mở tab đơn hàng hay không.
+5. Ở [nhánh trang mua](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L72), `LoyaltyView.load()` đọc cấu hình điểm và số dư. `service.getProduct()` gọi `dao.getProduct()` để lấy sản phẩm. `service.defaultAddress()` tìm địa chỉ có sẵn cho Elderly. Với Family, giá trị mặc định là chuỗi trống.
+6. Controller dùng `req.setAttribute(...)` để chuyển dữ liệu cho JSP, rồi `forward()` tới [device-orders.jsp](src/main/webapp/WEB-INF/views/device/device-orders.jsp#L54). Servlet và JSP dùng cùng request. Trình duyệt vẫn thấy URL `/customer/devices`.
+
+### Vì sao cùng một JSP lại hiện nhiều màn hình?
+
+| Request | Dữ liệu controller chuẩn bị | Phần JSP được hiển thị |
+|---|---|---|
+| `GET /customer/devices` | `product`, `maxOrderQuantity`, `checkoutCode`, `defaultAddress`, `loyalty` | [device-checkout.jspf](src/main/webapp/WEB-INF/views/device/device-checkout.jspf#L6) |
+| `GET /customer/devices?tab=orders` | `ordersTab=true`, `orders` của khách đang đăng nhập | [device-order-card.jspf](src/main/webapp/WEB-INF/views/device/device-order-card.jspf#L9) cho từng đơn |
+| `GET /customer/devices?pay=42` | `transfer` nếu đơn 42 thuộc khách và còn được thanh toán | [device-transfer.jspf](src/main/webapp/WEB-INF/views/device/device-transfer.jspf#L2) |
+| `GET /staff/devices` | `staffView=true`, danh sách đơn, số máy khả dụng | Cùng thẻ đơn hàng, có thêm mã máy và nút xử lý của Staff |
+
+Các file `.jspf` là phần giao diện được ghép vào JSP. Muốn biết tại sao một nút bị ẩn, xem điều kiện `<c:if>` trong file tương ứng, rồi quay lại `renderPage()` để tìm nơi đặt giá trị điều kiện.
+
+### Giá và số lượng trên trang đến từ đâu?
+
+[DeviceOrderDAO.getProduct()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L36) ưu tiên máy `AVAILABLE` có ngày nhập sớm nhất, rồi đến `device_id` nhỏ nhất. SQL đếm máy theo cùng tên, model, giá và trạng thái. Ví dụ có 2 máy giá 100.000đ và 8 máy giá 120.000đ, nếu lô đầu được chọn là lô 100.000đ thì trang chỉ cho mua tối đa 2 máy ở giá này.
+
+[quote()](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L100) sinh mã `DO-` kèm 24 ký tự từ UUID, rồi lưu thông tin sản phẩm vào session theo người mua và mã đó. Biểu mẫu nhận lại mã trong ô ẩn `checkoutCode`. Lúc này chưa có dòng mới trong `DeviceOrders` và chưa giữ máy. Session chỉ giữ tối đa 16 báo giá gần nhất cho mỗi người mua.
+
+## 2. Thay số lượng và chọn dùng điểm
+
+Mở [device-checkout.jspf](src/main/webapp/WEB-INF/views/device/device-checkout.jspf#L6) và tìm `<form id="checkout"`. Nút cộng, trừ và ô số lượng thuộc biểu mẫu này. Trang nhúng [loyalty-checkout.jspf](src/main/webapp/WEB-INF/views/common/loyalty-checkout.jspf#L9) để hiển thị lựa chọn dùng điểm.
+
+- [device-orders.js → update()](src/main/webapp/assets/js/device-orders.js#L40) kiểm tra số lượng, đọc đơn giá từ `data-unit` và tính `gross`. Giới hạn là số nhỏ hơn giữa tồn của nhóm đang bán và 10.
+- Hàm trên gọi `window.updateLoyalty(gross)` nếu có. [loyalty.js → update(price)](src/main/webapp/assets/js/loyalty.js#L7) tính số điểm có thể dùng, cập nhật hai ô ẩn `points`, `discount` và trả về số tiền sau giảm để hiện trên màn hình.
+- [Sự kiện submit](src/main/webapp/assets/js/device-orders.js#L97) kiểm tra lại thông tin người nhận và chặn bấm gửi lặp trong khi chờ. Nếu hợp lệ, trình duyệt gửi form HTML bình thường. Có thể xem dữ liệu form khi chọn request trong **DevTools → Network → Payload**.
+
+Đến đây mới thay đổi dữ liệu trên trình duyệt. Việc trừ điểm thật nằm trong giao dịch tạo đơn ở mục 4.
+
+## 3. Nhấn “Đặt hàng” thì request mang gì?
+
+Ví dụ khách gửi `POST /customer/devices`. Giá và cấu hình dưới đây dùng để minh họa, mã phiên được lược bỏ.
+
+```text
+action          = create
+checkoutCode    = DO-…           (lấy từ trang đã mở)
+csrfToken       = …              (gắn với session)
+quantity        = 2
+receiverName    = Nguyễn An
+receiverPhone   = 09xxxxxxxx    (đã che)
+deliveryAddress = …
+note            = …
+paymentMethod   = COD
+usePoints       = yes
+pointsToken     = …
+points          = 200
+discount        = 40000
+```
+
+### 3.1. Controller đọc yêu cầu
+
+Đặt breakpoint tại [DeviceOrderController.doPost()](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L157). Theo dõi các biến `user`, `action`, `code` và `product`.
+
+1. Controller kiểm tra người dùng, danh sách action hợp lệ theo vai trò và `csrfToken` so với `deviceCsrfToken` trong session.
+2. `service.checkoutReady()` kiểm tra cấu trúc cần cho việc đặt nhiều máy, gồm bảng `DeviceOrderItems` và hai cột `quantity`, `transfer_reported_at` của `DeviceOrders`.
+3. Với `action=create`, controller gom số lượng, người nhận, địa chỉ, ghi chú và cách thanh toán vào `fields`. Nó dùng `checkoutCode` để lấy lại `product` từ session. ID người mua lấy từ `currentUser`. Lựa chọn tự nhận hoặc người thân nhận chỉ giúp giao diện điền thông tin giao hàng.
+4. [LoyaltyView.choice()](src/main/java/com/carenest/loyalty/controller/LoyaltyView.java#L45) trả về lựa chọn 0 điểm nếu khách không chọn dùng điểm. Nếu có chọn, hàm kiểm tra token và đọc số điểm, tiền giảm. Giá trị này còn phải đối chiếu với MySQL.
+5. [Dòng gọi service](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L187) chuyển `user`, `fields`, `code`, `product` và lựa chọn điểm sang `DeviceOrderService.createOrder()`.
+
+### 3.2. Service kiểm tra điều kiện
+
+[DeviceOrderService.createOrder()](src/main/java/com/carenest/device/service/DeviceOrderService.java#L94) kiểm tra vai trò khách, tên, số điện thoại Việt Nam, địa chỉ, ghi chú, số lượng nguyên dương từ 1 đến 10 và phương thức `COD` hoặc `BANK_TRANSFER`. Nó cũng kiểm tra báo giá còn trong session và số lượng không vượt mức đã báo.
+
+Nếu dữ liệu sai, [khối catch trong controller](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L218) gắn `errors` hoặc `deviceError` rồi gọi lại `doGet(req, res)` để dựng trang. Đây là lời gọi Java trong cùng request. Nếu hợp lệ, [service chuyển xuống DAO](src/main/java/com/carenest/device/service/DeviceOrderService.java#L127).
+
+## 4. DAO tạo đơn, trừ điểm và giữ máy như thế nào?
+
+Mở [DeviceOrderDAO.createOrder()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L153). Đây là nơi nên đọc kỹ nhất. DAO lấy một kết nối JDBC từ [DbContext.getConnection()](src/main/java/com/carenest/common/DbContext.java#L74) rồi gọi `setAutoCommit(false)` để các thay đổi được lưu cùng nhau.
+
+| Thứ tự | Dòng code | Việc thực hiện |
+|---|---|---|
+| 1 | [Khóa người mua và tìm đơn cũ](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L161) | Khóa dòng `Users` của người mua bằng `FOR UPDATE`. Tìm đơn cùng `order_code` và `customer_id`. Nếu đã có, trả `OrderCreation(id, false)`, dừng trước khi trừ điểm và giữ máy. |
+| 2 | [Chọn máy thật trong kho](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L168) | Lấy đủ số máy `AVAILABLE` cùng tên, model và giá với báo giá. Khóa các dòng được chọn. Thiếu máy thì báo giá hoặc tồn đã thay đổi. |
+| 3 | [Tạo dòng đơn](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L175) | Lấy giá từ máy trong MySQL nhân số lượng. Ghi `DeviceOrders` với tổng trước giảm rồi đọc khóa tự tăng qua `getGeneratedKeys()`. Trạng thái mặc định là `PENDING / UNPAID`. |
+| 4 | [Xử lý điểm](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L191) | Gọi `LoyaltyService.checkout(c, DEVICE, id, choice, true)` trên cùng kết nối. Hàm kiểm tra lại mức giảm, ghi tiền sau giảm, điểm dự kiến và hạn trả trước nếu có. |
+| 5 | [reserve()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L202) | Ghi một dòng `DeviceOrderItems` cho mỗi máy, sau đó gọi [moveStock()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L213) chuyển đúng các máy đó từ `AVAILABLE` sang `RESERVED`. |
+| 6 | [Kết thúc giao dịch](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L193) | `commit()` rồi trả `OrderCreation(id, true)`. Nếu bước ghi dữ liệu gặp lỗi, `rollback()` hoàn tác những thay đổi chưa commit, gồm cả biến động điểm. |
+
+**Vì sao có nhiều loại mã?** Ví dụ đơn số 42 đặt hai máy.
+
+| Giá trị | Nơi sinh và mục đích |
+|---|---|
+| `checkoutCode` → `DeviceOrders.order_code` | Java tạo mã `DO-…` khi mở form. Sau khi đặt, đây là mã khách thấy và mã dùng để nhận ra lần gửi lại cùng biểu mẫu. Hai form mới có thể có hai mã khác nhau. |
+| `device_order_id = 42` | MySQL cấp khi INSERT. Các nút xử lý đơn gửi số này trong `id`. Trang tiếp tục thanh toán dùng `pay=42`. |
+| `device_id` của từng máy | Đã tồn tại từ lúc nhập kho. Ví dụ hai dòng `DeviceOrderItems` là `(42, 7)` và `(42, 8)`. Khi Staff xác nhận, cột `DeviceOrders.device_id` lưu máy đại diện. Danh sách đầy đủ vẫn ở bảng chi tiết. |
+
+### Ví dụ tính điểm trong lần đặt này
+
+[LoyaltyService.checkout()](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L81) đọc quy tắc từ `SystemRules`. Với [giá trị khởi tạo trong schema](database/schema.sql#L886), cứ 10 điểm giảm 2.000đ, tối đa 20% tổng đơn, mỗi 10.000đ thực trả tích 1 điểm. Admin có thể thay đổi cấu hình.
+
+- Hai máy giá 100.000đ có tổng 200.000đ. Trần giảm là 40.000đ.
+- Khách có 250 điểm. [Rules.maximum()](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L25) cho phép dùng tối đa 200 điểm. Khi khách chọn dùng điểm, backend yêu cầu đúng mức tối đa hợp lệ đang tính lại.
+- [change()](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L173) ghi `REDEEM = -200` vào `LoyaltyTransactions` và cập nhật `Users.loyalty_points` còn 50. `DeviceOrders.total_amount` còn 160.000đ và `expected_points = 16`.
+- 16 điểm mới chỉ là dự kiến. Giao đủ và hoàn tất đơn thì số dư lên 66. Nếu hủy trước khi giao, hệ thống hoàn 200 điểm về 250 và không cộng 16 điểm.
+
+## 5. Sau khi lưu xong, code quay về đâu?
+
+[DeviceOrderController.doPost(), dòng 188–203](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L188) nhận `result`. Controller đọc lại đơn qua `service.getCustomerOrder(user, result.orderId())` rồi quyết định giá trị của `next`.
+
+- Đơn COD trong ví dụ → `historyRedirect()` → `sendRedirect()` → trình duyệt gửi `GET /customer/devices?tab=orders&notice=…`. `notice` là khóa lấy thông báo một lần trong session.
+- Đơn mới trả online và còn đủ điều kiện → `GET /payment/vnpay/create?type=DEVICE&id=42`. Xem mục 6.
+- Đơn đã được tạo bởi lần gửi trước hoặc đã đủ điểm để số tiền còn lại bằng 0 → lịch sử đơn. Trường hợp đủ điểm được `LoyaltyService.checkout()` đánh dấu `PAID` ngay khi tạo.
+
+`sendRedirect()` yêu cầu trình duyệt gửi một request mới. Khi trang lịch sử hiện ra thì giao dịch lưu đơn đã kết thúc. Nếu lỗi xuất hiện ở trang tiếp theo, hãy kiểm tra `result.orderId()` và dữ liệu đơn trước khi kết luận tạo đơn thất bại.
+
+### 5.1. Staff tìm thấy đơn 42 bằng cách nào?
+
+Staff mở `GET /staff/devices`. [DeviceOrderService.getOrders()](src/main/java/com/carenest/device/service/DeviceOrderService.java#L45) chuyển `null` cho `dao.getOrders(null)` để lấy danh sách chung kèm mã máy từ `DeviceOrderItems` và `Devices`. Khách mở lịch sử thì service truyền `user.getUserId()` và DAO lọc theo `customer_id`.
+
+[device-order-card.jspf](src/main/webapp/WEB-INF/views/device/device-order-card.jspf#L39) đặt `id` và `csrfToken` trong các ô ẩn. Mỗi nút có cùng tên `action` nhưng giá trị khác nhau. Khi Staff bấm **Xác nhận đơn**, trình duyệt gửi `POST /staff/devices` với `id=42` và `action=confirm`.
+
+### 5.2. Ba lần bấm của Staff là ba POST riêng biệt
+
+Cả ba đều chạy qua [DeviceOrderController.doPost()](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L205) → [DeviceOrderService.transition()](src/main/java/com/carenest/device/service/DeviceOrderService.java#L169) → [DeviceOrderDAO.transition()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L267).
+
+Controller đọc ID, service kiểm tra quyền và ô xác nhận thao tác thực tế. DAO khóa đơn bằng `SELECT … FOR UPDATE`, đọc trạng thái mới nhất rồi chạy nhánh `case` tương ứng. Bảng dưới tiếp tục ví dụ COD ở mục 4.
+
+| Nút bấm và nhánh trong DAO | Kiểm tra và cập nhật | Kết quả của đơn 42 |
+|---|---|---|
+| **Xác nhận đơn** → [confirm](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L309) | Đơn đang `PENDING`. Kiểm tra đủ hai máy `RESERVED`, lưu máy đại diện và `staff_id`. | `CONFIRMED / UNPAID`. Hai máy vẫn đang giữ. Số dư 50 điểm. |
+| **Ghi nhận thu tiền** → [receive_cod](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L329) | Staff đã nhận đủ 160.000đ và đánh dấu xác nhận. Yêu cầu `CONFIRMED`, `UNPAID`, `COD`. Ghi `paid_at` và `staff_id`. | `CONFIRMED / PAID`. Hai máy vẫn đang giữ. Số dư vẫn là 50 điểm. |
+| **Hoàn tất giao hàng** → [complete](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L334) | Staff xác nhận đã giao đủ. DAO yêu cầu `CONFIRMED / PAID`, gọi `moveStock()`, ghi `delivered_at` và trạng thái giao. | `DELIVERED / PAID`. Hai máy thành `SOLD`. Số dư lên 66 điểm. |
+
+Trước khi commit, [dòng 363](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L363) gọi [LoyaltyService.settle()](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L146). Với thiết bị, hàm này chỉ cộng `EARN` khi đơn là `DELIVERED / PAID` và điểm dự kiến dương. Đó là lý do xác nhận thu tiền xong vẫn chưa thấy cộng điểm. Không có lần bấm riêng chuyển sang `SHIPPING`.
+
+Sau mỗi POST thành công, controller chuyển Staff về `GET /staff/devices`. JSP dựng lại các nút dựa trên trạng thái vừa đọc từ MySQL.
+
+## 6. Nếu khách chọn VNPAY thì code rẽ ở đâu?
+
+Các bước tạo đơn ở mục 1–4 vẫn chạy. Điểm khác là `paymentMethod=BANK_TRANSFER`. Nếu còn tiền phải thu, [LoyaltyService.checkout()](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L109) đặt `payment_deadline_at` sau 15 phút. Có hai lượt xử lý tách biệt.
+
+### 6.1. Lượt đi — tạo đường dẫn thanh toán
+
+1. Controller chuyển trình duyệt tới `GET /payment/vnpay/create?type=DEVICE&id=42`. [VnpayCreateController.doGet()](src/main/java/com/carenest/payment/controller/VnpayCreateController.java#L32) chọn `deviceCheckout()` theo `type=DEVICE`.
+2. [deviceCheckout()](src/main/java/com/carenest/payment/controller/VnpayCreateController.java#L74) đọc đơn của chính người mua. [canPayOnline()](src/main/java/com/carenest/device/service/DeviceOrderService.java#L60) yêu cầu chuyển khoản, chưa trả, chưa báo chuyển thủ công, đơn còn `PENDING` hoặc `CONFIRMED` và chưa quá hạn nếu có hạn.
+3. [VnpayConfig.deviceReference()](src/main/java/com/carenest/payment/service/VnpayConfig.java#L99) tạo tham chiếu `DEV…` gắn với đơn và số tiền. [paymentUrl()](src/main/java/com/carenest/payment/service/VnpayConfig.java#L78) tạo tham số, ký yêu cầu và giới hạn thời gian thanh toán theo hạn còn lại. Servlet redirect sang VNPAY. Đến đây đơn vẫn chưa được ghi nhận đã trả.
+
+### 6.2. Lượt về — nhận và ghi kết quả
+
+1. `GET /payment/vnpay/return` là đường quay về trình duyệt. `/payment/vnpay/ipn` là đường thông báo máy chủ. Cả hai cùng vào [VnpayReturnController.doGet()](src/main/java/com/carenest/payment/controller/VnpayReturnController.java#L50).
+2. [verifyCallback()](src/main/java/com/carenest/payment/service/VnpayConfig.java#L124) kiểm tra chữ ký và dữ liệu kết quả. Controller nhận ra giao dịch thiết bị, rồi gọi [payDevice()](src/main/java/com/carenest/payment/controller/VnpayReturnController.java#L95) để đối chiếu tham chiếu, phương thức, số tiền và trạng thái giao dịch.
+3. Nếu hợp lệ và thành công, `payDevice()` gọi thẳng [DeviceOrderDAO.recordOnlinePayment()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L223). Nhánh thiết bị ghi vào `DeviceOrders`. Bảng `Payments` và hàm `payBooking()` phục vụ luồng dịch vụ.
+4. [onlinePaymentStatus()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L249) giữ nguyên trạng thái tiền đã xử lý. Với đơn chưa thu, nếu đơn đang chờ hoặc đã xác nhận thì ghi `PAID`. Nếu đã hủy hoặc từ chối thì ghi `REFUND_REQUIRED`. Kết quả thất bại hoặc sai thông tin không ghi `PAID`.
+5. IPN nhận phản hồi JSON. Với Return, trình duyệt về `/customer/devices?tab=orders&payment=…`. Tham số `payment` chỉ điều khiển thông báo. Trạng thái thật trên thẻ đơn lấy từ MySQL.
+
+VNPAY có thể trả kết quả **trước** khi Staff xác nhận. Khi đó đơn đi từ `PENDING / UNPAID` sang `PENDING / PAID`. Staff bấm `confirm` mới thành `CONFIRMED / PAID`. Nếu Staff xác nhận trước, đơn đi qua `CONFIRMED / UNPAID`. Cả hai đều cần `complete` để giao xong.
+
+**Khi debug đơn sát hạn**, phân biệt kiểm tra hạn lúc tạo đường dẫn với lúc nhận kết quả. `recordOnlinePayment()` hiện dựa vào trạng thái đơn lúc khóa bản ghi, chưa đối chiếu thời điểm giao dịch với hạn. Hàm nhận ID và số tiền, chưa lưu mã giao dịch VNPAY riêng cho từng lần trả.
+
+## 7. Thanh toán tiếp và báo chuyển khoản thủ công
+
+- **Tiếp tục thanh toán** trên [thẻ đơn](src/main/webapp/WEB-INF/views/device/device-order-card.jspf#L43) gọi `GET /customer/devices?pay=42`. [renderPage()](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L35) đọc `pay`, kiểm tra quyền sở hữu và `canPayOnline()`. Nếu hợp lệ, [device-transfer.jspf](src/main/webapp/WEB-INF/views/device/device-transfer.jspf#L20) hiển thị lựa chọn thanh toán. Chọn VNPAY thì đi lại mục 6.1 với cùng đơn.
+- [bankDetails()](src/main/java/com/carenest/device/service/DeviceOrderService.java#L77) đọc cấu hình nhận tiền. JSP chỉ hiện nút **Tôi đã chuyển khoản thủ công** khi có cấu hình và chức năng đặt hàng sẵn sàng. Nút gửi `POST /customer/devices?tab=orders` với `id=42`, `action=report_transfer`.
+- [case report_transfer](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L291) kiểm tra lại đơn, phương thức và hạn lúc ghi. Hàm đặt `transfer_reported_at`. Nhãn **Chờ đối soát** do [JSP suy ra](src/main/webapp/WEB-INF/views/device/device-order-card.jspf#L5) khi vẫn `UNPAID` và có thời điểm báo chuyển. Đây không phải giá trị riêng trong cột `payment_status`.
+- Sau khi đơn đã `CONFIRMED`, Staff chọn [verify_transfer](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L329) nếu đã nhận đủ tiền hoặc [unmatched_transfer](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L304) nếu chưa thấy giao dịch. Nhánh đầu ghi `PAID`. Nhánh sau xóa `transfer_reported_at`, giữ `UNPAID` và không gia hạn.
+
+Điều kiện hiển thị nút và điều kiện backend nằm ở hai nơi. Trong DAO, biến `bank` chỉ kiểm tra `payment_method` có bằng `BANK_TRANSFER`. Nhánh này chưa gọi lại `bankDetails()` để kiểm tra cấu hình.
+
+## 8. Hủy, từ chối, hết hạn và hoàn tiền
+
+Ba đường vào bên dưới đều gặp nhau tại [case cancel, reject, expire](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L339).
+
+| Nguồn gọi | Đường đi và điều kiện |
+|---|---|
+| Customer | `POST /customer/devices?tab=orders` → `action=cancel`. Chỉ hủy đơn của mình còn `PENDING / UNPAID`, chưa báo chuyển. |
+| Staff | `POST /staff/devices` → `reject` cho đơn chờ chưa trả hoặc `cancel` cho đơn chờ hay đã xác nhận. Đơn chưa trả đang chờ đối soát phải xử lý báo chuyển trước. |
+| Tác vụ nền | [PlatformSchedulerListener](src/main/java/com/carenest/common/listener/PlatformSchedulerListener.java#L35) chờ 5 giây giữa các lượt chạy. [expireUnpaid()](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L255) lấy tối đa 100 đơn đến hạn chưa trả, còn chờ hoặc đã xác nhận, chưa báo chuyển. Nó gọi `transition(id, 0, true, "expire")`. Không đi qua JSP hoặc servlet. |
+
+Trong giao dịch, DAO chuyển máy đang giữ về `AVAILABLE`, đổi đơn thành `REJECTED` nếu từ chối hoặc `CANCELLED` nếu hủy hay hết hạn. `LoyaltyService.settle()` hoàn điểm đã đổi bằng `REFUND`. Máy có thể bán lại dù lịch sử liên kết máy với đơn cũ vẫn còn.
+
+Nếu đã thu tiền và `total_amount > 0`, đơn chuyển sang `REFUND_REQUIRED`. Staff hoàn tiền ngoài hệ thống rồi bấm **Ghi nhận hoàn tiền**. Khi đó [case refund](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L357) đổi trạng thái tiền thành `REFUNDED_EXTERNAL`. [change()](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L177) kiểm tra giao dịch điểm đã ghi theo đơn, loại và chu kỳ để tránh hoàn điểm thêm lần nữa.
+
+## 9. Đặt breakpoint ở đâu trong VS Code?
+
+Để theo dõi một lượt mua, mở các liên kết bên dưới theo thứ tự. Trong bảng **Variables**, quan sát giá trị trước và sau khi dùng **Step Over**. Dùng **Step Into** khi muốn theo lời gọi xuống lớp tiếp theo.
+
+| Vị trí dừng | Biến nên xem | Câu hỏi cần trả lời |
+|---|---|---|
+| [Controller, dòng 187](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L187) | `action`, `fields`, `code`, `product` | Form gửi gì và session còn báo giá không? |
+| [Service, dòng 127](src/main/java/com/carenest/device/service/DeviceOrderService.java#L127) | `quantity`, `method`, `choice` | Dữ liệu nào đã qua kiểm tra để đi xuống DAO? |
+| [DAO, dòng 172](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L172) | `stock`, `quantity` | DAO có chọn đủ máy đúng giá không? |
+| [DAO, dòng 191](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L191) | `id`, `total`, `choice` | ID vừa sinh là gì? Trước giảm bao nhiêu? Bước vào `checkout()` để xem `net`. |
+| [Controller, dòng 196](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L196) | `result`, `saved` | Tại sao trình duyệt đi tới lịch sử hoặc VNPAY? |
+| [DAO, dòng 290](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L290) | `action`, `state`, `payment`, `reported` | Nút Staff vừa bấm chạy nhánh nào, trạng thái có cho phép không? |
+| [DAO, dòng 363](src/main/java/com/carenest/device/dao/DeviceOrderDAO.java#L363) | `id`, `action`, sau đó bước vào `settle()` | Lần này có cộng hoặc hoàn điểm không? |
+
+Khi đọc log lỗi, bắt đầu từ [khối catch của doPost()](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L216). Sai thông tin nhập thường quay về cùng trang với thông báo. Sai quyền hoặc CSRF trả HTTP 403. ID sai định dạng qua [readOrderId()](src/main/java/com/carenest/device/controller/DeviceOrderController.java#L113) trả 400. Lỗi SQL ngoài trường hợp trùng khóa 1062 được ném thành `ServletException`. Nếu thấy HTTP 500, tìm ngoại lệ gốc và dòng DAO trong log Tomcat.
+
+**Cách nhớ nhanh**
+
+`createOrder()` tạo đơn và giữ máy. `transition()` xử lý thao tác trên đơn đã có. `recordOnlinePayment()` nhận kết quả online. `checkout()` tính và trừ điểm lúc tạo, còn `settle()` quyết định cộng hoặc hoàn điểm sau khi trạng thái thay đổi.
+
+---
+
+<a id="staff"></a>
+
+## 10. Manager mở Nhân sự → Staff
+
+Ví dụ xuyên suốt phần này là Manager tìm **Nguyễn An**, mở tài khoản Staff có `user_id = 42` rồi sửa email. ID 42 là dữ liệu minh họa của bảng `Users`. Trong hai màn quản lý, `staffId=42` và `userId=42` cùng trỏ đến tài khoản này.
+
+### 10.1. Vì sao URL đang là /manager/accounts nhưng breakpoint lại dừng ở ManagerStaffController?
+
+```text
+Bấm tab Staff
+GET /manager/accounts?tab=staff
+  AuthFilter.doFilter()
+  ManagerViewController.doGet()
+    forward("/manager/staff")             vẫn là cùng một request
+      ManagerStaffController.doGet()
+        authorize()
+        dao.getCounts(...)                lấy thống kê và số kết quả
+        dao.findAccounts(...)             lấy người của trang hiện tại
+        service.requireStaff(...)         chỉ khi mở sửa hoặc đổi trạng thái có ID
+        forward("/WEB-INF/views/manager/accounts.jsp")
+          manager-staff.jspf              bộ lọc, danh sách, hộp thoại
+```
+
+1. [Menu Nhân sự](src/main/webapp/WEB-INF/jspf/navbar.jspf#L119) mở `/manager/accounts`. Khi chưa có `tab=staff`, [ManagerViewController](src/main/java/com/carenest/management/controller/ManagerViewController.java#L41) xử lý nhánh Caregiver. Muốn theo dõi Staff, bấm [tab Staff](src/main/webapp/WEB-INF/views/manager/accounts.jsp#L48).
+2. [ManagerViewController.doGet()](src/main/java/com/carenest/management/controller/ManagerViewController.java#L25) kiểm tra vai trò `MANAGER`. Nếu đường dẫn là `/manager/accounts` và `tab=staff`, [dòng 32](src/main/java/com/carenest/management/controller/ManagerViewController.java#L32) chuyển nội bộ tới `/manager/staff` rồi `return`. Trình duyệt chỉ gửi một GET. Không có lần tải trang thứ hai ở bước này.
+3. [ManagerStaffController.doGet()](src/main/java/com/carenest/management/controller/ManagerStaffController.java#L32) kiểm tra `currentUser` qua [authorize()](src/main/java/com/carenest/management/controller/ManagerStaffController.java#L124), khởi tạo `staffCsrfToken` trong session nếu cần, gắn `activeTab=staff` và đọc `q`, `status`, `page`. Hàm cũng lấy thông báo và dữ liệu đã nhập từ session rồi xóa chúng khỏi session để chỉ hiển thị một lần.
+4. [Dòng 51–55](src/main/java/com/carenest/management/controller/ManagerStaffController.java#L51) gọi DAO trực tiếp để đọc danh sách. Controller đưa `staffMembers`, `staffCounts`, `pagination` vào request. Nếu bạn đặt breakpoint ở `StaffManagementService.save()`, việc tìm kiếm sẽ không chạy qua đó.
+5. [manager/accounts.jsp](src/main/webapp/WEB-INF/views/manager/accounts.jsp#L53) kiểm tra `activeTab` và ghép [manager-staff.jspf](src/main/webapp/WEB-INF/views/manager/fragments/manager-staff.jspf#L13). Nếu thấy đúng dữ liệu trong controller nhưng trang hiện nhầm tab, kiểm tra `activeTab` trước.
+
+### 10.2. Tìm kiếm, thống kê và phân trang đi qua đâu?
+
+[Form tìm kiếm](src/main/webapp/WEB-INF/views/manager/fragments/manager-staff.jspf#L30) gửi GET về `/manager/accounts` với `tab=staff`, `q` và `status`. Ví dụ, khi tìm “Nguyễn An” trong nhóm đang hoạt động, controller nhận `q = Nguyễn An` và `status = ACTIVE`. Trạng thái lọc không hợp lệ được đưa về chuỗi rỗng.
+
+Trong controller, biến `dao` có kiểu [StaffManagementDAO](src/main/java/com/carenest/management/dao/StaffManagementDAO.java#L12). Hãy dùng **Go to Definition** trên `getCounts` hoặc `findAccounts`. Cả hai hàm nằm trong lớp cha [ManagedAccountDAO](src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L15). Constructor của lớp con truyền điều kiện cố định `role = 'STAFF'` vào lớp cha.
+
+| Hàm | Cách xử lý | Kết quả hiện trên màn hình |
+|---|---|---|
+| [StaffManagementDAO.nameParameter()](src/main/java/com/carenest/management/dao/StaffManagementDAO.java#L18) | Chuẩn hóa chuỗi tìm kiếm, xử lý các ký tự đặc biệt của `LIKE` rồi tạo mẫu `%Nguyễn% An%`. Vì thế “Nguyễn An” có thể khớp “Nguyễn Văn An”. | Có thể bỏ qua tên đệm khi tra cứu Staff. |
+| [ManagedAccountDAO.bindFilter()](src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L41) | Truyền tham số vào câu SQL. Tên dùng mẫu của lớp con, email và điện thoại tìm theo chuỗi con, ID cần khớp đầy đủ. | Cùng một ô `q` tìm được nhiều loại thông tin. |
+| [getCounts()](src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L52) | Đếm `total`, `active`, `inactive`, `blocked` trong toàn bộ phạm vi Staff. Chỉ `matched` dùng thêm bộ lọc. | Các thẻ tổng quan có thể giữ nguyên khi số kết quả tìm kiếm giảm. |
+| [Pagination](src/main/java/com/carenest/common/util/Pagination.java#L5) và [findAccounts()](src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L69) | Dùng `matched` tính số trang. Truy vấn `Users` theo `user_id DESC`, mỗi trang 20 người. Trang 2 có `OFFSET 20` nếu đủ kết quả. | Danh sách nhân viên và [thanh phân trang](src/main/webapp/WEB-INF/views/manager/fragments/manager-staff.jspf#L96). |
+
+### 10.3. Bấm Sửa và bấm Lưu là hai request
+
+**Mở hộp thoại.** [Liên kết Sửa](src/main/webapp/WEB-INF/views/manager/fragments/manager-staff.jspf#L84) thêm `mode=edit&staffId=42` vào URL danh sách. Trong [doGet(), dòng 56–62](src/main/java/com/carenest/management/controller/ManagerStaffController.java#L56), controller đọc ID rồi gọi [requireStaff(42)](src/main/java/com/carenest/management/service/StaffManagementService.java#L43) → [findById(42)](src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L84). SQL chỉ lấy người có ID 42 và vai trò `STAFF`. Controller gắn `selectedStaff`, `staffEditing=true`. JSP dùng chúng để điền form.
+
+**Tìm chỗ sinh HTML.** [manager-staff.jspf](src/main/webapp/WEB-INF/views/manager/fragments/manager-staff.jspf#L102) truyền `staffPostUrl=/manager/staff` cho thẻ `employee:employee-modal`. Muốn tìm thẻ HTML `<form method="post">`, mở [employee-modal.tag](src/main/webapp/WEB-INF/tags/manager/employee-modal.tag#L29). Các ô họ tên, điện thoại, email và mật khẩu nằm trong [employee-fields.tag](src/main/webapp/WEB-INF/tags/manager/employee-fields.tag#L16). [employee-management.js](src/main/webapp/assets/js/employee-management.js#L26) xử lý thao tác với hộp thoại và [xác nhận trước khi gửi](src/main/webapp/assets/js/employee-management.js#L66) nếu form có thông báo xác nhận. Trình duyệt gửi form HTML trực tiếp.
+
+**Bấm Lưu cập nhật.** Trong DevTools → Network, chọn POST tới `/manager/staff` rồi mở Payload. Ví dụ dưới đây lược bỏ giá trị nhạy cảm.
+
+```text
+action          = update
+staffId         = 42
+fullName        = Nguyễn Văn An
+phone           = [đã ẩn]
+email           = an@example.com
+password        = [để trống để giữ mật khẩu hiện tại]
+csrfToken       = [lấy từ session qua ô ẩn]
+q               = Nguyễn An
+status          = ACTIVE
+page            = 1
+```
+
+`mode=edit` chọn giao diện khi GET. [Ô ẩn action](src/main/webapp/WEB-INF/views/manager/fragments/manager-staff.jspf#L127) mới quyết định nhánh chạy khi POST. `status` giữ bộ lọc của bảng. `accountStatus` là trạng thái muốn ghi khi tạo tài khoản hoặc đổi trạng thái.
+
+## 11. Manager lưu Staff, đổi mật khẩu và khóa tài khoản
+
+### 11.1. Lần theo POST sửa email của Staff 42
+
+```text
+POST /manager/staff
+  ManagerStaffController.doPost()
+    authorize() → kiểm tra csrfToken → đọc action và staffId
+    service.save(user, password, false)
+      requireStaff(42) → dao.findById(42)
+      AccountValidation.validateContact(user)
+        AuthDAO.existsByPhoneExcludingUser(...)
+        AuthDAO.existsByEmailExcludingUser(...)
+      dao.updateStaff(user) → UPDATE Users
+    session.setAttribute("staffSuccess", ...)
+    sendRedirect(listUrl(request))
+GET /manager/accounts?tab=staff&... → tải lại danh sách theo mục 10
+```
+
+1. [doPost()](src/main/java/com/carenest/management/controller/ManagerStaffController.java#L73) kiểm tra quyền Manager và so `csrfToken` với `staffCsrfToken`. Sai token trả HTTP 403. Action ngoài `create`, `update`, `status` trả 400. Các thao tác trên người đã có yêu cầu `staffId` là số nguyên dương.
+2. [Controller dựng đối tượng User](src/main/java/com/carenest/management/controller/ManagerStaffController.java#L92) từ các trường liên hệ. Với `update`, tham số cuối truyền vào [StaffManagementService.save()](src/main/java/com/carenest/management/service/StaffManagementService.java#L16) là `false`. Service gọi lại `requireStaff()` vì tài khoản có thể đã thay đổi từ lúc mở form.
+3. [AccountValidation.validateContact()](src/main/java/com/carenest/management/service/AccountValidation.java#L18) cắt khoảng trắng, kiểm tra tên 2–100 ký tự, [chuẩn hóa số điện thoại](src/main/java/com/carenest/auth/dao/AuthDAO.java#L210), kiểm tra số và email. [Kiểm tra trùng số](src/main/java/com/carenest/auth/dao/AuthDAO.java#L63) và [trùng email](src/main/java/com/carenest/auth/dao/AuthDAO.java#L89) loại chính ID 42 khỏi phép tìm. Vì thế khi chỉ sửa email, số điện thoại cũ của người này vẫn hợp lệ.
+4. [StaffManagementDAO.updateStaff()](src/main/java/com/carenest/management/dao/StaffManagementDAO.java#L40) ghi `full_name`, `phone`, `email` với điều kiện `user_id = ? AND role = 'STAFF'`. Để trống mật khẩu thì SQL bỏ qua cột `password_hash`. Nếu có mật khẩu mới, service kiểm tra, băm và DAO ghi giá trị mới đồng thời xóa OTP cũ. Nếu số dòng cập nhật bằng 0, service kiểm tra lại xem tài khoản còn tồn tại trong phạm vi Staff hay không.
+5. [Sau khi lưu](src/main/java/com/carenest/management/controller/ManagerStaffController.java#L105), controller đặt `staffSuccess` vào session rồi chuyển trình duyệt tới [listUrl()](src/main/java/com/carenest/management/controller/ManagerStaffController.java#L138). GET mới giữ từ khóa, trạng thái lọc và trang. Nếu email mới không khớp từ khóa đang lọc, dòng vừa sửa có thể biến mất khỏi danh sách.
+
+**Nếu lưu lỗi**, [khối catch](src/main/java/com/carenest/management/controller/ManagerStaffController.java#L109) lưu `staffError` và những trường được phép giữ lại trong `staffEntered` khi tạo hoặc sửa. Request được chuyển hướng, mật khẩu không được giữ lại. Khi sửa, URL lỗi giữ `mode=edit&staffId=42`. Khi tạo, [staffCreating](src/main/webapp/WEB-INF/views/manager/fragments/manager-staff.jspf#L2) còn có thể mở lại form qua `staffEntered.action`.
+
+### 11.2. Hai nút còn lại rẽ ở đâu?
+
+| Thao tác | Luồng gọi | MySQL thay đổi gì? |
+|---|---|---|
+| [Thêm nhân sự](src/main/webapp/WEB-INF/views/manager/accounts.jsp#L37) | `GET mode=create` mở form trống → `POST action=create` → [save(..., true)](src/main/java/com/carenest/management/service/StaffManagementService.java#L16) kiểm tra trạng thái, liên hệ, mật khẩu và gán `STAFF` → [createStaff()](src/main/java/com/carenest/management/dao/StaffManagementDAO.java#L26). | Thêm một dòng `Users`. SQL cố định `role='STAFF'`. `is_blocked` bằng 1 nếu trạng thái ban đầu là `BLOCKED`. |
+| [Đổi trạng thái](src/main/webapp/WEB-INF/views/manager/fragments/manager-staff.jspf#L85) | `GET mode=status&staffId=42` → [form trạng thái](src/main/webapp/WEB-INF/views/manager/fragments/manager-staff.jspf#L110) → `POST action=status` → [changeStatus()](src/main/java/com/carenest/management/service/StaffManagementService.java#L37) → `requireStaff()` → [updateStatus()](src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L94). | Cập nhật `status`, `is_blocked`, xóa `otp_code` và `otp_expires_at`. Giữ hàng dữ liệu và ID cũ. |
+
+Khi tạo mới hoặc đổi mật khẩu, [PasswordUtil.validatePasswordForRole()](src/main/java/com/carenest/common/util/PasswordUtil.java#L77) kiểm tra mật khẩu nhân sự có ít nhất 8 ký tự, có chữ và số, không thừa khoảng trắng ở đầu hoặc cuối. [hashPassword()](src/main/java/com/carenest/common/util/PasswordUtil.java#L36) tạo giá trị lưu vào `password_hash`.
+
+**Nếu bấm Lưu mà Java không dừng ở breakpoint**, xem Network đã có POST chưa. Chẳng hạn [ô điện thoại dùng chung](src/main/webapp/WEB-INF/tags/manager/employee-fields.tag#L22) giới hạn đúng 10 chữ số bắt đầu bằng 0. [Bộ kiểm tra Java](src/main/java/com/carenest/auth/service/OtpDeliveryService.java#L27) chấp nhận số chuẩn hóa dài 10 hoặc 11 chữ số, chữ số thứ hai từ 1 đến 9. Trình duyệt có thể chặn biểu mẫu trước khi servlet nhận request.
+
+---
+
+<a id="admin"></a>
+
+## 12. Vai trò Admin được xác định ở đâu?
+
+Bắt đầu bằng câu hỏi **ai đang thao tác và tài khoản nào đang được sửa?** Khi Admin sửa email của Staff 42, `currentUser` trong session là Admin. `userId=42` trong form là Staff được chọn. Tham số `role=STAFF` trên URL chỉ lọc danh sách. Ba giá trị này có mục đích khác nhau.
+
+### 12.1. Từ đăng nhập đến trang quản trị
+
+```text
+POST /login
+  LoginController.doPost()
+    AuthService.authenticateByPassword(...)
+    AuthSessionHelper.completeLogin(...)
+      UserSessionDTO.fromEntity(user)
+      session.setAttribute("currentUser", dto)
+      dto.getDashboardPath() → /admin/accounts     nếu không có đường dẫn đã lưu
+      sendRedirect(...)
+GET /admin/accounts
+  AuthFilter.doFilter()
+    authDAO.findById(currentUser.getUserId())
+    kiểm tra tài khoản còn hoạt động và role phù hợp với /admin/
+  AdminAccountController.doGet()
+    AuthUtil.requireRole(..., "ADMIN")
+    render(...) → /WEB-INF/views/admin/accounts.jsp
+```
+
+1. [LoginController](src/main/java/com/carenest/auth/controller/LoginController.java#L69) xác thực tài khoản đăng nhập bằng mật khẩu. Khi thành công, [AuthSessionHelper.completeLogin()](src/main/java/com/carenest/auth/controller/AuthSessionHelper.java#L50) tạo session mới và lưu `currentUser`. Nếu có đường dẫn nội bộ hợp lệ đã lưu, helper ưu tiên quay lại đó. Mặc định [UserSessionDTO.getDashboardPath()](src/main/java/com/carenest/auth/dto/UserSessionDTO.java#L47) đưa Admin tới `/admin/accounts`, Manager tới `/manager/dashboard` và Staff tới `/staff/dashboard`.
+2. [navbar.jspf](src/main/webapp/WEB-INF/jspf/navbar.jspf#L24) dùng `currentUser.dashboardPath` cho liên kết **Quản lý tài khoản**. [Mục Quản lý tích điểm](src/main/webapp/WEB-INF/jspf/navbar.jspf#L104) mở `/admin/loyalty`.
+3. [AuthFilter](src/main/java/com/carenest/common/filter/AuthFilter.java#L37) định nghĩa quyền theo tiền tố URL. Ở [bước kiểm tra quyền](src/main/java/com/carenest/common/filter/AuthFilter.java#L128), `/admin/` yêu cầu `ADMIN`, `/manager/` yêu cầu `MANAGER`. Nếu đăng nhập đúng Admin rồi mở thẳng `/manager/staff`, request bị chặn với 403. Để quản lý một Staff bằng Admin, dùng `/admin/accounts?role=STAFF`.
+4. Servlet tiếp tục kiểm tra vai trò bằng [AuthUtil.requireRole()](src/main/java/com/carenest/common/util/AuthUtil.java#L29). Sau đó DAO giới hạn những tài khoản mà người thao tác được phép đọc và sửa.
+
+### 12.2. Hai màn cùng sửa Staff khác nhau ở điểm nào?
+
+| Cần tìm | Manager ở tab Staff | Admin ở Quản lý tài khoản |
+|---|---|---|
+| URL danh sách | `/manager/accounts?tab=staff` | `/admin/accounts`, có thể thêm `?role=STAFF` |
+| POST lưu | `/manager/staff` | `/admin/accounts` kèm bộ lọc trên URL |
+| ID khi sửa | `staffId` | `userId` |
+| Mở form sửa → lưu | `mode=edit` → `action=update` | `mode=edit` → `action=edit` |
+| Token đối chiếu trong session | `staffCsrfToken` | `adminCsrfToken` |
+| Tài khoản tạo mới | Chỉ `STAFF` | Chỉ `MANAGER`, kể cả khi đang lọc tab Staff |
+| Phạm vi tài khoản hiện có | Chỉ `STAFF` | `MANAGER`, `STAFF`, `CAREGIVER`, `ELDERLY`, `FAMILY` |
+| Sửa mật khẩu qua form này | Có thể đặt mật khẩu mới cho Staff | Chỉ có ô mật khẩu khi tạo Manager |
+| Đổi trạng thái | `action=status` | `action=status` |
+
+Cả hai màn đều lưu vào [bảng Users](database/schema.sql#L52). Các action trên không hỗ trợ đổi vai trò, tạo thêm Admin hoặc xóa tài khoản. Danh sách vai trò của Admin được dùng để **lọc**. [AdminAccountDAO](src/main/java/com/carenest/management/dao/AdminAccountDAO.java#L10) khai báo phạm vi cố định, loại tài khoản `ADMIN` ra khỏi danh sách và các thao tác sửa.
+
+## 13. Admin quản lý tài khoản
+
+### 13.1. Đọc danh sách và mở form
+
+[AdminAccountController.doGet()](src/main/java/com/carenest/management/controller/AdminAccountController.java#L34) kiểm tra quyền, tạo `adminCsrfToken` nếu chưa có, lấy thông báo thành công một lần rồi gọi [render(request, response, mode)](src/main/java/com/carenest/management/controller/AdminAccountController.java#L46).
+
+- `render()` đọc `q`, `role`, `status`, `page` và gọi `dao.getCounts()`, `dao.findAccounts()`. Đây vẫn là hai hàm của `ManagedAccountDAO` ở mục 10.2. Lần này đối tượng thật là `AdminAccountDAO`. Với tên người dùng, Admin tìm chuỗi con qua [LOCATE](src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L26). Mẫu tìm bỏ qua tên đệm chỉ được `StaffManagementDAO` áp dụng cho tab Staff của Manager.
+- [admin/accounts.jsp](src/main/webapp/WEB-INF/views/admin/accounts.jsp#L14) tạo `listUrl` có sẵn giá trị bộ lọc và trang. Chọn [Tạo tài khoản Manager](src/main/webapp/WEB-INF/views/admin/accounts.jsp#L28) gắn `mode=create`. Chọn [Sửa hoặc Đổi trạng thái](src/main/webapp/WEB-INF/views/admin/accounts.jsp#L99) gắn `mode=edit` hoặc `mode=status` cùng `userId`.
+- Khi có ID cần tải, [render() dòng 62–66](src/main/java/com/carenest/management/controller/AdminAccountController.java#L62) gọi [requireAccount()](src/main/java/com/carenest/management/service/AdminAccountService.java#L15) → `findById()` trong phạm vi năm vai trò. Kết quả đặt vào `selected`. [Hộp thoại](src/main/webapp/WEB-INF/views/admin/accounts.jsp#L117) lấy `selected` cho lần mở đầu, ưu tiên `entered` khi cần hiện lại thông tin vừa nhập sau lỗi.
+- Form dùng chung `employee-modal.tag` và `employee-fields.tag` với màn Manager. [Ô ẩn action](src/main/webapp/WEB-INF/views/admin/accounts.jsp#L126) nhận chính giá trị `mode`. Khi sửa, `hidePassword=true` loại ô mật khẩu khỏi HTML.
+
+### 13.2. POST chạy vào nhánh nào?
+
+[AdminAccountController.doPost()](src/main/java/com/carenest/management/controller/AdminAccountController.java#L78) kiểm tra quyền và `adminCsrfToken`. Nếu action không nằm trong `create`, `edit`, `status` hoặc có tham số `password` khi sửa hay đổi trạng thái, servlet trả HTTP 400 trước khi gọi service. Sai token trả 403.
+
+| Nút bấm | Từ controller tới service | Câu lệnh cuối cùng |
+|---|---|---|
+| **Tạo tài khoản Manager** | [action=create](src/main/java/com/carenest/management/controller/AdminAccountController.java#L100) → [AdminAccountService.createManager()](src/main/java/com/carenest/management/service/AdminAccountService.java#L21) kiểm tra trạng thái, liên hệ, chính sách mật khẩu Manager rồi băm mật khẩu. | [AdminAccountDAO.createManager()](src/main/java/com/carenest/management/dao/AdminAccountDAO.java#L16) thực hiện `INSERT INTO Users`. Câu SQL gán cố định `MANAGER`. |
+| **Lưu thay đổi** thông tin liên hệ | [action=edit](src/main/java/com/carenest/management/controller/AdminAccountController.java#L104) → [updateContact()](src/main/java/com/carenest/management/service/AdminAccountService.java#L29) kiểm tra ID thuộc phạm vi quản lý và kiểm tra liên hệ như mục 11. | [AdminAccountDAO.updateContact()](src/main/java/com/carenest/management/dao/AdminAccountDAO.java#L30) cập nhật tên, điện thoại, email và xóa OTP cũ. Giữ nguyên vai trò, mật khẩu và trạng thái. |
+| **Đổi trạng thái** | [action=status](src/main/java/com/carenest/management/controller/AdminAccountController.java#L93) → [changeStatus()](src/main/java/com/carenest/management/service/AdminAccountService.java#L36) lấy vai trò thực tế của tài khoản. | Với Caregiver, Admin và Manager dùng [chung quy tắc kiểm tra ca và cập nhật tài khoản](docs/luong-nghiep-vu/02-tai-khoan.md#trang-thai-dieu-duong). Các nhóm khác dùng [ManagedAccountDAO.updateStatus()](src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L102). |
+
+**Ví dụ sửa cùng email của Staff 42.** Khi Manager gửi `action=update&staffId=42`, SQL chạy trong `StaffManagementDAO.updateStaff()`. Khi Admin gửi `action=edit&userId=42`, SQL chạy trong `AdminAccountDAO.updateContact()`. Đặt breakpoint ở DAO của Manager sẽ không bắt được thao tác sửa của Admin. Nếu muốn theo dõi cả hai, đặt ở `AccountValidation.validateContact()` rồi xem **Call Stack** trong VS Code.
+
+**Sau khi lưu.** [Nhánh thành công](src/main/java/com/carenest/management/controller/AdminAccountController.java#L108) lưu `accountSuccess` vào session rồi redirect về danh sách với bộ lọc cũ. Nếu Admin vừa tạo Manager trong khi lọc `role=STAFF`, phải chuyển sang tab Manager để thấy tài khoản mới. Nếu lỗi dữ liệu hoặc SQL, [nhánh lỗi](src/main/java/com/carenest/management/controller/AdminAccountController.java#L117) gắn `accountError` và gọi lại `render(request, response, action)` ngay trong POST. Đây là lý do Network có thể chỉ thấy một POST lỗi nghiệp vụ ở màn Admin, còn màn Manager có thêm GET sau redirect.
+
+### 13.3. Sau khi khóa Staff 42, phiên đang đăng nhập thay đổi khi nào?
+
+Hãy theo dõi hai phiên riêng. Admin hoặc Manager đang ở phiên A. Nhân viên 42 đã đăng nhập ở phiên B.
+
+| Giá trị `accountStatus` mà phiên A lưu | `Users.status` | `Users.is_blocked` | Kết quả khi phiên B truy cập trang cần đăng nhập |
+|---|---|---|---|
+| `ACTIVE` | `ACTIVE` | 0 | Được tiếp tục nếu phiên còn hợp lệ và vai trò phù hợp. |
+| `BLOCKED` | `BLOCKED` | 1 | Bị chặn vì tài khoản bị khóa. |
+
+Ở phiên A, `updateStatus()` chỉ cập nhật dòng `Users` và xóa OTP. Ở **request được bảo vệ tiếp theo** của phiên B, [AuthFilter.doFilter() dòng 109–123](src/main/java/com/carenest/common/filter/AuthFilter.java#L109) đọc lại tài khoản theo ID trong session. Nếu tài khoản đã mất, bị khóa hoặc không còn hoạt động, filter hủy session, xóa cookie ghi nhớ và chuyển tới `/login?error=blocked`. Trang đã mở có thể vẫn hiển thị cho đến request tiếp theo. Khi đăng nhập bằng mật khẩu, [AuthService](src/main/java/com/carenest/auth/service/AuthService.java#L72) cũng kiểm tra trạng thái. Khôi phục `ACTIVE` không tự tạo lại phiên đã hủy.
+
+<a id="admin-loyalty"></a>
+
+## 14. Admin xem lịch sử điểm và lưu cấu hình
+
+### 14.1. Từ số dư của khách đến từng đơn phát sinh điểm
+
+Cả ba tab đi vào [AdminLoyaltyController.doGet()](src/main/java/com/carenest/loyalty/controller/AdminLoyaltyController.java#L26). Controller kiểm tra `ADMIN`, chuẩn bị `rulesToken`, lấy kết nối từ `DbContext`, gọi `reports.overview(c)` và `LoyaltyService.rules(c, false)`. Biến `tab` quyết định có phải lấy thêm danh sách hay không. Cuối cùng servlet forward tới [loyalty-management.jsp](src/main/webapp/WEB-INF/views/admin/loyalty-management.jsp#L32).
+
+| Thao tác | Đường đi trong code | Dữ liệu nhận được |
+|---|---|---|
+| Mở **Điểm khách hàng** | `GET /admin/loyalty` → [LoyaltyReportDAO.page()](src/main/java/com/carenest/loyalty/dao/LoyaltyReportDAO.java#L20) với `history=false` | Danh sách `ELDERLY` và `FAMILY` từ `Users`, số dư hiện tại, tổng tích và tổng đã đổi theo khách. |
+| Bấm [Xem lịch sử](src/main/webapp/WEB-INF/views/admin/loyalty-management.jsp#L133) | `GET /admin/loyalty?tab=history&customer=17` → `page()` với `history=true`, `userId=17` | [Truy vấn lịch sử](src/main/java/com/carenest/loyalty/dao/LoyaltyReportDAO.java#L33) nối `LoyaltyTransactions` với `Users`, `Bookings` và `DeviceOrders` để hiện mã đơn, loại biến động, thời gian và số dư sau từng lần. |
+| Mở **Cấu hình** | `GET /admin/loyalty?tab=settings` → [đọc quy tắc](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L37) | Năm giá trị từ `SystemRules`. Controller bỏ qua bước `reports.page()` ở tab này. |
+
+Ví dụ muốn tra đơn mua thiết bị trong phần đầu, vào lịch sử, chọn nguồn `DEVICE_ORDER` và tìm mã `DO-…`. [Bộ lọc trong DAO](src/main/java/com/carenest/loyalty/dao/LoyaltyReportDAO.java#L40) tìm theo tên, số điện thoại hoặc mã đơn ở tab lịch sử. Tham số `customer` là ID người mua. `kind` lọc `REDEEM`, `EARN` hoặc `REFUND`.
+
+[Thẻ thống kê](src/main/java/com/carenest/loyalty/dao/LoyaltyReportDAO.java#L11) dùng `Users.loyalty_points > 0` để đếm **Khách có điểm**, trong khi danh sách có thể chứa khách số dư 0. **Đã đổi trước hoàn điểm** chỉ cộng độ lớn các giao dịch `REDEEM`. Nếu đơn thiết bị dùng 200 điểm rồi bị hủy, lịch sử sẽ có thêm `REFUND +200`, số dư được trả lại nhưng chỉ số đã đổi vẫn tính 200.
+
+### 14.2. Admin bấm Lưu cấu hình thì đơn mua thiết bị bị ảnh hưởng ở đâu?
+
+```text
+POST /admin/loyalty?tab=settings
+  AdminLoyaltyController.doPost()
+    kiểm tra ADMIN và rulesToken
+    new LoyaltyService.Rules(enabled, unit, step, value, cap)
+    LoyaltyService.save(rules)
+      UPDATE SystemRules theo từng rule_key
+      rules(c, true) → đọc lại năm giá trị để đối chiếu
+      commit() hoặc rollback()
+    sendRedirect("/admin/loyalty?tab=settings")
+```
+
+[Form cấu hình](src/main/webapp/WEB-INF/views/admin/loyalty-management.jsp#L43) gửi năm trường. Ví dụ sau dùng các giá trị khởi tạo trong [schema.sql](database/schema.sql#L886).
+
+| Trường | Khóa trong `SystemRules` | Ý nghĩa của giá trị ví dụ |
+|---|---|---|
+| `enabled` | `LOYALTY_ENABLED` | Chọn bật gửi `1`. Bỏ chọn thì controller dùng `0`. |
+| `unit` | `LOYALTY_EARN_UNIT` | Mỗi 10.000đ thực trả được 1 điểm. |
+| `step` | `LOYALTY_REDEEM_STEP` | Mỗi mốc đổi gồm 10 điểm. |
+| `value` | `LOYALTY_REDEEM_VALUE` | Mỗi mốc giảm 2.000đ. |
+| `cap` | `LOYALTY_MAX_DISCOUNT_PCT` | Giảm tối đa 20% giá trị đơn trước giảm. |
+
+[JavaScript trong JSP](src/main/webapp/WEB-INF/views/admin/loyalty-management.jsp#L63) báo lỗi nếu `value > unit × step`. [doPost()](src/main/java/com/carenest/loyalty/controller/AdminLoyaltyController.java#L54) đọc số nguyên và tạo [Rules](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L15). Constructor kiểm tra giá trị dương, trần từ 1 đến 100% và giới hạn quy đổi. [save()](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L49) cập nhật năm khóa trong cùng một giao dịch. Nếu đọc lại không khớp hoặc SQL lỗi, giao dịch bị hoàn tác. Controller gắn `rulesError` rồi gọi `doGet()` trong cùng request để hiển thị lại cấu hình.
+
+Khi khách mở trang mua, [LoyaltyView.load()](src/main/java/com/carenest/loyalty/controller/LoyaltyView.java#L16) đọc quy tắc để dựng giao diện. Khi đặt, [LoyaltyService.checkout()](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L81) kiểm tra lại và chốt `points_used`, `points_discount`, `expected_points` trên đơn. Vì vậy, nếu Admin thay đổi tỷ lệ trong lúc khách đang mở form, mức đổi cũ có thể bị từ chối khi gửi. Đối với đơn đã chốt, [settle()](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L146) dùng số điểm lưu trên đơn khi hoàn tất hoặc hủy.
+
+<a id="account-debug"></a>
+
+## 15. Lần theo lỗi bằng breakpoint trong VS Code
+
+Nên bắt đầu từ **Network**, xem URL, phương thức GET hay POST và trường `action`. Sau đó chọn một hàng dưới đây để lần theo. ID 42 và 17 đều là ví dụ.
+
+| Điều muốn kiểm tra | Đặt breakpoint | Biến cần quan sát |
+|---|---|---|
+| Bấm Staff nhưng lại thấy Caregiver | [ManagerViewController, dòng 31](src/main/java/com/carenest/management/controller/ManagerViewController.java#L31) → [ManagerStaffController, dòng 39](src/main/java/com/carenest/management/controller/ManagerStaffController.java#L39) | `path`, `request.getParameter("tab")`, `activeTab` |
+| Tìm theo tên bị thiếu dòng | [ManagedAccountDAO, dòng 46](src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L46) → [dòng 71](src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L71) | Lớp thật của `this`, `scope`, `search`, `status`, `pagination.getOffset()` |
+| Sửa Staff nhưng mật khẩu không thay đổi | [StaffManagementService, dòng 22](src/main/java/com/carenest/management/service/StaffManagementService.java#L22) → [StaffManagementDAO, dòng 41](src/main/java/com/carenest/management/dao/StaffManagementDAO.java#L41) | `creating`, `changePassword`, `user.getUserId()`. Không cần xem mật khẩu thật. |
+| Admin gửi form nhưng không tới service | [AdminAccountController, dòng 86](src/main/java/com/carenest/management/controller/AdminAccountController.java#L86) | `action`, `request.getParameter("userId")` và việc form có gửi trường `password` hay không |
+| Đổi trạng thái từ hai màn | [ManagedAccountDAO, dòng 95](src/main/java/com/carenest/management/dao/ManagedAccountDAO.java#L95) → [AuthFilter, dòng 112](src/main/java/com/carenest/common/filter/AuthFilter.java#L112) ở request của người bị khóa | `userId`, `status`, `scope` và `freshUser` |
+| Lịch sử điểm khác số dư | [AdminLoyaltyController, dòng 43](src/main/java/com/carenest/loyalty/controller/AdminLoyaltyController.java#L43) → [LoyaltyReportDAO, dòng 50](src/main/java/com/carenest/loyalty/dao/LoyaltyReportDAO.java#L50) | `tab`, `history`, `userId`, `type`, `source` |
+| Lưu cấu hình điểm xong muốn biết khi nào được áp dụng | [LoyaltyService, dòng 57](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L57) → [checkout(), dòng 101](src/main/java/com/carenest/loyalty/service/LoyaltyService.java#L101) khi khách chọn dùng điểm | `rules`, `price`, `points`, `choice` |
+
+**Cách phân biệt nhanh hai file accounts.jsp**
+
+Nếu tên biến là `staffMembers` hoặc `selectedStaff`, mở [giao diện Manager](src/main/webapp/WEB-INF/views/manager/accounts.jsp#L53). Nếu là `accounts` hoặc `selected`, mở [giao diện Admin](src/main/webapp/WEB-INF/views/admin/accounts.jsp#L117). Khi tìm câu SQL dùng chung, xem `ManagedAccountDAO` và quan sát giá trị `scope` của đối tượng đang chạy.

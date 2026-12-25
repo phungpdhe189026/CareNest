@@ -1,187 +1,65 @@
 <%@ page pageEncoding="UTF-8" %>
-<employee:employee-list roleLabel="Caregiver" emptyList="${empty caregivers}" emptyMessage="Không có tài khoản Caregiver phù hợp."
-                        filterId="caregiverFilters" filtersExpanded="${not empty caregiverSearch or not empty caregiverStatusFilter or not empty caregiverContractFilter or not empty caregiverServiceFilter}">
-  <jsp:attribute name="filters">
-    <form action="${pageContext.request.contextPath}/manager/accounts" method="get" class="flex flex-wrap items-end gap-3">
-      <input type="hidden" name="tab" value="caregiver" />
-      <div class="flex-1 min-w-48">
-        <label for="caregiverSearch" class="block text-xs font-semibold text-slate-600 mb-1">Tìm Caregiver</label>
-        <input id="caregiverSearch" name="q" type="search" value="<c:out value='${caregiverSearch}'/>" placeholder="Họ tên, email, điện thoại"
-               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
-      </div>
-      <div>
-        <label for="caregiverStatusFilter" class="block text-xs font-semibold text-slate-600 mb-1">Trạng thái</label>
-        <select id="caregiverStatusFilter" name="status" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
-          <option value="">Tất cả</option>
-          <option value="ACTIVE" ${caregiverStatusFilter == 'ACTIVE' ? 'selected' : ''}>Hoạt động</option>
-          <option value="BLOCKED" ${caregiverStatusFilter == 'BLOCKED' ? 'selected' : ''}>Đã khóa</option>
-        </select>
-      </div>
-      <div>
-        <label for="caregiverContractFilter" class="block text-xs font-semibold text-slate-600 mb-1">Loại hợp đồng</label>
-        <select id="caregiverContractFilter" name="contractType" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
-          <option value="">Tất cả</option>
-          <option value="LABOR_CONTRACT" ${caregiverContractFilter == 'LABOR_CONTRACT' ? 'selected' : ''}>Hợp đồng lao động</option>
-          <option value="COLLABORATOR_CONTRACT" ${caregiverContractFilter == 'COLLABORATOR_CONTRACT' ? 'selected' : ''}>Hợp đồng cộng tác viên</option>
-        </select>
-      </div>
-      <div>
-        <label for="caregiverServiceFilter" class="block text-xs font-semibold text-slate-600 mb-1">Dịch vụ</label>
-        <select id="caregiverServiceFilter" name="serviceId" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm">
-          <option value="">Tất cả</option>
-          <c:forEach var="srv" items="${services}">
-            <option value="${srv.serviceId}" ${caregiverServiceFilter == srv.serviceId ? 'selected' : ''}><c:out value="${srv.serviceName}" /></option>
-          </c:forEach>
-        </select>
-      </div>
-      <button class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">Tìm kiếm</button>
-      <a href="${pageContext.request.contextPath}/manager/accounts?tab=caregiver" class="px-4 py-2 text-sm font-semibold text-slate-600">Xóa bộ lọc</a>
-    </form>
-  </jsp:attribute>
+<c:url var="caregiverPostUrl" value="/manager/caregivers">
+  <c:if test="${not empty caregiverSearch}"><c:param name="filter_q" value="${caregiverSearch}" /></c:if>
+  <c:if test="${not empty caregiverStatusFilter}"><c:param name="filter_status" value="${caregiverStatusFilter}" /></c:if>
+  <c:if test="${not empty caregiverContractFilter}"><c:param name="filter_contractType" value="${caregiverContractFilter}" /></c:if>
+  <c:if test="${not empty caregiverServiceFilter}"><c:param name="filter_serviceId" value="${caregiverServiceFilter}" /></c:if>
+  <c:if test="${pagination.currentPage > 1}"><c:param name="page" value="${pagination.currentPage}" /></c:if>
+</c:url>
+<employee:employee-list roleLabel="Caregiver" emptyList="${empty caregivers}" columnCount="6"
+                        emptyMessage="Không có tài khoản Caregiver phù hợp."
+                        pagination="${pagination}" filterUrl="${employeeFilterUrl}">
   <jsp:attribute name="columns">
-    <th class="px-5 py-3.5">Caregiver</th><th class="px-5 py-3.5">Kinh nghiệm &amp; CCHN</th><th class="px-5 py-3.5">Dịch vụ đảm nhận</th><th class="px-5 py-3.5 text-right">Thao tác</th>
+    <th scope="col">Mã tài khoản</th>
+    <th scope="col">Nhân viên</th>
+    <th scope="col">Số điện thoại</th>
+    <th scope="col">Email</th>
+    <th scope="col">Trạng thái</th>
+    <th scope="col" class="staff-actions-heading">Thao tác</th>
   </jsp:attribute>
   <jsp:body>
     <c:forEach var="cg" items="${caregivers}">
-      <tr class="hover:bg-slate-50/70 transition">
-        <td class="px-5 py-4 align-top">
-          <div class="font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
-            <span><c:out value="${cg.fullName}" /></span>
-            <c:if test="${cg.accountStatus == 'BLOCKED'}">
-              <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">Đã khóa</span>
-            </c:if>
+      <tr data-id="${cg.caregiverId}" data-fullname="<c:out value='${cg.fullName}'/>"
+          data-phone="<c:out value='${cg.phone}'/>" data-email="<c:out value='${cg.email}'/>"
+          data-gender="<c:out value='${cg.gender}'/>" data-age="${cg.age}"
+          data-experience="${cg.experienceYears}" data-expiry="${cg.licenseExpiryDate}"
+          data-address="<c:out value='${cg.baseAddress}'/>" data-bio="<c:out value='${cg.bio}'/>"
+          data-license-number="<c:out value='${cg.licenseNumber}'/>"
+          data-services="<c:out value='${cg.services}'/>" data-service-ids="${cg.serviceIds}"
+          data-rating="${cg.ratingAvg}" data-reviews="${cg.totalReviews}"
+          data-status="${cg.accountStatus}" data-contract-type="${cg.contractType}"
+          data-cert-entries="<c:out value='${cg.certificateEntries}'/>"
+          data-license-files="<c:out value='${cg.licenseFileUrl}'/>">
+        <td class="staff-id">#${cg.caregiverId}</td>
+        <td>
+          <div class="staff-name"><c:out value="${cg.fullName}" /></div>
+          <div class="staff-role">${cg.contractType == 'COLLABORATOR_CONTRACT' ? 'Cộng tác viên' : 'HĐ lao động'} · ${cg.experienceYears} năm kinh nghiệm</div>
+        </td>
+        <td class="staff-phone"><c:out value="${cg.phone}" /></td>
+        <td class="staff-email"><c:out value="${cg.email}" /></td>
+        <td>
+          <employee:employee-badge status="${cg.accountStatus}" />
+          <c:if test="${cg.suspended}">
+            <div class="staff-role caregiver-warning">Tạm đình chỉ đến <c:out value="${cg.suspendedUntilStr}" /></div>
+          </c:if>
+        </td>
+        <td>
+          <div class="staff-actions" role="group" aria-label="Thao tác với <c:out value='${cg.fullName}'/>">
+            <button type="button" data-employee-open="viewCaregiverModal" aria-haspopup="dialog"
+                    onclick="openViewCaregiverModal(this.closest('tr'))">Xem</button>
+            <button type="button" data-employee-open="editCaregiverModal" aria-haspopup="dialog"
+                    onclick="openEditCaregiverModal(this.closest('tr'))">Sửa</button>
+            <button type="button" data-employee-open="caregiverViolationsModal" aria-haspopup="dialog"
+                    onclick="openViolationsModal(this.closest('tr'))"
+                    class="${cg.violationCount > 0 or cg.suspended ? 'caregiver-warning' : ''}">Vi phạm<c:if test="${cg.violationCount > 0}"> (${cg.violationCount})</c:if></button>
+            <employee:employee-status-button fullName="${cg.fullName}" />
           </div>
-          <div class="text-xs text-slate-500 mt-0.5"><c:out value="${cg.phone}" /></div>
-          <div class="text-xs text-slate-500"><c:out value="${cg.email}" /></div>
-          <div class="flex flex-wrap gap-1.5 mt-1.5">
-            <c:if test="${cg.violationCount > 0}">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
-                <i class="fa-solid fa-triangle-exclamation"></i> Vi phạm: ${cg.violationCount}
-              </span>
-            </c:if>
-            <c:if test="${cg.suspended}">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
-                <i class="fa-solid fa-ban"></i> Tạm đình chỉ đến ${cg.suspendedUntilStr}
-              </span>
-            </c:if>
-          </div>
-        </td>
-        <td class="px-5 py-4 align-top">
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-50 text-brand-700">
-            ${cg.experienceYears} năm KN
-          </span>
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${cg.contractType == 'COLLABORATOR_CONTRACT' ? 'bg-amber-50 text-amber-700' : 'bg-sky-50 text-sky-700'} ml-1">
-            ${cg.contractType == 'COLLABORATOR_CONTRACT' ? 'HĐ cộng tác viên' : 'HĐ lao động'}
-          </span>
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${cg.accountStatus == 'BLOCKED' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'} ml-1">
-            ${cg.accountStatus == 'BLOCKED' ? 'Đã khóa' : 'Hoạt động'}
-          </span>
-          <c:choose>
-            <c:when test="${not empty cg.licenseFileUrl}">
-              <div class="flex flex-wrap gap-x-3 gap-y-1 mt-1">
-                <c:forTokens items="${cg.licenseFileUrl}" delims="|" var="certUrl" varStatus="st">
-                  <c:url var="caregiverCertificateUrl" value="${certUrl}" />
-                  <a href="<c:out value='${caregiverCertificateUrl}'/>" target="_blank" rel="noopener noreferrer"
-                     class="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">
-                    <i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i> Xem chứng chỉ ${st.count}
-                  </a>
-                </c:forTokens>
-              </div>
-            </c:when>
-            <c:when test="${not empty cg.licenseNumber}">
-              <div class="text-xs text-slate-500 mt-1 font-mono"><c:out value="${cg.licenseNumber}" /></div>
-            </c:when>
-          </c:choose>
-        </td>
-        <td class="px-5 py-4 align-top">
-          <c:choose>
-            <c:when test="${not empty cg.services}">
-              <div class="text-xs text-slate-700 leading-relaxed"><c:out value="${cg.services}" /></div>
-            </c:when>
-            <c:otherwise>
-              <span class="text-xs italic text-slate-400">Chưa gán dịch vụ</span>
-            </c:otherwise>
-          </c:choose>
-        </td>
-        <td class="px-5 py-4 align-top text-right whitespace-nowrap space-x-2">
-          <button type="button"
-                  onclick="openViolationsModal(this)"
-                  data-id="${cg.caregiverId}"
-                  data-fullname="<c:out value='${cg.fullName}'/>"
-                  class="${cg.violationCount > 0 || cg.suspended ? 'text-rose-600 hover:text-rose-800' : 'text-slate-600 hover:text-slate-900'} font-semibold text-xs">
-            <i class="fa-solid fa-gavel mr-1"></i> Vi phạm${cg.violationCount > 0 ? ' ('.concat(cg.violationCount).concat(')') : ''}
-          </button>
-          <button type="button"
-                  onclick="openViewCaregiverModal(this)"
-                  data-id="${cg.caregiverId}"
-                  data-fullname="<c:out value='${cg.fullName}'/>"
-                  data-gender="<c:out value='${cg.gender}'/>"
-                  data-age="${cg.age}"
-                  data-phone="<c:out value='${cg.phone}'/>"
-                  data-email="<c:out value='${cg.email}'/>"
-                  data-experience="${cg.experienceYears}"
-                  data-expiry="${cg.licenseExpiryDate}"
-                  data-address="<c:out value='${cg.baseAddress}'/>"
-                  data-bio="<c:out value='${cg.bio}'/>"
-                  data-license-number="<c:out value='${cg.licenseNumber}'/>"
-                  data-services="<c:out value='${cg.services}'/>"
-                  data-bio="<c:out value='${cg.bio}'/>"
-                  data-rating="${cg.ratingAvg}"
-                  data-reviews="${cg.totalReviews}"
-                  data-status="${cg.accountStatus}"
-                  data-contract-type="${cg.contractType}"
-                  data-cert-entries="<c:out value='${cg.certificateEntries}'/>"
-                  data-license-files="<c:out value='${cg.licenseFileUrl}'/>"
-                  class="text-slate-600 hover:text-slate-900 font-semibold text-xs">
-            <i class="fa-solid fa-eye mr-1"></i> Xem
-          </button>
-          <button type="button"
-                  onclick="openEditCaregiverModal(this)"
-                  data-id="${cg.caregiverId}"
-                  data-fullname="<c:out value='${cg.fullName}'/>"
-                  data-gender="<c:out value='${cg.gender}'/>"
-                  data-age="${cg.age}"
-                  data-phone="<c:out value='${cg.phone}'/>"
-                  data-email="<c:out value='${cg.email}'/>"
-                  data-experience="${cg.experienceYears}"
-                  data-license="<c:out value='${cg.licenseNumber}'/>"
-                  data-expiry="${cg.licenseExpiryDate}"
-                  data-address="<c:out value='${cg.baseAddress}'/>"
-                  data-bio="<c:out value='${cg.bio}'/>"
-                  data-license-number="<c:out value='${cg.licenseNumber}'/>"
-                  data-service-ids="${cg.serviceIds}"
-                  data-contract-type="${cg.contractType}"
-                  data-cert-entries="<c:out value='${cg.certificateEntries}'/>"
-                  data-license-files="<c:out value='${cg.licenseFileUrl}'/>"
-                  class="text-brand-600 hover:text-brand-800 font-semibold text-xs">
-            <i class="fa-solid fa-pen-to-square mr-1"></i> Sửa
-          </button>
-          <form action="${pageContext.request.contextPath}/manager/caregivers" method="POST" class="inline"
-                onsubmit="return confirm('${cg.accountStatus == 'BLOCKED' ? 'Mở khóa tài khoản Caregiver này?' : 'Khóa tài khoản Caregiver này?'}');">
-            <input type="hidden" name="action" value="toggle_status" />
-            <input type="hidden" name="caregiverId" value="${cg.caregiverId}" />
-            <input type="hidden" name="targetStatus" value="${cg.accountStatus == 'BLOCKED' ? 'ACTIVE' : 'BLOCKED'}" />
-            <button type="submit" class="${cg.accountStatus == 'BLOCKED' ? 'text-emerald-600 hover:text-emerald-800' : 'text-amber-600 hover:text-amber-800'} font-semibold text-xs">
-              <i class="fa-solid ${cg.accountStatus == 'BLOCKED' ? 'fa-lock-open' : 'fa-lock'} mr-1"></i> ${cg.accountStatus == 'BLOCKED' ? 'Mở khóa' : 'Khóa'}
-            </button>
-          </form>
-          <form action="${pageContext.request.contextPath}/manager/caregivers" method="POST" class="inline"
-                onsubmit="return confirm('Bạn có chắc muốn xóa tài khoản Caregiver này?');">
-            <input type="hidden" name="action" value="delete" />
-            <input type="hidden" name="caregiverId" value="${cg.caregiverId}" />
-            <button type="submit" class="text-red-600 hover:text-red-800 font-semibold text-xs">
-              <i class="fa-solid fa-trash mr-1"></i> Xóa
-            </button>
-          </form>
         </td>
       </tr>
     </c:forEach>
   </jsp:body>
 </employee:employee-list>
 
-<%-- Form tạo/cập nhật Caregiver gửi POST tới ManagerCaregiverController (/manager/caregivers), sau đó redirect về /manager/accounts --%>
-<c:url var="caregiverPostUrl" value="/manager/caregivers" />
-<c:url var="caregiverListUrl" value="/manager/accounts"><c:param name="tab" value="caregiver" /></c:url>
 <%-- Both modes use the same form layout; only create is rendered on demand. --%>
 <c:forTokens var="caregiverFormMode" items="create,edit" delims=",">
   <c:set var="caregiverCreating" value="${caregiverFormMode == 'create'}" />
@@ -189,11 +67,12 @@
     <c:set var="caregiverFormPrefix" value="${caregiverCreating ? 'cg' : 'modalCg'}" />
     <employee:employee-modal id="${caregiverCreating ? 'createCaregiverModal' : 'editCaregiverModal'}"
                              title="${caregiverCreating ? 'Thêm nhân sự Caregiver' : 'Chi tiết & Cập nhật Caregiver'}"
-                             initiallyHidden="${not caregiverCreating}" closeUrl="${caregiverCreating ? caregiverListUrl : ''}"
+                             initiallyHidden="${not caregiverCreating}" closeUrl="${caregiverCreating ? employeeListUrl : ''}"
+                             errorMessage="${employeeEntered.action == (caregiverCreating ? 'create' : 'update') ? employeeError : ''}"
                              formAction="${caregiverPostUrl}" formId="${caregiverCreating ? 'caregiverForm' : 'editCaregiverModalForm'}" multipart="true"
                              submitLabel="${caregiverCreating ? 'Thêm nhân sự' : 'Lưu cập nhật'}">
       <input type="hidden" name="action" value="${caregiverFormMode == 'create' ? 'create' : 'update'}" />
-      <input type="hidden" id="modalCgId" name="caregiverId" value="" />
+      <c:if test="${not caregiverCreating}"><input type="hidden" id="modalCgId" name="caregiverId" value="" /></c:if>
       <employee:employee-fields prefix="${caregiverFormPrefix}" creating="${caregiverCreating}" initialPassword="${caregiverCreating ? 'AnTam2026' : ''}" />
       <employee:caregiver-fields prefix="${caregiverFormPrefix}" creating="${caregiverCreating}" services="${services}" />
     </employee:employee-modal>
@@ -201,13 +80,8 @@
 </c:forTokens>
 
 <%-- Modal xem chi tiết tài khoản & chứng chỉ Caregiver --%>
-<div id="viewCaregiverModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-5">
-    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-      <h3 class="text-lg font-bold text-slate-900">Thông tin tài khoản Caregiver</h3>
-      <button type="button" onclick="closeViewCaregiverModal()" class="text-slate-400 hover:text-slate-700 text-lg">&times;</button>
-    </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+<employee:employee-modal id="viewCaregiverModal" title="Thông tin tài khoản Caregiver" initiallyHidden="true">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm break-words">
       <div><span class="text-slate-500 block text-xs">Họ và tên</span><span id="viewCgName" class="font-semibold text-slate-900"></span></div>
       <div><span class="text-slate-500 block text-xs">Trạng thái</span><span id="viewCgStatus" class="font-semibold"></span></div>
       <div><span class="text-slate-500 block text-xs">Giới tính / Tuổi</span><span id="viewCgGenderAge" class="font-medium text-slate-800"></span></div>
@@ -215,39 +89,31 @@
       <div><span class="text-slate-500 block text-xs">Số điện thoại</span><span id="viewCgPhone" class="font-medium text-slate-800"></span></div>
       <div><span class="text-slate-500 block text-xs">Email</span><span id="viewCgEmail" class="font-medium text-slate-800"></span></div>
       <div class="sm:col-span-2"><span class="text-slate-500 block text-xs">Địa chỉ</span><span id="viewCgAddress" class="font-medium text-slate-800"></span></div>
-      <div class="sm:col-span-2"><span class="text-slate-500 block text-xs">Dịch vụ phụ trách</span><span id="viewCgServices" class="font-medium text-slate-800"></span></div>
+      <div class="sm:col-span-2"><span class="text-slate-500 block text-xs">Dịch vụ đảm nhận</span><span id="viewCgServices" class="font-medium text-slate-800"></span></div>
       <div><span class="text-slate-500 block text-xs">Loại hợp đồng</span><span id="viewCgContractType" class="font-medium text-slate-800"></span></div>
       <div><span class="text-slate-500 block text-xs">Đánh giá</span><span id="viewCgRating" class="font-medium text-amber-600"></span></div>
       <div class="sm:col-span-2"><span class="text-slate-500 block text-xs">Giới thiệu</span><p id="viewCgBio" class="text-slate-700 mt-0.5"></p></div>
       <div class="sm:col-span-2">
-        <span class="text-slate-500 block text-xs mb-1.5">Chứng chỉ hành nghề đã upload</span>
-        <div id="viewCgCertificates" class="flex flex-wrap gap-2"></div>
+        <span class="text-slate-500 block text-xs mb-1.5">Chứng chỉ hành nghề</span>
+        <span id="viewCgLicenseNumber" class="block font-medium text-slate-800"></span>
+        <div id="viewCgCertificates" class="flex flex-wrap gap-2 mt-1"></div>
       </div>
     </div>
     <div class="flex justify-end pt-2 border-t border-slate-100">
-      <button type="button" onclick="closeViewCaregiverModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-semibold">Đóng</button>
+      <button type="button" data-modal-close class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-semibold">Đóng</button>
     </div>
-  </div>
-</div>
+</employee:employee-modal>
 
 <%-- Modal xem lịch sử vi phạm & gỡ oan / mở đình chỉ sớm cho Caregiver --%>
-<div id="caregiverViolationsModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
-    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-      <div>
-        <h3 class="text-lg font-extrabold text-slate-900">Lịch sử vi phạm &amp; Xử phạt — <span id="violCgName" class="text-brand-700"></span></h3>
-        <p class="text-xs text-slate-500 mt-0.5">Xem chi tiết các lần vi phạm, gỡ oan (REVOKED) hoặc mở tạm đình chỉ nhận ca sớm.</p>
-      </div>
-      <button type="button" onclick="closeViolationsModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
-    </div>
-
-    <div class="p-6 overflow-y-auto space-y-4">
+<employee:employee-modal id="caregiverViolationsModal" title="Lịch sử vi phạm và xử phạt" initiallyHidden="true">
+    <div class="space-y-4">
+      <p id="violCgName" class="text-sm font-semibold text-slate-900"></p>
       <div id="violSummaryBar" class="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div class="text-xs text-slate-700 space-y-1">
           <div>Số lần vi phạm hiệu lực: <strong id="violActiveCount" class="text-rose-600 text-sm">0</strong></div>
           <div id="violSuspendLine" class="text-slate-500">Không bị tạm đình chỉ</div>
         </div>
-        <form id="liftSuspensionForm" action="${pageContext.request.contextPath}/manager/caregivers" method="POST" class="hidden"
+        <form id="liftSuspensionForm" action="<c:out value='${caregiverPostUrl}'/>" method="POST" class="hidden"
               onsubmit="return confirm('Xác nhận mở tạm đình chỉ nhận ca sớm cho điều dưỡng này?');">
           <input type="hidden" name="action" value="lift_suspension" />
           <input type="hidden" name="caregiverId" id="liftSuspCgId" />
@@ -261,41 +127,18 @@
       <div id="violListContainer" class="space-y-2.5"></div>
     </div>
 
-    <div class="px-6 py-3.5 border-t border-slate-100 flex justify-end">
-      <button type="button" onclick="closeViolationsModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold">Đóng</button>
+    <div class="flex justify-end pt-2 border-t border-slate-100">
+      <button type="button" data-modal-close class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-semibold">Đóng</button>
     </div>
-  </div>
-</div>
+</employee:employee-modal>
 
-<form id="revokeViolationForm" action="${pageContext.request.contextPath}/manager/caregivers" method="POST" class="hidden">
+<form id="revokeViolationForm" action="<c:out value='${caregiverPostUrl}'/>" method="POST" class="hidden">
   <input type="hidden" name="action" value="revoke_violation" />
   <input type="hidden" name="violationId" id="revokeViolationIdInput" />
   <input type="hidden" name="revokeNote" id="revokeViolationNoteInput" />
 </form>
 
-<%@ include file="/WEB-INF/views/manager/fragments/manager-toast.jspf" %>
 <script>
-  document.addEventListener('DOMContentLoaded', function () {
-    <c:if test="${param.created == '1'}">showManagerToast('Tạo tài khoản Caregiver thành công!', 'success');</c:if>
-    <c:if test="${param.updated == '1'}">showManagerToast('Cập nhật thông tin Caregiver thành công!', 'success');</c:if>
-    <c:if test="${param.deleted == '1'}">showManagerToast('Đã xóa tài khoản Caregiver!', 'success');</c:if>
-    <c:if test="${param.statusUpdated == '1'}">showManagerToast('Cập nhật trạng thái tài khoản Caregiver thành công!', 'success');</c:if>
-    <c:if test="${param.violationRevoked == '1'}">showManagerToast('Đã gỡ vi phạm (gỡ oan) và cập nhật lại số lần vi phạm của điều dưỡng!', 'success');</c:if>
-    <c:if test="${param.suspensionLifted == '1'}">showManagerToast('Đã mở tạm đình chỉ nhận ca sớm cho điều dưỡng!', 'success');</c:if>
-    <c:if test="${param.deleteError == 'has_active_shifts'}">showManagerToast('Không thể xóa tài khoản Caregiver vì đang có ca đang thực hiện hoặc chưa hoàn tất.', 'warning');</c:if>
-    <c:if test="${param.deleteError == 'in_use'}">showManagerToast('Không thể xóa Caregiver đang có ca/đơn hàng liên quan.', 'warning');</c:if>
-    <c:if test="${param.error == 'duplicate_phone'}">showManagerToast('Số điện thoại đã được sử dụng bởi tài khoản khác.', 'error');</c:if>
-    <c:if test="${param.error == 'duplicate_email'}">showManagerToast('Email đã được sử dụng bởi tài khoản khác.', 'error');</c:if>
-    <c:if test="${param.error == 'duplicate'}">showManagerToast('Số điện thoại hoặc Email đã tồn tại trong hệ thống.', 'error');</c:if>
-    <c:if test="${param.error == 'missing_cert'}">showManagerToast('Vui lòng upload ít nhất 1 chứng chỉ hành nghề khi tạo tài khoản mới.', 'error');</c:if>
-    <c:if test="${param.error == 'active_shift_in_progress'}">showManagerToast('Không thể khóa tài khoản Caregiver đang có ca thực hiện (IN_PROGRESS / WAIT_REPORT). Vui lòng xử lý ca trước.', 'warning');</c:if>
-    <c:if test="${param.error == 'invalid_email'}">showManagerToast('Email không hợp lệ hoặc vượt quá 100 ký tự.', 'error');</c:if>
-    <c:if test="${param.error == 'invalid_license_number'}">showManagerToast('Số chứng chỉ không được vượt quá 50 ký tự.', 'error');</c:if>
-    <c:if test="${param.error == 'invalid_coordinates'}">showManagerToast('Tọa độ địa chỉ không hợp lệ.', 'error');</c:if>
-    <c:if test="${param.error == 'invalid_input'}">showManagerToast('Dữ liệu gửi lên không hợp lệ.', 'error');</c:if>
-    <c:if test="${param.error == 'server_error'}">showManagerToast('Có lỗi hệ thống xảy ra. Vui lòng thử lại.', 'error');</c:if>
-  });
-
   function openViolationsModal(btn) {
     const cgId = btn.dataset.id;
     document.getElementById('violCgName').textContent = btn.dataset.fullname || ('#' + cgId);
@@ -303,7 +146,6 @@
     document.getElementById('liftSuspensionForm').classList.add('hidden');
     const container = document.getElementById('violListContainer');
     container.innerHTML = '<div class="py-8 text-center text-xs text-slate-500">Đang tải lịch sử vi phạm...</div>';
-    document.getElementById('caregiverViolationsModal').classList.remove('hidden');
 
     fetch('${pageContext.request.contextPath}/manager/caregivers?ajax=violations&caregiverId=' + encodeURIComponent(cgId))
       .then(r => r.json())
@@ -394,16 +236,12 @@
       });
   }
 
-  function closeViolationsModal() {
-    document.getElementById('caregiverViolationsModal').classList.add('hidden');
-  }
-
   function openViewCaregiverModal(btn) {
     const d = btn.dataset;
     document.getElementById('viewCgName').textContent = d.fullname || '';
     const isLocked = d.status === 'BLOCKED';
     const statusEl = document.getElementById('viewCgStatus');
-    statusEl.textContent = isLocked ? 'Đã khóa' : 'Đang hoạt động';
+    statusEl.textContent = isLocked ? 'Đã khóa' : 'Đang kích hoạt';
     statusEl.className = 'font-semibold ' + (isLocked ? 'text-red-600' : 'text-emerald-600');
     const genderLabel = d.gender === 'FEMALE' ? 'Nữ' : (d.gender === 'MALE' ? 'Nam' : (d.gender === 'OTHER' ? 'Khác' : (d.gender || '—')));
     document.getElementById('viewCgGenderAge').textContent = genderLabel + (d.age ? ' · ' + d.age + ' tuổi' : '');
@@ -412,6 +250,7 @@
     document.getElementById('viewCgEmail').textContent = d.email || '—';
     document.getElementById('viewCgAddress').textContent = d.address || '—';
     document.getElementById('viewCgServices').textContent = d.services || 'Chưa gán dịch vụ';
+    document.getElementById('viewCgLicenseNumber').textContent = d.licenseNumber || '';
     document.getElementById('viewCgContractType').textContent = d.contractType === 'COLLABORATOR_CONTRACT' ? 'Hợp đồng cộng tác viên' : 'Hợp đồng lao động';
     const reviewCount = Number(d.reviews || 0);
     document.getElementById('viewCgRating').textContent = reviewCount > 0 ? ((d.rating || '0') + ' ★ (' + reviewCount + ' lượt)') : 'Chưa có đánh giá';
@@ -437,11 +276,6 @@
         certWrap.appendChild(a);
       });
     }
-    document.getElementById('viewCaregiverModal').classList.remove('hidden');
-  }
-
-  function closeViewCaregiverModal() {
-    document.getElementById('viewCaregiverModal').classList.add('hidden');
   }
 
   function openEditCaregiverModal(button) {
@@ -525,63 +359,36 @@
       }
     }
 
-    modal.classList.remove('hidden');
-    modal.setAttribute('aria-hidden', 'false');
   }
 
-  (function () {
-    const err = '<c:out value="${param.error}"/>';
-    const errMap = {
-      empty_fullname: 'Họ và tên không được để trống.',
-      invalid_phone: 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.',
-      short_password: 'Mật khẩu phải có ít nhất 6 ký tự.',
-      empty_address: 'Địa chỉ làm việc không được để trống.',
-      invalid_age: 'Tuổi Caregiver phải từ 18 đến 75.',
-      invalid_experience: 'Số năm kinh nghiệm phải từ 0 đến (Tuổi - 18).',
-      invalid_expiry: 'Ngày hết hạn chứng chỉ không hợp lệ.',
-      expired_license: 'Ngày hết hạn chứng chỉ phải lớn hơn hoặc bằng ngày hiện tại.',
-      missing_cert: 'Caregiver phải có ít nhất 1 chứng chỉ hợp lệ.',
-      invalid_file: 'File chứng chỉ không hợp lệ (chỉ chấp nhận PDF, JPG, PNG).',
-      file_too_large: 'Dung lượng file chứng chỉ vượt quá giới hạn 10 MB.',
-      invalid_length: 'Thông tin nhập vào vượt quá độ dài cho phép.'
-    };
-    if (err && errMap[err] && typeof showManagerToast === 'function') {
-      showManagerToast(errMap[err], 'error');
-    }
-    <c:if test="${not empty sessionScope.caregiverFormFlash}">
-      const flash = {
-        action: '<c:out value="${sessionScope.caregiverFormFlash.action}"/>',
-        caregiverId: '<c:out value="${sessionScope.caregiverFormFlash.caregiverId}"/>',
-        fullName: '<c:out value="${sessionScope.caregiverFormFlash.fullName}"/>',
-        phone: '<c:out value="${sessionScope.caregiverFormFlash.phone}"/>',
-        email: '<c:out value="${sessionScope.caregiverFormFlash.email}"/>',
-        gender: '<c:out value="${sessionScope.caregiverFormFlash.gender}"/>',
-        age: '<c:out value="${sessionScope.caregiverFormFlash.age}"/>',
-        experienceYears: '<c:out value="${sessionScope.caregiverFormFlash.experienceYears}"/>',
-        licenseNumber: '<c:out value="${sessionScope.caregiverFormFlash.licenseNumber}"/>',
-        bio: '<c:out value="${sessionScope.caregiverFormFlash.bio}"/>',
-        baseAddress: '<c:out value="${sessionScope.caregiverFormFlash.baseAddress}"/>',
-        contractType: '<c:out value="${sessionScope.caregiverFormFlash.contractType}"/>'
-      };
-      const prefix = flash.action === 'update' ? 'modalCg' : 'cg';
-      if (flash.action === 'update') {
-        const editModal = document.getElementById('editCaregiverModal');
-        if (editModal) editModal.classList.remove('hidden');
-        const idInput = document.getElementById('modalCgId');
-        if (idInput && flash.caregiverId) idInput.value = flash.caregiverId;
-      }
-      const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
-      setVal(prefix + 'FullName', flash.fullName);
-      setVal(prefix + 'Phone', flash.phone);
-      setVal(prefix + 'Email', flash.email);
-      setVal(prefix + 'Gender', flash.gender);
-      setVal(prefix + 'Age', flash.age);
-      setVal(prefix + 'Experience', flash.experienceYears);
-      setVal(prefix + 'LicenseNumber', flash.licenseNumber);
-      setVal(prefix + 'Bio', flash.bio);
-      setVal(prefix + 'BaseAddress', flash.baseAddress);
-      setVal(prefix + 'ContractType', flash.contractType);
-      <c:remove var="caregiverFormFlash" scope="session"/>
-    </c:if>
-  })();
 </script>
+<c:if test="${not empty employeeEntered}">
+  <div id="caregiverEntered" hidden>
+    <c:forEach var="field" items="${employeeEntered}">
+      <span data-field="${field.key}"><c:out value="${field.value}" /></span>
+    </c:forEach>
+  </div>
+  <script>
+    (function () {
+      const fields = document.querySelectorAll('#caregiverEntered [data-field]');
+      const entered = Object.fromEntries(Array.from(fields, field => [field.dataset.field, field.textContent]));
+      const editing = entered.action === 'update';
+      const form = document.getElementById(editing ? 'editCaregiverModalForm' : 'caregiverForm');
+      if (!form) return;
+      if (editing) {
+        const row = Array.from(document.querySelectorAll('tr[data-id]')).find(item => item.dataset.id === entered.caregiverId);
+        if (row) openEditCaregiverModal(row);
+        document.getElementById('editCaregiverModal').classList.remove('hidden');
+      }
+      for (const [name, value] of Object.entries(entered)) {
+        if (name === 'serviceIds' || name === 'action') continue;
+        const input = form.elements.namedItem(name);
+        if (input) input.value = value;
+      }
+      const services = new Set(entered.serviceIds.split(','));
+      form.querySelectorAll('input[name="serviceIds"]').forEach(input => {
+        input.checked = services.has(input.value);
+      });
+    })();
+  </script>
+</c:if>

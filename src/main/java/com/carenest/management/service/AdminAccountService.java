@@ -7,6 +7,7 @@ import java.sql.SQLException;
 
 public class AdminAccountService {
     private final AdminAccountDAO accounts;
+    private final CaregiverManagementService caregivers = new CaregiverManagementService();
 
     public AdminAccountService(AdminAccountDAO accounts) {
         this.accounts = accounts;
@@ -19,7 +20,7 @@ public class AdminAccountService {
     }
 
     public void createManager(User user, String password) throws SQLException {
-        validateStatus(user.getStatus());
+        validateStatus(user.getStatus(), "MANAGER");
         AccountValidation.validateContact(user);
         String error = PasswordUtil.validatePasswordForRole(password, "MANAGER", user.getPhone());
         if (error != null) throw new IllegalArgumentException(error);
@@ -33,12 +34,17 @@ public class AdminAccountService {
     }
 
     public void changeStatus(int userId, String status) throws SQLException {
-        validateStatus(status);
+        String role = requireAccount(userId).getRole();
+        if ("CAREGIVER".equals(role)) {
+            caregivers.changeStatus(userId, status, CaregiverManagementService.StatusActor.ADMIN);
+            return;
+        }
+        validateStatus(status, role);
         if (!accounts.updateStatus(userId, status)) requireAccount(userId);
     }
 
-    private static void validateStatus(String status) {
-        if (!AccountValidation.isValidStatus(status)) {
+    private static void validateStatus(String status, String role) {
+        if (!AccountValidation.isValidStatus(status, role)) {
             throw new IllegalArgumentException("Trạng thái tài khoản không hợp lệ.");
         }
     }

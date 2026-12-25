@@ -1,7 +1,6 @@
 package com.carenest.management.service;
 
 import com.carenest.common.entity.User;
-import com.carenest.common.util.PasswordUtil;
 import com.carenest.management.dao.StaffManagementDAO;
 import java.sql.SQLException;
 
@@ -15,17 +14,11 @@ public class StaffManagementService {
 
     public void save(User user, String password, boolean creating) throws SQLException {
         if (!creating) requireStaff(user.getUserId());
-        AccountValidation.validateContact(user);
-        if (creating && !AccountValidation.isValidStatus(user.getStatus())) {
+        if (creating && !AccountValidation.isValidEmployeeStatus(user.getStatus())) {
             throw new IllegalArgumentException("Trạng thái tài khoản không hợp lệ.");
         }
-        boolean changePassword = password != null && !password.isEmpty();
-        if (creating || changePassword) {
-            String error = PasswordUtil.validatePasswordForRole(password, "STAFF", user.getPhone());
-            if (error != null) throw new IllegalArgumentException(error);
-        }
         user.setRole("STAFF");
-        user.setPasswordHash(changePassword ? PasswordUtil.hashPassword(password) : null);
+        AccountValidation.prepareEmployee(user, password, creating);
         if (creating) {
             dao.createStaff(user);
         } else if (!dao.updateStaff(user)) {
@@ -35,7 +28,7 @@ public class StaffManagementService {
     }
 
     public void changeStatus(int userId, String status) throws SQLException {
-        if (!AccountValidation.isValidStatus(status)) throw new IllegalArgumentException("Trạng thái tài khoản không hợp lệ.");
+        if (!AccountValidation.isValidEmployeeStatus(status)) throw new IllegalArgumentException("Trạng thái tài khoản không hợp lệ.");
         requireStaff(userId);
         if (!dao.updateStatus(userId, status)) requireStaff(userId);
     }
