@@ -3,6 +3,7 @@ package com.carenest.device.controller;
 import com.carenest.loyalty.controller.LoyaltyView;
 import com.carenest.auth.dto.UserSessionDTO;
 import com.carenest.device.service.DeviceOrderService;
+import com.carenest.device.service.DeviceOrderService.Checkout;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
@@ -11,7 +12,6 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -83,7 +83,7 @@ public class DeviceOrderController extends HttpServlet {
                 req.setAttribute("product", product);
                 req.setAttribute("maxOrderQuantity", DeviceOrderService.MAX_ORDER_QUANTITY);
                 if (product != null && "AVAILABLE".equals(product.get("status"))) {
-                    req.setAttribute("checkoutCode", quote(session, user, product));
+                    req.setAttribute("checkoutToken", quote(session, user, product));
                 }
                 req.setAttribute("defaultAddress", service.defaultAddress(user));
             }
@@ -102,20 +102,20 @@ public class DeviceOrderController extends HttpServlet {
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Map<String, Object>> quotes(HttpSession session, UserSessionDTO user) {
-        String key = "deviceQuotes." + user.getUserId();
+    private Map<String, Checkout> quotes(HttpSession session, UserSessionDTO user) {
+        String key = "deviceCheckouts." + user.getUserId();
         if (session.getAttribute(key) == null) {
             session.setAttribute(key, new LinkedHashMap<>());
         }
-        return (Map<String, Map<String, Object>>) session.getAttribute(key);
+        return (Map<String, Checkout>) session.getAttribute(key);
     }
 
     private String quote(HttpSession session, UserSessionDTO user, Map<String, Object> product) {
-        String code = "DO-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24).toUpperCase(Locale.ROOT);
+        Checkout checkout = new Checkout(product);
         synchronized (session) {
-            remember(quotes(session, user), code, product);
+            remember(quotes(session, user), checkout.token, checkout);
         }
-        return code;
+        return checkout.token;
     }
 
     private static String parameter(HttpServletRequest req, String name) {
@@ -204,12 +204,12 @@ public class DeviceOrderController extends HttpServlet {
                 for (String name : List.of("quantity", "receiverName", "receiverPhone", "deliveryAddress", "note", "paymentMethod")) {
                     fields.put(name, parameter(req, name));
                 }
-                String code = parameter(req, "checkoutCode");
-                Map<String, Object> product;
+                String checkoutToken = parameter(req, "checkoutToken");
+                Checkout checkout;
                 synchronized (req.getSession()) {
-                    product = quotes(req.getSession(), user).get(code);
+                    checkout = quotes(req.getSession(), user).get(checkoutToken);
                 }
-                var result = service.createOrder(user, fields, code, product, LoyaltyView.choice(req, user.getUserId()));
+                var result = service.createOrder(user, fields, checkout, LoyaltyView.choice(req, user.getUserId()));
                 var saved = service.getCustomerOrder(user, result.orderId());
                 if (saved == null) {
                     res.sendError(HttpServletResponse.SC_NOT_FOUND);

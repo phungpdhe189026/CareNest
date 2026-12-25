@@ -11,6 +11,7 @@ import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Validates device input and permissions; pricing and inventory are
@@ -108,8 +109,21 @@ public class DeviceOrderService {
         }
     }
 
-    public DeviceOrderDAO.OrderCreation createOrder(UserSessionDTO user, Map<String, String> fields, String code,
-            Map<String, Object> quote, LoyaltyService.Choice choice) throws SQLException {
+    /** One form, stored in the buyer's session until the quote expires. */
+    public static final class Checkout implements java.io.Serializable {
+        public final String token = UUID.randomUUID().toString().replace("-", "").substring(0, 24);
+        private final Map<String, Object> product;
+        private Integer orderId;
+
+        public Checkout(Map<String, Object> product) {
+            this.product = product;
+        }
+    }
+
+    public record OrderCreation(int orderId, boolean created) {}
+
+    public OrderCreation createOrder(UserSessionDTO user, Map<String, String> fields, Checkout checkout,
+            LoyaltyService.Choice choice) throws SQLException {
         require(isCustomer(user));
         Map<String, String> errors = new LinkedHashMap<>();
         String name = field(fields, errors, "receiverName", "Họ tên", 100);
@@ -143,13 +157,21 @@ public class DeviceOrderService {
         if (!errors.isEmpty()) {
             throw new InvalidOrder(errors);
         }
-        if (quote == null) {
+        if (checkout == null) {
             throw new IllegalStateException("Phiên đặt hàng đã hết hạn. Vui lòng kiểm tra lại đơn.");
         }
-        if (quantity > ((Number) quote.get("stock")).longValue()) {
+        if (quantity > ((Number) checkout.product.get("stock")).longValue()) {
             throw new InvalidOrder(Map.of("quantity", "Số lượng thiết bị vượt quá tồn kho hiện có."));
         }
-        return dao.createOrder(user.getUserId(), code, quote, quantity, name, phone, address, note, method, choice);
+        // Only submissions of the same form wait for each other. Cache the ID after commit.
+        synchronized (checkout) {
+            if (checkout.orderId != null) {
+                return new OrderCreation(checkout.orderId, false);
+            }
+            checkout.orderId = dao.createOrder(user.getUserId(), checkout.token, checkout.product, quantity,
+                    name, phone, address, note, method, choice);
+            return new OrderCreation(checkout.orderId, true);
+        }
     }
 
     private static String field(Map<String, String> fields, Map<String, String> errors,

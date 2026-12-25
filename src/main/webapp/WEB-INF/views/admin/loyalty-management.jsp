@@ -57,7 +57,6 @@
                         </div>
                         <p class="p-4 bg-brand-50 rounded-xl text-brand-800">Hiện tại, chi tiêu <fmt:formatNumber value="${rules.unit}"/>đ được 1 điểm.
                             Đổi ${rules.step} điểm giảm <fmt:formatNumber value="${rules.value}"/>đ, tối đa ${rules.cap}% mỗi đơn.</p>
-                        <p class="text-sm text-slate-500">Thay đổi áp dụng cho giao dịch xác nhận sau khi lưu. Đơn đã chốt vẫn được tích và hoàn điểm theo chính sách cũ.</p>
                         <button class="px-5 py-2.5 rounded-xl bg-brand-600 text-white font-semibold">Lưu cấu hình</button>
                     </form>
                     <script>

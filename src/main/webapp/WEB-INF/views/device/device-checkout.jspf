@@ -9,7 +9,7 @@
       data-phone="Vui lòng nhập số điện thoại Việt Nam hợp lệ.">
     <input type="hidden" name="csrfToken" value="${sessionScope.deviceCsrfToken}">
     <input type="hidden" name="action" value="create">
-    <input type="hidden" name="checkoutCode" value="${checkoutCode}">
+    <input type="hidden" name="checkoutToken" value="${checkoutToken}">
     <section class="panel product row" aria-label="Thông tin sản phẩm">
         <div>
             <div class="row product-name">

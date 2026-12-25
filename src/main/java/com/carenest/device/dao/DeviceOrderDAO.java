@@ -157,25 +157,14 @@ public class DeviceOrderDAO {
         }
     }
 
-    public record OrderCreation(int orderId, boolean created) {
-
-    }
-
-    public OrderCreation createOrder(int customerId, String code, Map<String, Object> quote, int quantity,
+    public int createOrder(int customerId, String checkoutToken, Map<String, Object> quote, int quantity,
             String receiver, String phone, String address, String note,
             String method, LoyaltyService.Choice choice) throws SQLException {
         try (Connection c = DbContext.getConnection()) {
             c.setAutoCommit(false);
             try {
-                // Serialize concurrent submissions by this customer before reading the order_code.
-                // The unique key also protects retries after a redirect or a lost response.
+                // Lock the buyer before inventory and loyalty updates.
                 require(one(c, "SELECT user_id FROM Users WHERE user_id = ? FOR UPDATE", customerId) != null);
-                var existing = one(c, "SELECT device_order_id FROM DeviceOrders WHERE order_code = ? AND customer_id = ?",
-                        code, customerId);
-                if (existing != null) {
-                    c.rollback();
-                    return new OrderCreation((int) existing.get("device_order_id"), false);
-                }
                 var stock = rows(c, "SELECT device_id, device_name, model, sale_price FROM Devices "
                         + "WHERE status = 'AVAILABLE' AND device_name = ? AND model = ? AND sale_price = ? "
                         + "ORDER BY import_date, device_id LIMIT ? FOR UPDATE",
@@ -193,7 +182,8 @@ public class DeviceOrderDAO {
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                 int id;
                 try (PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-                    bind(ps, code, customerId, product.get("device_name"), product.get("model"),
+                    // order_code is required and unique even before MySQL assigns the ID.
+                    bind(ps, "TMP-" + checkoutToken, customerId, product.get("device_name"), product.get("model"),
                             quantity, total, receiver, phone, address, note, method);
                     ps.executeUpdate();
                     try (ResultSet rs = ps.getGeneratedKeys()) {
@@ -203,10 +193,12 @@ public class DeviceOrderDAO {
                         id = rs.getInt(1);
                     }
                 }
+                String orderCode = String.format(Locale.ROOT, "DO%06d", id);
+                update(c, "UPDATE DeviceOrders SET order_code = ? WHERE device_order_id = ?", orderCode, id);
                 LoyaltyService.checkout(c, DEVICE, id, choice, true);
                 reserve(c, id, stock);
                 c.commit();
-                return new OrderCreation(id, true);
+                return id;
             } catch (SQLException | RuntimeException ex) {
                 c.rollback();
                 throw ex;
